@@ -26,7 +26,8 @@ trusting its description.
    repeated runs, network errors, bad input.
 5. For statistics, recompute a few values independently from raw data and compare.
 6. Check that no secrets, personal information, server addresses, databases or large
-   generated files are committed, and that the README is still correct.
+   generated files are committed, and that `README.md` is correct for this branch, including its
+   status, progress checklist, commands and layout.
 
 ## Severity
 

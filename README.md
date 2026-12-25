@@ -1,19 +1,55 @@
 # NBAdvancedStats
 
-NBA team and player stats, updated after games. Unofficial; data comes from NBA.com.
+A free, non-commercial website for NBA team and player stats, from box scores to advanced
+metrics, updated after games.
 
-NBA.com's terms require the NBA's consent for public sites that feature a regularly
-updated stats database. Read them before publishing: https://www.nba.com/termsofuse
+**Status:** in development. The data download works; there is no website yet.
 
-## Layout
+> Unofficial project, not affiliated with or endorsed by the NBA. Statistics come from
+> [NBA.com](https://www.nba.com/stats).
 
-- `backend/nbastats/datasets.py`: catalog of everything we download
-- `backend/nbastats/source.py`: NBA.com access (the only file that knows about `nba_api`)
-- `backend/nbastats/update.py`: download job
-- `backend/nbastats/db.py`: SQLite storage
-- `data/nba.sqlite`: the database (not in git)
+## Progress
 
-## Setup (Windows)
+- [x] Download job and local database
+- [ ] Calculated stats: season averages from game logs, SRS, expected wins, PER, Win Shares, BPM, VORP
+- [ ] API
+- [ ] Website: team, player, leaderboard and comparison pages
+- [ ] Automatic updates after games
+- [ ] Deployment
+
+Later: RAPM, which needs play-by-play data that is not downloaded yet.
+
+## What is downloaded
+
+| Area | Teams | Players |
+|---|---|---|
+| Standings and game logs | Yes | Game logs |
+| Base, advanced, misc, scoring, defense | Yes | Yes |
+| Four factors and opponent stats | Yes | - |
+| Usage | - | Yes |
+| Clutch, shot zones, hustle | Yes | Yes |
+| Tracking (drives, passing, touches, speed and more) | Yes | Yes |
+| Play types, offense and defense | Yes | Yes, where NBA.com publishes them |
+| Shot defense, on/off | - | Yes |
+| Five-man lineups | Yes | - |
+
+EPM, LEBRON and DARKO belong to their creators and are not included.
+
+## Tech stack
+
+| Part | Technology | Status |
+|---|---|---|
+| Data download | Python, nba_api | In use |
+| Database | SQLite | In use |
+| Calculated stats | pandas | Planned |
+| API | FastAPI | Planned |
+| Website | React, TypeScript, Vite, TanStack Table, Recharts, Tailwind CSS | Planned |
+| Deployment | Docker Compose, cron | Planned |
+
+## Getting started
+
+You need Python 3.14 (the version used in development). The commands are for Windows
+PowerShell.
 
 ```powershell
 cd backend
@@ -21,33 +57,62 @@ python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 ```
 
-## Download data
-
-Run from `backend`:
+Download the current season. The first run makes over 200 requests with a pause before
+each one, so expect it to take several minutes:
 
 ```powershell
 .venv\Scripts\python -m nbastats.update
 ```
 
-Only datasets that are out of date are refreshed, so it is safe to run often and
-continues where it stopped. Options: `--force` (refresh everything, for the morning
-run), `--season 2025-26`, `--season-type Playoffs`, `--only shot_zones`.
+The database is created at `data/nba.sqlite`. Only datasets that are out of date are
+refreshed, so the job is safe to run often and continues where it stopped.
 
-## Data notes
+| Option | Effect |
+|---|---|
+| `--force` | Refresh everything, to pick up stat corrections |
+| `--season 2025-26` | Use another season |
+| `--season-type Playoffs` | Use another part of the season (`Regular Season`, `PlayIn`, `Playoffs`) |
+| `--only shot_zones` | Only datasets whose name contains this text |
+| `--db path\to\file.sqlite` | Use another database file |
 
-- Every table has `SEASON` and `SEASON_TYPE` columns. `dataset_status` shows when each
-  dataset was last refreshed and any error.
-- Most tables are per game. `*_totals` and `*_per100_possessions` are what they say;
-  shot zones, lineups and basic clutch stats are totals, and so is `MIN` in
-  `player_on_off`.
-- A response that is empty or has less than half the previous rows is rejected, and the
-  previous data is kept.
-- NBA.com's season totals can disagree with its own game logs. Game logs agree with the
-  standings, so calculate season averages from those where possible.
-- NBA.com's rank columns are dropped, because ranks can be calculated.
-
-## Tests
+Run the tests:
 
 ```powershell
 .venv\Scripts\python -m pytest
 ```
+
+## Project layout
+
+| Path | Contents |
+|---|---|
+| `backend/nbastats/datasets.py` | Catalog of everything that is downloaded |
+| `backend/nbastats/source.py` | NBA.com access, the only file that uses `nba_api` |
+| `backend/nbastats/update.py` | Download job |
+| `backend/nbastats/db.py` | Database storage |
+| `backend/tests/` | Tests |
+| `data/` | The database, not in git |
+| `CLAUDE.md`, `.claude/agents/qa.md` | Workflow rules and the QA reviewer |
+
+## Data notes
+
+- Every stats table has `SEASON` and `SEASON_TYPE` columns. `dataset_status` shows when
+  each dataset was last refreshed, and any error.
+- Most tables are per game. `*_totals` and `*_per100_possessions` are what they say; shot
+  zones, lineups and basic clutch stats are totals, and so is `MIN` in `player_on_off`.
+- If a response has less than half the previous rows, it is rejected and the previous data
+  is kept. Empty responses are rejected too, except for player defensive play types, which
+  NBA.com does not always publish.
+- NBA.com's season totals can disagree with its own game logs. Game logs agree with the
+  standings, so season averages should be calculated from those where possible.
+- NBA.com's rank columns are dropped, because ranks can be calculated.
+
+## Workflow
+
+Each task gets its own branch, is reviewed by a QA agent, and is merged into `main` once
+approved. See [CLAUDE.md](CLAUDE.md).
+
+## Data source and terms
+
+[NBA.com's terms](https://www.nba.com/termsofuse) require attribution, and require the
+NBA's consent for sites that feature a regularly updated stats database. Read them before
+publishing anything built with this project.
