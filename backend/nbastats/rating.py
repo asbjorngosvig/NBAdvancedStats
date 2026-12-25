@@ -63,6 +63,10 @@ def on_off(rows: list[dict]) -> dict[int, float]:
     return {p: total[p] / (minutes[p] + STEADY_ON_OFF) for p in total}
 
 
+def most_games(rows: list[dict]) -> int:
+    return max(r.get("GP") or 0 for r in rows)
+
+
 def creation(player: dict) -> float:
     """An assist is worth about 2.3 points, and half of that is credited to the passer."""
     return (player["PTS"] + 1.15 * player["AST"] - player["TOV"]) / player["GP"]
@@ -80,7 +84,7 @@ def player_ratings(players: list[dict], on_off_rows: list[dict]) -> dict[int, fl
         "box_score": [p["PER"] for p in players],
         "creation": [creation(p) for p in players],
         "on_off": [difference.get(p["PLAYER_ID"], 0) for p in players],
-    }, PLAYER_WEIGHTS, PLAYER_SPREAD, max(p["GP"] for p in players))
+    }, PLAYER_WEIGHTS, PLAYER_SPREAD, most_games(players))
     return {p["PLAYER_ID"]: rating for p, rating in zip(players, ratings, strict=True)}
 
 
@@ -107,5 +111,5 @@ def team_ratings(teams: list[dict], games: list[dict]) -> dict[int, float]:
         "strength": [t.get("ADJ_NETRTG") for t in teams],
         "record": [t.get("W_PCT") for t in teams],
         "form": [recent.get(t["TEAM_ID"]) for t in teams],
-    }, TEAM_WEIGHTS, TEAM_SPREAD, max(t["GP"] for t in teams))
+    }, TEAM_WEIGHTS, TEAM_SPREAD, most_games(teams))
     return {t["TEAM_ID"]: rating for t, rating in zip(teams, ratings, strict=True)}

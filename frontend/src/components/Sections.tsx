@@ -29,7 +29,7 @@ export function GameLog({ rows, kind }: { rows: GameRow[]; kind: Kind }) {
         ["FG", "Shots made and taken, twos and threes"], ["3P", "Threes made and taken"], ["FT", "Free throws made and taken"],
         ["+/−", kind === "players" ? "Points the team won or lost by with the player on the court" : "Points won or lost by"]]}
         rows={rows.map((r) => ({ key: `${r.GAME_ID}`, cells: [
-          showDay(r.GAME_DATE, { month: "short", day: "numeric" }).replace(" ", "\u00a0"), r.MATCHUP,
+          <span className="whitespace-nowrap">{showDay(r.GAME_DATE, { month: "short", day: "numeric" })}</span>, r.MATCHUP,
           <span className={r.WL === "W" ? "font-bold" : "text-soft"}>{r.WL}</span>,
           ...(kind === "players" ? [whole(r, "MIN")] : []),
           <strong>{whole(r, "PTS")}</strong>, whole(r, "REB"), whole(r, "AST"), whole(r, "STL"), whole(r, "BLK"), whole(r, "TOV"),

@@ -45,7 +45,7 @@ export function Header() {
           <div className={`flex-1 max-sm:order-last max-sm:basis-full ${home ? "max-sm:hidden" : ""}`}>{!home && <Search />}</div>
           <div className="max-sm:ml-auto"><ThemeButton /></div>
         </div>
-        <nav ref={menu} aria-label="Main" className="flex gap-6 overflow-x-auto">
+        <nav ref={menu} aria-label="Main" className="flex gap-6 overflow-x-auto [scrollbar-width:none]">
           {PAGES.map(([to, name]) => <NavLink key={to} to={to} className="tab">{name}</NavLink>)}
         </nav>
       </div>
