@@ -1,0 +1,38 @@
+import { useState } from "react"
+import { useApi, type Schedule } from "../lib/api"
+import { addDays, addMonths, gameDay, monthGrid, showDay } from "../lib/dates"
+
+const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+
+/** A month where each day shows its number of games. */
+export function Calendar({ day, onPick }: { day: string; onPick: (day: string) => void }) {
+  const [month, setMonth] = useState(addMonths(day, 0))
+  const { data } = useApi<Schedule>(`/schedule?start=${month}&end=${addDays(addMonths(month, 1), -1)}&limit=2000`)
+  const games: Record<string, number> = {}
+  for (const g of data?.rows ?? []) games[g.date] = (games[g.date] ?? 0) + 1
+  const most = Math.max(1, ...Object.values(games))
+  const today = gameDay()
+  return (
+    <div className="w-[308px]">
+      <div className="mb-2 flex items-center justify-between">
+        <button className="control px-2.5" aria-label="Previous month" onClick={() => setMonth(addMonths(month, -1))}>‹</button>
+        <strong aria-live="polite">{showDay(month, { month: "long", year: "numeric" })}</strong>
+        <button className="control px-2.5" aria-label="Next month" onClick={() => setMonth(addMonths(month, 1))}>›</button>
+      </div>
+      <div className="grid grid-cols-7 gap-1 text-center">
+        {WEEKDAYS.map((d) => <span key={d} className="pb-1 text-[12px] text-soft">{d}</span>)}
+        {monthGrid(month).map((d, i) => d === null ? <span key={`blank-${i}`} /> : (
+          <button key={d} onClick={() => onPick(d)} aria-pressed={d === day}
+            aria-label={`${showDay(d, { month: "long", day: "numeric" })}, ${games[d] ?? 0} games`}
+            className={`relative flex h-10 flex-col items-center justify-center rounded-md border leading-tight
+              hover:border-mid ${d === day ? "border-hot" : d === today ? "border-mid" : "border-transparent"}`}
+            style={{ background: games[d] ? `color-mix(in oklab, var(--hot) ${Math.round((games[d] / most) * 34)}%, transparent)` : undefined }}>
+            <span className={games[d] ? "font-semibold" : "text-soft"}>{Number(d.slice(8))}</span>
+            <span className="text-[11px] text-soft">{games[d] ?? ""}</span>
+          </button>
+        ))}
+      </div>
+      <button className="control mt-3 w-full" onClick={() => onPick(today)}>Today</button>
+    </div>
+  )
+}

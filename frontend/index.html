@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Free NBA team and player stats, from box scores to advanced metrics." />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <title>NBAdvancedStats</title>
+    <script>
+      try { document.documentElement.dataset.theme = localStorage.getItem("theme") || "dark" } catch {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

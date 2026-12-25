@@ -1,0 +1,244 @@
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { MemoryRouter, useLocation } from "react-router"
+import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { App } from "../App"
+import { gameState } from "../components/GamesBar"
+import { clearAnswers, type Game } from "../lib/api"
+import { addDays, gameDay } from "../lib/dates"
+
+const today = gameDay()
+const side = (id: number, score: number | null = null) => ({ id, team: `T${id}`, name: `Team ${id}`, score, wins: 9, losses: 6 })
+const game = (date: string, changes: Partial<Game> = {}): Game => ({
+  id: `g-${date}`, type: "Regular Season", date, start: `${addDays(date, 1)}T00:00:00Z`, status: "scheduled", status_text: "7:00 pm ET",
+  label: null, sub_label: null, series: null, if_necessary: false, arena: "Arena", city: "City", neutral: false, national_tv: null,
+  home: side(1), away: side(2), ...changes,
+})
+const GAMES = [
+  game(addDays(today, -1), { status: "final", status_text: "Final/OT", home: side(1, 101), away: side(2, 99) }),
+  game(addDays(today, 2)),
+]
+const stat = (value: number, percentile: number | null) => ({ value, rank: percentile == null ? null : 1, of: 30, percentile })
+const PLAYERS = [
+  { id: 11, name: "Ann Čapek", team_id: 1, team: "T1", position: "G", PTS_PG: 20, PTS_PER36: 21, TOV_PG: 3, BPM: 5, percentiles: { PTS_PG: 100, TOV_PG: 0 } },
+  { id: 12, name: "Bo Berg", team_id: 2, team: "T2", position: "C", PTS_PG: 30, PTS_PER36: 19, TOV_PG: 1, BPM: null, percentiles: { PTS_PG: 50, TOV_PG: 100 } },
+]
+const EXTRA = [{ id: 12, name: "Bo Berg", team_id: 2, team: "T2", PASSES_MADE: 50, percentiles: { PASSES_MADE: 90 } }] // 11 is not in it
+let asked: string[] = []
+let down = false
+
+function answer(url: string): unknown {
+  const { pathname: path, searchParams: q } = new URL(url, "http://site")
+  const season = { season: "2026-27", season_type: "Regular Season" }
+  switch (path) {
+    case "/api/schedule": {
+      const rows = GAMES.filter((g) => g.date >= q.get("start")! && g.date <= q.get("end")! && (!q.get("status") || g.status === q.get("status")))
+      return { season: "2026-27", total: rows.length, rows }
+    }
+    case "/api/status": return { seasons: [{ ...season, games: 452, updated_at: "2026-12-25T17:00:00Z" }] }
+    case "/api/players": {
+      const rows = q.get("group") && q.get("group") !== "calculated" ? EXTRA : PLAYERS
+      return { ...season, rows: rows.filter((r) => !q.get("position") || ("position" in r && r.position === q.get("position"))) }
+    }
+    case "/api/teams": return { ...season, rows: [{ ...side(1), NETRTG: 4.2, W: 9 }, { ...side(2), NETRTG: -3, W: 6 }] }
+    case "/api/standings": return { rows: ["East", "West"].map((conference, i) => ({ ...side(i + 1), conference, division: "D",
+      conference_rank: 1, record: "9-6", home: "5-2", road: "4-4", last_10: "6-4", streak: "W 2", games_back: 0 })) }
+    case "/api/search": return { teams: [], players: PLAYERS.filter((p) => p.name.toLowerCase().includes(q.get("q")!)) }
+    case "/api/players/11": return { ...PLAYERS[0], teams_this_season: ["T3", "T1"], age: 25, number: "7", height: "6-8", weight: "230",
+      college: "None", country: "Denmark", qualified: true, draft: { year: 2020, round: 1, pick: 3 },
+      stats: { PTS_PG: stat(20, 97), TOV_PG: stat(3, 3), BPM: stat(5, null) } }
+    case "/api/teams/1": return { ...side(1), standing: { conference: "East", conference_rank: 2, record: "9-6", home: "5-2", road: "4-4", last_10: "6-4", streak: "W 2" },
+      stats: { NETRTG: stat(4.2, 80) } }
+    case "/api/players/11/games": case "/api/teams/1/games": return { rows: [
+      { GAME_ID: "2", GAME_DATE: "2026-12-23", MATCHUP: "T1 vs. T2", WL: "W", PTS: 31, MIN: 30, FGM: 10, FGA: 20, PLUS_MINUS: 12 },
+      { GAME_ID: "1", GAME_DATE: "2026-12-21", MATCHUP: "T1 @ T3", WL: "L", PTS: 10, MIN: 30, FGM: 4, FGA: 20, PLUS_MINUS: -8 }] }
+    case "/api/players/11/play-types": case "/api/teams/1/play-types": return { rows: [
+      { PLAY_TYPE: "PRBallHandler", TYPE_GROUPING: "offensive", TEAM_ID: 1, PERCENTILE: 0.9, POSS: 5, POSS_PCT: 0.4, PPP: 1.02, EFG_PCT: 0.5 },
+      { PLAY_TYPE: "Postup", TYPE_GROUPING: "defensive", TEAM_ID: 1, PERCENTILE: 0.1, POSS: 5, POSS_PCT: 0.4, PPP: 0.9, EFG_PCT: 0.5 }] }
+    case "/api/players/11/on-off": case "/api/teams/1/on-off": return { rows: [{ team_id: 1, team: "T1", player_id: 11, name: "Ann Čapek",
+      on: { MIN: 500, NET_RATING: 6 }, off: null, net_difference: null }] }
+    case "/api/players/11/stats/shot_zones": case "/api/teams/1/stats/shot_zones": return { stats: {
+      RESTRICTED_AREA_FGM: stat(30, 50), RESTRICTED_AREA_FGA: stat(60, 50), RESTRICTED_AREA_FG_PCT: stat(0.5, 50),
+      MID_RANGE_FGM: stat(5, 50), MID_RANGE_FGA: stat(20, 50), MID_RANGE_FG_PCT: stat(0.25, 10) } }
+    case "/api/teams/1/lineups": return { rows: [{ GROUP_ID: "a", GROUP_NAME: "A. Čapek - B. Berg", MIN: 44, OFF_RATING: 110, DEF_RATING: 100, NET_RATING: 10 }] }
+  }
+  return undefined
+}
+
+let address = ""
+function Address() {
+  const { pathname, search } = useLocation()
+  address = pathname + search
+  return null
+}
+const open = (path: string) => render(<MemoryRouter initialEntries={[path]}><App /><Address /></MemoryRouter>)
+const names = () => within(screen.getByRole("region", { name: /stats$/ })).getAllByRole("rowheader").map((r) => within(r).getByRole("link").textContent)
+const cells = (name: RegExp) => within(screen.getByRole("row", { name })).getAllByRole("cell").map((c) => c.textContent)
+
+beforeEach(() => {
+  clearAnswers()
+  asked = []
+  down = false
+  window.scrollTo = () => {}
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
+  vi.stubGlobal("fetch", async (url: string) => {
+    asked.push(url)
+    const body = down ? undefined : answer(url)
+    return new Response(JSON.stringify(body ?? {}), { status: down ? 503 : body ? 200 : 404 })
+  })
+})
+afterEach(cleanup)
+
+it("sorts the player table, with the best first and missing values last", async () => {
+  open("/")
+  await waitFor(() => expect(names()).toEqual(["Bo Berg", "Ann Čapek"])) // points
+  await userEvent.click(screen.getByRole("button", { name: /^TOV/ })) // few turnovers are good
+  expect(names()).toEqual(["Bo Berg", "Ann Čapek"])
+  expect(address).toContain("sort=TOV&order=asc")
+  await userEvent.click(screen.getByRole("button", { name: /^TOV/ }))
+  expect(names()).toEqual(["Ann Čapek", "Bo Berg"])
+  await userEvent.click(screen.getByRole("button", { name: /^BPM/ }))
+  expect(names()).toEqual(["Ann Čapek", "Bo Berg"])
+  await userEvent.click(screen.getByRole("button", { name: /^BPM/ }))
+  expect(names()).toEqual(["Ann Čapek", "Bo Berg"])
+})
+
+it("opens a shared address with its category, mode, sorting and filters", async () => {
+  open("/players?view=scoring&mode=36&sort=PTS&order=asc&position=G&all=1&team=1")
+  await waitFor(() => expect(names()).toEqual(["Ann Čapek"]))
+  expect(screen.getByRole("tab", { name: "Scoring" }).getAttribute("aria-selected")).toBe("true")
+  expect(cells(/Ann/)[0]).toBe("21.0")
+  const table = asked.find((u) => u.startsWith("/api/players?group=calculated"))!
+  expect(table).toContain("PTS_PER36")
+  expect(table).toContain("team_id=1&position=G")
+  expect(table).not.toContain("qualified")
+})
+
+it("ignores nonsense in the address", async () => {
+  open("/players?view=nope&mode=nope&sort=nope&position=X&team=abc")
+  await waitFor(() => expect(names()).toHaveLength(2))
+  expect(asked.some((u) => u.includes("nope") || u.includes("abc") || u.includes("position"))).toBe(false)
+})
+
+it("joins groups of stats, and keeps players who are missing from one", async () => {
+  open("/players?view=playmaking&sort=PASSES_MADE")
+  await waitFor(() => expect(names()).toEqual(["Bo Berg", "Ann Čapek"]))
+  const passes = screen.getAllByTitle(/^Passes made/).filter((c) => c.tagName === "TD").map((c) => c.title)
+  expect(passes).toEqual(["Passes made: 50.0, 90th percentile", "Passes made: –"])
+})
+
+it("filters by name without accents, and shows percentiles on request", async () => {
+  open("/players")
+  await waitFor(() => expect(names()).toHaveLength(2))
+  await userEvent.click(screen.getByLabelText("Show percentiles"))
+  expect(cells(/Ann/)[2]).toBe("20.0100")
+  await userEvent.type(screen.getByLabelText("Filter by name"), "capek")
+  expect(names()).toEqual(["Ann Čapek"])
+  await userEvent.type(screen.getByLabelText("Filter by name"), "zzz")
+  expect(screen.getByText(/Nobody matches/)).toBeTruthy()
+})
+
+it("says so when the stats cannot be loaded, and can try again", async () => {
+  down = true
+  open("/players")
+  const again = await screen.findByRole("button", { name: "Try again" })
+  expect(screen.getByText("The schedule is not available right now")).toBeTruthy()
+  down = false
+  await userEvent.click(again)
+  await waitFor(() => expect(names()).toHaveLength(2))
+})
+
+it("shows the games of the day that is chosen in the calendar", async () => {
+  open("/players")
+  const bar = screen.getByRole("region", { name: "Games by day" })
+  expect(await within(bar).findByText("No games on this day")).toBeTruthy()
+  await userEvent.click(within(bar).getByRole("button", { name: "Previous day" }))
+  expect(await within(bar).findByText("Final/OT")).toBeTruthy()
+  expect(within(bar).getByText("101")).toBeTruthy()
+
+  await userEvent.click(within(bar).getByRole("button", { name: /^Choose a day/ }))
+  await userEvent.click(within(bar).getByRole("button", { name: "Next month" }))
+  await userEvent.click(within(bar).getByRole("button", { name: "Previous month" }))
+  await userEvent.click(within(bar).getByRole("button", { name: "Today" }))
+  expect(within(bar).queryByRole("dialog")).toBeNull()
+  await userEvent.click(within(bar).getByRole("button", { name: /^Choose a day/ }))
+  await userEvent.keyboard("{Escape}")
+  expect(within(bar).queryByRole("dialog")).toBeNull()
+  expect(await within(bar).findByText("No games on this day")).toBeTruthy()
+})
+
+it("keeps the games page and the bar on the same day", async () => {
+  const yesterday = addDays(today, -1)
+  open(`/games?day=${yesterday}`)
+  await waitFor(() => expect(screen.getAllByText("Final/OT")).toHaveLength(2))
+  expect(screen.getAllByRole("article")).toHaveLength(2) // the whole week
+  await userEvent.click(screen.getByRole("button", { name: "Next day" }))
+  expect(address).toBe(`/games?day=${today}`)
+  await waitFor(() => expect(screen.getAllByRole("article")).toHaveLength(1))
+})
+
+it("does not call a game live long after it started", () => {
+  const start = Date.parse("2026-12-25T17:00:00Z"), at = (hours: number) => start + hours * 3_600_000
+  const g = game("2026-12-25", { start: "2026-12-25T17:00:00Z" })
+  expect(gameState(g, at(-1))).toMatch(/\d/)
+  expect(gameState(g, at(1))).toBe("In progress")
+  expect(gameState({ ...g, status: "live" }, at(5))).toBe("Result to come")
+  expect(gameState({ ...g, status: "final", status_text: "Final" }, at(5))).toBe("Final")
+  expect(gameState({ ...g, status: "postponed" }, at(5))).toBe("Postponed")
+  expect(gameState({ ...g, start: null }, at(5))).toBe("Time TBD")
+})
+
+it("finds a player with the search and the keyboard", async () => {
+  open("/standings")
+  await userEvent.keyboard("/")
+  await userEvent.keyboard("ann")
+  await screen.findByRole("option", { name: /Ann Čapek/ })
+  await userEvent.keyboard("{Enter}")
+  expect(await screen.findByRole("heading", { name: "Ann Čapek", level: 1 }, { timeout: 5000 })).toBeTruthy()
+  expect(address).toBe("/players/11")
+})
+
+it("shows a player", async () => {
+  open("/players/11")
+  await screen.findByRole("heading", { name: "Ann Čapek" }, { timeout: 5000 })
+  for (const text of ["6′8″", "230 lb", "Denmark", "3rd pick in 2020", "Also played for T3 this season"]) expect(screen.getByText(text)).toBeTruthy()
+  expect(screen.getAllByText("Not ranked").length).toBeGreaterThan(0)
+  expect(await screen.findByText("Season average 20.5")).toBeTruthy()
+  await userEvent.selectOptions(screen.getByLabelText("Stat in the chart"), "PLUS_MINUS")
+  expect(screen.getByText("Season average 2.0")).toBeTruthy()
+  expect(await screen.findByText("Pick and roll, ball handler")).toBeTruthy()
+  expect(screen.queryByText("Post up")).toBeNull() // that one is on defense
+  expect(cells(/At the rim/)).toEqual(["75.0", "30", "60", "50.0"])
+  expect(cells(/Corner three/)).toEqual(["0.0", "–", "0", "–"])
+  expect(cells(/^T1 500/)).toEqual(["500", "+6.0", "–", "–"])
+  expect(cells(/Dec 21/).slice(0, 4)).toEqual(["T1 @ T3", "L", "30", "10"])
+})
+
+it("shows a team", async () => {
+  open("/teams/1")
+  await screen.findByRole("heading", { name: "Team 1" })
+  expect(screen.getByText("2nd in the East")).toBeTruthy()
+  expect(await screen.findByText("A. Čapek, B. Berg")).toBeTruthy()
+  expect(await screen.findByRole("region", { name: "Next games" })).toBeTruthy()
+  expect(await screen.findByRole("region", { name: "Players" })).toBeTruthy()
+})
+
+it("shows both conferences", async () => {
+  open("/standings")
+  const east = await screen.findByRole("region", { name: "Eastern Conference standings" })
+  expect(within(east).getAllByRole("rowheader")).toHaveLength(1)
+  await waitFor(() => expect(cells(/Team 1/)).toEqual(["9", "6", "–", "5-2", "4-4", "6-4", "W 2", "+4.2"]))
+})
+
+it.each([["/players/999", "This player has not played this season."], ["/teams/999", "There is no team here."], ["/nope", "Page not found"]])(
+  "explains that %s does not exist", async (path, text) => {
+    open(path)
+    expect(await screen.findByText(text, {}, { timeout: 5000 })).toBeTruthy()
+  })
+
+it("remembers the theme", async () => {
+  document.documentElement.dataset.theme = "dark"
+  open("/standings")
+  await userEvent.click(screen.getByRole("button", { name: "Light theme" }))
+  expect([document.documentElement.dataset.theme, localStorage.getItem("theme")]).toEqual(["light", "light"])
+})

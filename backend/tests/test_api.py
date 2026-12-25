@@ -47,9 +47,10 @@ def con(tmp_path, monkeypatch):
          "TEAM_ID": i // 100, "TEAM_ABBREVIATION": f"T{i // 100}", "POSITION": positions.get(i, "G"),
          "JERSEY_NUMBER": "15", "HEIGHT": "6-11", "WEIGHT": "284", "COLLEGE": None, "COUNTRY": "Serbia",
          "DRAFT_YEAR": 2014, "DRAFT_ROUND": 2, "DRAFT_NUMBER": 41} for i in [*positions.index, 999]])
-    save(con, "standings", [{"TEAMID": t, "CONFERENCE": "West", "DIVISION": "Pacific", "PLAYOFFRANK": t,
+    save(con, "standings", [{"TEAMID": t, "CONFERENCE": "West", "DIVISION": "Pacific", "PLAYOFFRANK": 4 - t, "WINS": 9, "LOSSES": 6,
                              "RECORD": "9-6", "HOME": "5-2", "ROAD": "4-4", "L10": "6-4", "STRCURRENTSTREAK": "W 2",
-                             "CONFERENCEGAMESBACK": 1.5} for t in (1, 2, 3)])
+                             "CONFERENCEGAMESBACK": 1.5}
+                            for t in (1, 2, 3)])
     save(con, "player_hustle", [{"PLAYER_ID": p, "PLAYER_NAME": f"P{p}", "TEAM_ID": 1, "DEFLECTIONS": d, "NOTE": "x"}
                                 for p, d in ((101, 3.0), (102, 1.0), (103, 3.0), (104, None), (108, 9.0))])
     assert calculate.run(con, S, ST, lambda m: None)
@@ -169,6 +170,16 @@ def test_leaderboard(get, con):
     assert [r["DRTG"] for r in get("/teams", sort="DRTG", order="desc")["rows"]] == best[::-1]
     second = get("/players", sort="PTS_PG", columns="PTS_PG", limit=2, offset=2)
     assert [r["id"] for r in second["rows"]] == [r["id"] for r in rows[2:4]] and second["total"] == 32
+
+
+def test_percentiles_in_a_table_match_the_player_page(get):
+    rows = get("/players", columns="PTS_PG,TOV_PG", percentiles=True, team_id=1)["rows"]
+    assert len(rows) == 8
+    for r in rows:
+        stats = get(f"/players/{r['id']}")["stats"]
+        assert r["percentiles"] == {c: stats[c]["percentile"] for c in ("PTS_PG", "TOV_PG")}
+    assert next(r for r in rows if r["id"] == 108)["percentiles"]["PTS_PG"] is None  # hardly played
+    assert "percentiles" not in get("/players", limit=1)["rows"][0]
 
 
 def test_missing_values_come_last_in_both_directions(get):
@@ -373,6 +384,12 @@ def test_team_page(get, con):
     ratings = [r[0] for r in con.execute("SELECT DRTG FROM calc_team ORDER BY DRTG")]
     assert ratings[result["stats"]["DRTG"]["rank"] - 1] == result["stats"]["DRTG"]["value"]
     assert get("/teams/4")["standing"] is None
+
+
+def test_standings(get):
+    rows = get("/standings")["rows"]
+    assert [(r["id"], r["conference_rank"]) for r in rows] == [(3, 1), (2, 2), (1, 3)]
+    assert {"name": "Team 3", "team": "T3", "wins": 9, "losses": 6, "streak": "W 2"}.items() <= rows[0].items()
 
 
 def test_player_page(get):

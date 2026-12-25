@@ -5,8 +5,8 @@
 A free, non-commercial website for NBA team and player stats, from box scores to advanced
 metrics, updated after games.
 
-**Status:** in development. The data download, the calculated stats and the API work; there
-is no website yet.
+**Status:** in development. The data download, the calculated stats, the API and a first
+version of the website work. It is not online yet.
 
 > Unofficial project, not affiliated with or endorsed by the NBA. Statistics come from
 > [NBA.com](https://www.nba.com/stats).
@@ -17,7 +17,8 @@ is no website yet.
 - [x] Automated tests and data checks
 - [x] Calculated stats: season averages from game logs, SRS, expected wins, PER, Win Shares, BPM, VORP
 - [x] API
-- [ ] Website: team, player, leaderboard and comparison pages
+- [x] Website, first version: sortable stats tables, games calendar, standings, team and player pages, search
+- [ ] Website: comparison and leaderboard pages, earlier seasons and playoffs
 - [ ] Automatic updates after games
 - [ ] Deployment
 
@@ -46,15 +47,15 @@ EPM, LEBRON and DARKO belong to their creators and are not included.
 |---|---|---|
 | Data download | Python, nba_api | In use |
 | Database | SQLite | In use |
-| Checks | pytest, coverage, Ruff, GitHub Actions | In use |
+| Checks | pytest, coverage, Ruff, Vitest, Oxlint, GitHub Actions | In use |
 | Calculated stats | pandas | In use |
 | API | FastAPI | In use |
-| Website | React, TypeScript, Vite, TanStack Table, Recharts, Tailwind CSS | Planned |
+| Website | React, TypeScript, Vite, TanStack Table, Recharts, Tailwind CSS | In use |
 | Deployment | Docker Compose, cron | Planned |
 
 ## Getting started
 
-You need Python 3.14 (the version used in development). The commands are for Windows
+You need Python 3.14 and Node.js 22 (the versions used in development). The commands are for Windows
 PowerShell.
 
 ```powershell
@@ -62,6 +63,9 @@ cd backend
 python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements-dev.txt
 git config core.hooksPath .githooks
+cd ..\frontend
+npm ci
+cd ..\backend
 ```
 
 `requirements.txt` alone is enough to run the project without the tests. The last command
@@ -113,8 +117,9 @@ http://localhost:8000/api/docs shows every option and lets you try it out.
 | `/api/status` | Seasons in the database, number of games, last update |
 | `/api/groups` | The groups of stats and the stats in each |
 | `/api/schedule` | Upcoming and played games, by date, team or status |
+| `/api/standings` | Both conferences |
 | `/api/search?q=jokic` | Teams and players by name, accents optional |
-| `/api/teams`, `/api/players` | Everyone with their stats. Can be sorted and filtered, for tables and leaderboards |
+| `/api/teams`, `/api/players` | Everyone with their stats. Can be sorted and filtered, for tables and leaderboards, with `percentiles=true` for the percentile of every stat |
 | `/api/compare/players?ids=1,2` | Two to ten players, or `teams`, side by side |
 | `/api/teams/{id}`, `/api/players/{id}` | Details and calculated stats |
 | `/api/players/{id}/stats/{group}` | Another group, such as `shot_zones` or `track_drives`. Also for teams |
@@ -135,15 +140,38 @@ percentile is the share of others that are worse. Players are ranked when they a
 pace for the NBA's minimum number of made shots: 300 field goals, 82 threes or 125 free throws
 in 82 games.
 
+### Website
+
+With the API running, start the website on http://localhost:5173:
+
+```powershell
+cd frontend
+npm run dev
+```
+
+It sends requests for `/api` to http://127.0.0.1:8000, or to `API_URL` if that is set.
+`npm run build` puts the finished site in `frontend/dist`. Whatever serves it must send `/api`
+to the API and answer every other unknown address with `index.html`.
+
+| Address | Contents |
+|---|---|
+| `/players`, `/teams` | Tables divided into categories, coloured by percentile. The address holds the category, sorting and filters, so a view can be shared |
+| `/players/{id}`, `/teams/{id}` | Percentiles, games, shot zones, play types, on/off, and for teams lineups and players |
+| `/standings`, `/games` | Both conferences, and a week of games |
+
+The bar at the top shows the games of any day, with a calendar to choose it.
+
 ## Testing
 
-Run everything a change must pass (lint, tests, and at least 90% coverage):
+Run everything a change must pass (lint, tests and at least 90% coverage for the backend; lint,
+types, tests and build for the website):
 
 ```powershell
 .venv\Scripts\python check.py
 ```
 
-The same command runs before every push and on GitHub for every branch. Tests use fake
+`check.py backend` and `check.py website` run one half. All of it runs before every push and on
+GitHub for every branch. Tests use fake
 data and cannot reach the network.
 
 Check that the downloaded data itself is complete and consistent:
@@ -167,11 +195,15 @@ failed, incomplete or outdated datasets. It exits with code 1 if the data has er
 | `backend/nbastats/calc/` | The formulas, without database access |
 | `backend/nbastats/api.py` | The API |
 | `backend/nbastats/validate.py` | Data checks |
-| `backend/check.py` | Runs all code checks |
+| `backend/check.py` | Runs all code checks, also for the website |
 | `backend/tests/` | Tests |
+| `frontend/src/lib/stats.ts` | The categories and columns of the stats tables |
+| `frontend/src/lib/` | Loading from the API, dates, number formats, team colours |
+| `frontend/src/components/`, `frontend/src/pages/` | The parts of the site and its pages |
+| `frontend/src/test/` | Website tests. `groups.json` lists the stats the API really offers |
 | `data/` | The database, not in git |
 | `.github/workflows/`, `.githooks/` | Automatic checks on GitHub and before pushes |
-| `.claude/launch.json` | Lets the Claude app start the API |
+| `.claude/launch.json` | Lets the Claude app start the API and the website |
 | `CLAUDE.md`, `.claude/agents/qa.md` | Workflow rules and the QA reviewer |
 
 ## Data notes
