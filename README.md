@@ -57,7 +57,7 @@ python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 ```
 
-Download the current season. The first run makes over 200 requests with a pause before
+Download the current season. The first run makes about 200 requests with a pause before
 each one, so expect it to take several minutes:
 
 ```powershell
@@ -98,13 +98,17 @@ Run the tests:
 - Every stats table has `SEASON` and `SEASON_TYPE` columns. `dataset_status` shows when
   each dataset was last refreshed, and any error.
 - Most tables are per game. `*_totals` and `*_per100_possessions` are what they say; shot
-  zones, lineups and basic clutch stats are totals, and so is `MIN` in `player_on_off`.
+  zones, lineups and basic clutch stats are totals.
+- `MIN` is a season total in these otherwise per-game or rate tables: `team_advanced`,
+  `team_four_factors`, `team_clutch_advanced`, `player_usage` and `player_on_off`. It is
+  per game in `player_advanced` and `player_clutch_advanced`.
 - If a response has less than half the previous rows, it is rejected and the previous data
   is kept. Empty responses are rejected too, except for player defensive play types, which
   NBA.com does not always publish.
 - NBA.com's season totals can disagree with its own game logs. Game logs agree with the
   standings, so season averages should be calculated from those where possible.
-- NBA.com's rank columns are dropped, because ranks can be calculated.
+- NBA.com's `*_RANK` columns are dropped, because ranks can be calculated. `standings`
+  keeps its own rank columns.
 
 ## Workflow
 
