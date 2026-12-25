@@ -345,8 +345,10 @@ def search(season: CurrentSeason, q: Annotated[str, Query(min_length=1, max_leng
 
 
 def similar(part: str, word: str) -> bool:
-    """One or two wrong letters, only in words long enough to still be recognised."""
-    return len(word) >= 5 and SequenceMatcher(None, part[:len(word) + 1], word).ratio() >= 0.8
+    """The start of a name, or one or two wrong letters in a word long enough to still be recognised."""
+    if part.startswith(word):
+        return True
+    return min(len(part), len(word)) >= 4 and SequenceMatcher(None, part[:len(word) + 1], word).ratio() >= 0.8
 
 
 def find(season: Season, words: list[str], same) -> tuple[list[dict], list[dict]]:

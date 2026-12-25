@@ -80,9 +80,11 @@ def test_status(get, con):
 
 
 @pytest.mark.parametrize("q, expected", [("jokic", [101]), ("Jokić", [101]), ("DONCIC lu", [102]), ("oneale", [201]),
-                                         ("okic", []), ("%", []), ("nikola doncic", []), ("rookie", [999]),
+                                         ("okic", [101]), ("kic", []), ("%", []), ("nikola doncic", []),
+                                         ("rookie", [999]),
                                          ("joker", [101]), ("doncich", [102]), ("jokci", [101]),
-                                         ("donk", [])])
+                                         ("donk", []), ("luka doncich", [102]),
+                                         ("doncich nikola", []), ("nikola jokc", [101])])
 def test_search(get, q, expected):
     assert [p["id"] for p in get("/search", q=q)["players"]] == expected
 
