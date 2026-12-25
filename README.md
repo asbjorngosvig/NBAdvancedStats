@@ -3,7 +3,8 @@
 A free, non-commercial website for NBA team and player stats, from box scores to advanced
 metrics, updated after games.
 
-**Status:** in development. The data download works; there is no website yet.
+**Status:** in development. The data download and the calculated stats work; there is no
+website yet.
 
 > Unofficial project, not affiliated with or endorsed by the NBA. Statistics come from
 > [NBA.com](https://www.nba.com/stats).
@@ -11,7 +12,7 @@ metrics, updated after games.
 ## Progress
 
 - [x] Download job and local database
-- [ ] Calculated stats: season averages from game logs, SRS, expected wins, PER, Win Shares, BPM, VORP
+- [x] Calculated stats: season averages from game logs, SRS, expected wins, PER, Win Shares, BPM, VORP
 - [ ] API
 - [ ] Website: team, player, leaderboard and comparison pages
 - [ ] Automatic updates after games
@@ -41,7 +42,7 @@ EPM, LEBRON and DARKO belong to their creators and are not included.
 |---|---|---|
 | Data download | Python, nba_api | In use |
 | Database | SQLite | In use |
-| Calculated stats | pandas | Planned |
+| Calculated stats | pandas | In use |
 | API | FastAPI | Planned |
 | Website | React, TypeScript, Vite, TanStack Table, Recharts, Tailwind CSS | Planned |
 | Deployment | Docker Compose, cron | Planned |
@@ -75,6 +76,17 @@ refreshed, so the job is safe to run often and continues where it stopped.
 | `--only shot_zones` | Only datasets whose name contains this text |
 | `--db path\to\file.sqlite` | Use another database file |
 
+The job then calculates season stats from the game logs, which takes a few seconds. If that
+fails, the download is kept, the previous calculated stats stay, and the next run tries again.
+To calculate without downloading:
+
+```powershell
+.venv\Scripts\python -m nbastats.calculate
+```
+
+It uses the latest season in the database and every part of it, unless you pass `--season`,
+`--season-type` or `--db`.
+
 Run the tests:
 
 ```powershell
@@ -89,6 +101,8 @@ Run the tests:
 | `backend/nbastats/source.py` | NBA.com access, the only file that uses `nba_api` |
 | `backend/nbastats/update.py` | Download job |
 | `backend/nbastats/db.py` | Database storage |
+| `backend/nbastats/calculate.py` | Calculates season stats and stores them |
+| `backend/nbastats/calc/` | The formulas, without database access |
 | `backend/tests/` | Tests |
 | `data/` | The database, not in git |
 | `CLAUDE.md`, `.claude/agents/qa.md` | Workflow rules and the QA reviewer |
@@ -108,9 +122,47 @@ Run the tests:
   is kept. Empty responses are rejected too, except for player defensive play types, which
   NBA.com does not always publish.
 - NBA.com's season totals can disagree with its own game logs. Game logs agree with the
-  standings, so season averages should be calculated from those where possible.
+  standings, so `calc_team` and `calc_player` are calculated from those.
 - NBA.com's `*_RANK` columns are dropped, because ranks can be calculated. `standings`
   keeps its own rank columns.
+
+## Calculated stats
+
+`calc_team` has one row per team and `calc_player` one row per player, per season and season
+type. Only finished games count. Traded players have a single row: `TEAMS` lists their teams,
+and everything that depends on the team is calculated per team and then combined.
+
+| Columns | Meaning and unit |
+|---|---|
+| `PTS`, `MIN` and other plain names | Season totals. A team's `MIN` counts all five players |
+| `*_PG`, `*_PER36`, `*_PER100` | Per game, per 36 minutes, per 100 team possessions |
+| `OPP_*` | The opponents' stats against this team |
+| `W_PCT`, `FG_PCT`, `FG3_PCT`, `FT_PCT`, `EFG_PCT`, `TS_PCT` | Fractions, 0.5 is 50% |
+| `FG3A_RATE`, `FTA_RATE`, `FTM_RATE` | Per field goal attempt. `FTM_RATE` is the free throw factor of the four factors |
+| `USG_PCT`, `AST_PCT`, `TOV_PCT`, `OREB_PCT`, `DREB_PCT`, `REB_PCT`, `STL_PCT`, `BLK_PCT` | **0-100**, unlike the downloaded tables |
+| `POSS`, `PACE` | Estimated possessions, and possessions per 48 minutes |
+| `ORTG`, `DRTG`, `NETRTG` | Points per 100 possessions. `ADJ_*` is corrected for the opponents |
+| `MOV`, `SOS`, `SRS` | Points per game. SRS = MOV + SOS |
+| `EXPECTED_W`, `EXPECTED_L` | From points scored and allowed, exponent 14 |
+| `PER`, `OWS`, `DWS`, `WS`, `WS_PER48` | League average PER is 15. Win Shares are in wins |
+| `OBPM`, `DBPM`, `BPM`, `VORP` | BPM is points per 100 possessions above average |
+| `BPM_POSITION`, `BPM_ROLE` | Estimates used by BPM: 1 is point guard or creator, 5 is center or receiver |
+
+A stat that cannot be calculated, such as FT% without attempts, is empty (`NULL`).
+
+The formulas are those published by Basketball Reference; each file in `calc/` links to its
+source. Results differ slightly from that site:
+
+- BPM is calculated over the season. Basketball Reference adds up single games, which its
+  author says can differ by 0.5 or more, mostly for players who missed many games.
+- NBA.com only lists players as guard, forward or center. BPM starts from those, which matters
+  little after a few hundred minutes.
+- Basketball Reference does not publish how it adjusts team ratings for opponents. `ADJ_*`
+  applies the SRS method to points per 100 possessions.
+- Minutes in the game logs are whole minutes, so a season total can be off by a few.
+
+NBA.com counts possessions, and stats while a player is on the court, from play-by-play, and
+includes team rebounds in rebound percentages. The calculated versions are box score estimates.
 
 ## Workflow
 
