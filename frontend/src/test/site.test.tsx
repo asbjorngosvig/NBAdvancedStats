@@ -1,11 +1,12 @@
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { MemoryRouter, useLocation } from "react-router"
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest"
 import { App } from "../App"
+import { shortNames } from "../pages/ComparePage"
 import { gameState } from "../components/GamesBar"
 import { clearAnswers, type Game } from "../lib/api"
-import { addDays, gameDay } from "../lib/dates"
+import { addDays, gameDay, localDay, showDay } from "../lib/dates"
 
 const today = gameDay()
 const side = (id: number, score: number | null = null) => ({ id, team: `T${id}`, name: `Team ${id}`, score, wins: 9, losses: 6 })
@@ -35,6 +36,7 @@ function answer(url: string): unknown {
   switch (path) {
     case "/api/schedule": {
       const rows = [...GAMES, ...extraGames].filter((g) => g.date >= q.get("start")! && g.date <= q.get("end")! && (!q.get("status") || g.status === q.get("status")))
+        .sort((a, b) => a.start!.localeCompare(b.start!))
       return { season: "2026-27", total: rows.length, rows }
     }
     case "/api/status": return { seasons: [{ ...season, games: 452, updated_at: "2026-12-25T17:00:00Z" }] }
@@ -162,7 +164,7 @@ it("puts players with too few shots last, and does not feature them", async () =
 
 it.each(["/teams/1", "/players/11", "/standings"])("explains every column of %s", async (path) => {
   open(path)
-  await screen.findAllByRole("columnheader", { name: path === "/standings" ? "GB" : "Difference" })
+  await screen.findAllByRole("columnheader", { name: path === "/standings" ? "GB" : "Diff" })
   const silent = screen.getAllByRole("columnheader").filter((h) => !h.title).map((h) => h.textContent)
   expect([...new Set(silent)].filter((name) => !["Player", "Players", "Team", "Date", "Day"].includes(name!))).toEqual([])
 })
@@ -547,4 +549,54 @@ it("remembers the theme", async () => {
   open("/standings")
   await userEvent.click(screen.getByRole("button", { name: "Light theme" }))
   expect([document.documentElement.dataset.theme, localStorage.getItem("theme")]).toEqual(["light", "light"])
+})
+
+it("keeps both choices when two are made right after each other", async () => {
+  open("/players")
+  await screen.findByRole("link", { name: "Ann Čapek" })
+  act(() => {
+    fireEvent.click(screen.getByRole("button", { name: "Totals" }))
+    fireEvent.click(within(screen.getByRole("group", { name: "Position" })).getByRole("button", { name: "C" }))
+    fireEvent.click(screen.getByRole("tab", { name: "Impact" }))
+  })
+  await waitFor(() => expect(address).toBe("/players?mode=total&position=C&view=impact"))
+})
+
+it("filters by the full team name, keeps the filter in the address, and finds nobody for only signs", async () => {
+  open("/players?q=team+2")
+  await waitFor(() => expect(names()).toEqual(["Bo Berg"]))
+  const filter = screen.getByLabelText("Filter by name")
+  await userEvent.clear(filter)
+  expect(names()).toHaveLength(2)
+  await userEvent.type(filter, "🏀")
+  expect(screen.getByText(/Nobody matches/).textContent).toContain("Regulars only")
+  await waitFor(() => expect(address).toBe(`/players?q=${encodeURIComponent("🏀")}`))
+  await userEvent.click(screen.getByLabelText("Regulars only"))
+  expect(screen.getByText(/Nobody matches/).textContent).not.toContain("Regulars only") // it is already off
+})
+
+it("gives no place in the table to players who are not ranked", async () => {
+  open("/players?view=impact&sort=BPM")
+  await waitFor(() => expect(names()).toHaveLength(2))
+  expect(screen.getAllByRole("rowheader").map((h) => h.textContent!.charAt(0))).toEqual(["1", "–"])
+})
+
+it("shows the next games of a team on the visitor's own day, and says when one is being played", async () => {
+  const start = new Date(Date.now() + 40 * 3_600_000).toISOString()
+  extraGames = [game(today, { id: "now", start: new Date(Date.now() - 3_600_000).toISOString() }), game(addDays(today, 1), { id: "late", start })]
+  open("/teams/1")
+  const rows = within(within(await screen.findByRole("region", { name: "Next games" })).getByRole("table")).getAllByRole("row").slice(1)
+  expect(rows[0].textContent).toContain("In progress")
+  expect(rows[1].textContent).toContain(showDay(localDay(start, today), { weekday: "short", month: "short", day: "numeric" }))
+  expect(rows.some((r) => r.textContent!.includes("Final"))).toBe(false)
+})
+
+it("says when the chosen day has no games", async () => {
+  open(`/games?day=${today}`)
+  expect((await screen.findByText(/^No games on/)).textContent).toContain(showDay(today, { weekday: "long", month: "long", day: "numeric" }))
+  expect(screen.getAllByRole("article")).toHaveLength(1)
+})
+
+it("uses whole names where several share a last name", () => {
+  expect(shortNames(["LeBron James", "Stephen Curry", "Sion James", "Nenê"])).toEqual(["LeBron James", "Curry", "Sion James", "Nenê"])
 })

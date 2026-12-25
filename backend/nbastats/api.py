@@ -164,7 +164,14 @@ class Season:
             return []
         found = self.con.execute(f"SELECT * FROM {db.q(table)} WHERE SEASON = ? AND SEASON_TYPE = ? {where}",
                                  (self.season, self.season_type, *args))
-        return [{k: v for k, v in dict(r).items() if k not in ("SEASON", "SEASON_TYPE", "SEASON_ID")} for r in found]
+        rows = [{k: v for k, v in dict(r).items() if k not in ("SEASON", "SEASON_TYPE", "SEASON_ID")} for r in found]
+        # NBA.com says 0% when no shot was taken. There is no percentage then.
+        for column in rows[0] if rows else ():
+            if (kind := SHOTS_OF_A_KIND.fullmatch(column)) and (attempts := f"{kind[1]}{kind[2]}A") in rows[0]:
+                for r in rows:
+                    if r[attempts] == 0:
+                        r[column] = None
+        return rows
 
     def answer(self, **content) -> JSONResponse:
         # Building the response here skips FastAPI's conversion, which is slow for big tables.
@@ -246,10 +253,10 @@ class Qualified:
         if not plays_enough(player, games):
             return False
         if row and column and (kind := SHOTS_OF_A_KIND.fullmatch(column)):
-            attempts = row.get(f"{kind[1]}{kind[2]}A")
-            if attempts is not None:
-                # Tables with GP hold averages per game, and shot zones hold totals.
-                return attempts * (row.get("GP") or 1) >= games - 0.5  # averages are rounded
+            # Tables with GP hold averages per game, and shot zones hold totals.
+            # Some tables have no attempts at all. Then nobody is ranked, as a few lucky shots would win.
+            attempts = row.get(f"{kind[1]}{kind[2]}A") or 0
+            return attempts * (row.get("GP") or 1) >= games - 0.5  # averages are rounded
         made, minimum = QUALIFYING_MADE.get(column, (None, 0))
         return not made or player[made] * 82 >= minimum * games
 

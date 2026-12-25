@@ -13,6 +13,12 @@ import { RATING, tierOf } from "../lib/tiers"
 
 const MOST = 4
 
+/** The last names, or the whole names of those who share one. */
+export function shortNames(names: string[]): string[] {
+  const last = names.map((n) => n.split(" ").slice(1).join(" ") || n)
+  return last.map((n, i) => (last.filter((other) => other === n).length > 1 ? names[i] : n))
+}
+
 /** The ones with the best value, judged by what is shown so that equal numbers are equal. Nobody if they are all the same.
  *  Someone with too few minutes or shots to be ranked only counts if nobody is ranked. */
 export function bestOf(stats: Stats[], c: Column): boolean[] {
@@ -35,11 +41,12 @@ export function ComparePage({ kind }: { kind: Kind }) {
   // While someone is added or removed, keep showing those we already have.
   const chosen = ids.map((id) => data?.find((d) => String(d?.id) === id)).filter((d) => d != null)
   const missing = !loading && !!data && chosen.length < ids.length
+  const short = shortNames(chosen.map((d) => d.name))
   const columns = { gridTemplateColumns: `minmax(86px, 1.1fr) repeat(${chosen.length}, minmax(0, 2fr))` }
 
   return (
     <>
-      <PageHead title="Compare" text={`Put up to ${MOST} ${one}s side by side. Bars show the percentile in the league.`}
+      <PageHead title="Compare" text={<>Put up to {MOST} {one}s side by side.<span className="max-sm:hidden"> Bars show the percentile in the league.</span></>}
         tabs={<nav aria-label="Compare" className="flex gap-6">
           <Link to="/compare/players" className="tab" aria-current={kind === "players" ? "page" : undefined}>Players</Link>
           <Link to="/compare/teams" className="tab" aria-current={kind === "teams" ? "page" : undefined}>Teams</Link>
@@ -49,7 +56,7 @@ export function ComparePage({ kind }: { kind: Kind }) {
           <section key={d.id} aria-label={d.name} className="panel flex min-h-[92px] items-center gap-3 px-4 py-3"
             style={{ backgroundImage: `linear-gradient(110deg, color-mix(in oklab, ${teamColor(d.team)} 34%, transparent), transparent 85%)` }}>
             <div className="min-w-0 flex-1">
-              <Link to={`/${kind}/${d.id}`} className="block truncate text-[16px] font-bold hover:underline">{d.name}</Link>
+              <Link to={`/${kind}/${d.id}`} className="line-clamp-2 text-[16px] leading-tight font-bold hover:underline">{d.name}</Link>
               <p className="mt-1 flex items-center gap-2 text-soft"><TeamMark team={d.team} />{"position" in d ? d.position : d.standing?.record}</p>
             </div>
             <TierBadge rating={d.stats[RATING]?.value} />
@@ -71,8 +78,8 @@ export function ComparePage({ kind }: { kind: Kind }) {
             <div role="table" aria-label="Comparison">
               <div role="row" className="sticky top-0 z-10 grid items-center gap-x-3 border-b border-line bg-raised px-4 py-2.5 sm:gap-x-8" style={columns}>
                 <span role="columnheader" className="caps">Per game</span>
-                {chosen.map((d) => <span key={d.id} role="columnheader" className="truncate text-right font-bold">
-                  {kind === "players" ? d.name.split(" ").slice(1).join(" ") || d.name : <><span className="max-sm:hidden">{d.name}</span><span className="sm:hidden">{d.team}</span></>}
+                {chosen.map((d, i) => <span key={d.id} role="columnheader" className="line-clamp-2 text-right leading-tight font-bold">
+                  {kind === "players" ? short[i] : <><span className="max-sm:hidden">{d.name}</span><span className="sm:hidden">{d.team}</span></>}
                 </span>)}
               </div>
               {PROFILE[kind].map((part) => (

@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from "react"
-import { Link, useSearchParams } from "react-router"
+import { Link } from "react-router"
 import { Choices } from "../components/Choices"
 import { Failed, Loading, PageHead, usePageTitle } from "../components/Page"
 import { join, StatsTable } from "../components/StatsTable"
 import { TeamMark } from "../components/TeamMark"
 import { TierLegend } from "../components/Tier"
 import { useApi, useApiAll, type Kind, type Season, type Table } from "../lib/api"
+import { useAddress } from "../lib/address"
 import { showMoment } from "../lib/dates"
 import { RATING } from "../lib/tiers"
 import { format, unit } from "../lib/format"
@@ -14,8 +15,8 @@ import { CATEGORIES, columnsOf, formatOf, groupsNeeded, MODES, MODES_FOR, statNa
 export function StatsPage({ kind }: { kind: Kind }) {
   const isPlayers = kind === "players"
   usePageTitle(isPlayers ? "Player stats" : "Team stats")
-  const [params, setParams] = useSearchParams()
-  const [name, setName] = useState("")
+  const [params, set] = useAddress()
+  const [name, setName] = useState(params.get("q") ?? "")
   const [numbers, setNumbers] = useState(false)
 
   // Everything that changes the table is in the address, so a view can be shared.
@@ -25,10 +26,11 @@ export function StatsPage({ kind }: { kind: Kind }) {
   const sorted = columnsOf(category).find((c) => c.stat === params.get("sort")) ?? columnsOf(category).find((c) => c.stat === category.sort)!
   const order = params.get("order")
   const sorting = [{ id: sorted.stat, desc: order ? order === "desc" : !sorted.low }]
-  const set = (changes: Record<string, string | null>) => setParams((old) => {
-    for (const [k, v] of Object.entries(changes)) if (v) old.set(k, v); else old.delete(k)
-    return old
-  }, { replace: true })
+  // Browsers limit how often the address may change, so wait until the typing stops.
+  useEffect(() => {
+    const timer = setTimeout(() => set({ q: name.trim() || null }), 300)
+    return () => clearTimeout(timer)
+  }, [name, set])
 
   const filters = new URLSearchParams({ percentiles: "true" })
   if (isPlayers && !everyone) filters.set("qualified", "true")
@@ -49,9 +51,13 @@ export function StatsPage({ kind }: { kind: Kind }) {
     if (!data) return []
     const all = join(data[0].rows, data.slice(1).map((t) => t.rows))
     const words = plain(name).split(" ").filter(Boolean)
-    return all.filter((r) => words.every((w) => plain(`${r.name} ${r.team}`).includes(w)))
-  }, [data, name])
-  useEffect(() => setName(""), [kind])
+    if (name.trim() && !words.length) return [] // only signs that no name has
+    const teamNames = new Map(teams.data?.rows.map((t) => [t.id, t.name]))
+    return all.filter((r) => {
+      const text = plain(`${r.name} ${r.team} ${teamNames.get(r.team_id as number) ?? ""}`)
+      return words.every((w) => text.includes(w))
+    })
+  }, [data, name, teams.data])
   // Only those who are ranked can be featured, so nobody is the best with a few lucky shots.
   const first = useMemo(() => {
     const stat = statName(sorted, mode), sign = sorting[0].desc ? -1 : 1
@@ -104,7 +110,7 @@ export function StatsPage({ kind }: { kind: Kind }) {
       {error ? <Failed error={error} retry={retry} missing="There are no stats for this part of the season yet." />
         : !data || (loading && !rows.length && !name) ? <Loading />
         : <div className={loading ? "opacity-60" : ""} aria-busy={loading}>
-            <StatsTable key={kind} kind={kind} rows={rows} category={category} mode={mode} sorting={sorting} numbers={numbers}
+            <StatsTable key={kind} kind={kind} rows={rows} category={category} mode={mode} sorting={sorting} numbers={numbers} everyone={everyone}
               onSort={([s]) => set({ sort: s.id, order: s.desc ? "desc" : "asc" })} />
           </div>}
         <div className="border-t border-line px-4 py-3"><TierLegend /></div>

@@ -39,9 +39,10 @@ export function GamesPage() {
   const { data, error, retry } = useApi<Schedule>(`/schedule?start=${day}&end=${addDays(day, 6)}&limit=500`)
   const days = Map.groupBy(data?.rows ?? [], (g) => g.date)
   return (
-    <Page title="Games" text="A week of games from the day chosen above. Times are in your own time zone, days follow US Eastern time.">
+    <Page title="Games" text="A week of games from the day chosen above. Days follow US Eastern time. Times are your own, with the weekday when it is another day for you.">
       {error ? <Failed error={error} retry={retry} missing="The schedule is not available yet." /> : !data ? <Loading /> : <>
-        {!days.size && <p className="py-12 text-center text-soft">No games this week.</p>}
+        {!days.size ? <p className="py-12 text-center text-soft">No games this week.</p>
+          : !days.has(day) && <p className="mb-6 text-soft">No games on {showDay(day, { weekday: "long", month: "long", day: "numeric" })}.</p>}
         {[...days].map(([d, games]) => (
           <section key={d} className="mb-8">
             <h2 className="mb-3">{d === gameDay() ? "Today, " : ""}{showDay(d, { weekday: "long", month: "long", day: "numeric" })}

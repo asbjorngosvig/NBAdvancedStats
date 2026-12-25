@@ -1,7 +1,7 @@
 import {
   flexRender, getCoreRowModel, getSortedRowModel, useReactTable, type ColumnDef, type SortingState,
 } from "@tanstack/react-table"
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { Link } from "react-router"
 import type { Kind, Row } from "../lib/api"
 import { format, ordinal, unit } from "../lib/format"
@@ -23,9 +23,9 @@ export function join(rows: Row[], extra: Row[][]): Row[] {
 
 const number = (row: Row, stat: string) => (typeof row[stat] === "number" ? row[stat] : undefined)
 
-export function StatsTable({ kind, rows, category, mode, sorting, onSort, numbers }: {
+export function StatsTable({ kind, rows, category, mode, sorting, onSort, numbers, everyone = false }: {
   kind: Kind; rows: Row[]; category: Category; mode: Mode; sorting: SortingState
-  onSort: (s: SortingState) => void; numbers: boolean
+  onSort: (s: SortingState) => void; numbers: boolean; everyone?: boolean
 }) {
   const [shown, setShown] = useState(PAGE)
   const columns = useMemo<ColumnDef<Row>[]>(() => columnsOf(category).map((c) => ({
@@ -42,11 +42,20 @@ export function StatsTable({ kind, rows, category, mode, sorting, onSort, number
   const ranked = (r: Row) => !by || r.percentiles?.[statName(by, mode)] != null
   const all = table.getRowModel().rows
   const sorted = [...all.filter((r) => ranked(r.original)), ...all.filter((r) => !ranked(r.original))]
+  // On narrow screens the sorted column may be far to the right, so bring it next to the names.
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const column = box.current?.querySelector<HTMLElement>("th[aria-sort]"), names = box.current?.querySelector<HTMLElement>("tbody th")
+    if (!box.current || !column || !names) return
+    const right = box.current.scrollLeft + box.current.clientWidth
+    if (column.offsetLeft + column.offsetWidth > right || column.offsetLeft < box.current.scrollLeft + names.offsetWidth)
+      box.current.scrollLeft = column.offsetLeft - names.offsetWidth
+  }, [category, by?.stat, !rows.length])
   const starts = new Set(category.sections.map((s) => s.columns[0].stat))
   const edge = (stat: string) => (starts.has(stat) ? "border-l border-line" : "")
   return (
     <>
-      <div className="max-h-[calc(100vh-90px)] min-h-[320px] overflow-auto" tabIndex={0} role="region" aria-label={`${category.name} stats`}>
+      <div ref={box} className="max-h-[calc(100vh-90px)] min-h-[320px] overflow-auto" tabIndex={0} role="region" aria-label={`${category.name} stats`}>
         <table className="w-full border-separate border-spacing-0">
           <thead className="sticky top-0 z-20 bg-raised">
             <tr className="caps">
@@ -82,7 +91,7 @@ export function StatsTable({ kind, rows, category, mode, sorting, onSort, number
               <tr key={row.id} className="group">
                 <th scope="row" className="sticky left-0 z-10 border-b border-line bg-surface px-2 py-2 text-left font-normal sm:px-3 whitespace-nowrap group-hover:bg-raised">
                   <span className="flex items-center gap-2.5">
-                    <span className="w-6 text-right text-soft tabular-nums max-sm:hidden">{i + 1}</span>
+                    <span className="w-6 text-right text-soft tabular-nums max-sm:hidden" title={ranked(row.original) ? undefined : "Not ranked: too few minutes or shots"}>{ranked(row.original) ? i + 1 : "–"}</span>
                     <TeamMark team={row.original.team} />
                     <Link to={`/${kind}/${row.original.id}`} className="max-w-[112px] truncate font-semibold hover:underline sm:max-w-[210px]">{row.original.name}</Link>
                     {kind === "players" && <span className="ml-auto pl-2 text-[12px] text-soft max-sm:hidden">{row.original.position}</span>}
@@ -107,7 +116,7 @@ export function StatsTable({ kind, rows, category, mode, sorting, onSort, number
             ))}
           </tbody>
         </table>
-        {!rows.length && <p className="px-4 py-16 text-center text-soft">Nobody matches these filters.{kind === "players" && " Players with few minutes only show when “Regulars only” is off."}</p>}
+        {!rows.length && <p className="px-4 py-16 text-center text-soft">Nobody matches these filters.{kind === "players" && !everyone && " Players with few minutes only show when “Regulars only” is off."}</p>}
       </div>
       {sorted.length > shown && (
         <button className="control mx-auto my-3 block" onClick={() => setShown(sorted.length)}>Show all {sorted.length}</button>

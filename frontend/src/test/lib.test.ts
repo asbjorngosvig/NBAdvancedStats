@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs"
 import { PARTS } from "../pages/RatingsPage"
 import { describe, expect, it, vi } from "vitest"
 import { clearAnswers, load, type Kind } from "../lib/api"
-import { addDays, addMonths, gameDay, isDay, monthGrid, showDay } from "../lib/dates"
+import { addDays, addMonths, gameDay, isDay, monthGrid, showDay, localDay, showStart } from "../lib/dates"
 import { format, ordinal } from "../lib/format"
 import { HEADLINE, perGame, PROFILE } from "../lib/profile"
 import { CATEGORIES, columnsOf, formatOf, groupsNeeded, MODES_FOR, statName } from "../lib/stats"
@@ -143,4 +143,13 @@ describe("loading", () => {
     expect(await Promise.all([load("/x"), load("/x")])).toEqual([{ a: 1 }, { a: 1 }])
     expect(fetch).toHaveBeenCalledTimes(2)
   })
+})
+
+it("adds the weekday to a start that is on another day for the visitor", () => {
+  const late = "2026-12-28T00:00:00Z" // Sunday evening in New York
+  expect(localDay(late, "2026-12-27", "Europe/Copenhagen")).toBe("2026-12-28")
+  expect(showStart(late, "2026-12-27", "Europe/Copenhagen")).toMatch(/^Mon 0?1[:.]00/)
+  expect(showStart(late, "2026-12-27", "America/New_York")).toMatch(/^0?7[:.]00|^19[:.]00/)
+  expect(localDay(null, "2026-12-27")).toBe("2026-12-27")
+  expect(showStart(null, "2026-12-27")).toBe("Time TBD")
 })

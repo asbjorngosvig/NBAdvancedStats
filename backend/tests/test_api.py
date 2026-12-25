@@ -244,6 +244,22 @@ def test_shots_of_one_kind_need_one_attempt_per_team_game(get, con):
     assert get("/players/101/stats/shot_zones")["stats"]["MID_RANGE_FG_PCT"]["rank"] is None
     assert get("/players/102/stats/shot_zones")["stats"]["MID_RANGE_FG_PCT"]["rank"] == 1
 
+    # 14.6 attempts are enough because averages are rounded, 14.4 are not. Without attempts nobody is ranked.
+    save(con, "player_track_drives", [
+        {"PLAYER_ID": p, "PLAYER_NAME": "x", "GP": 1, "DRIVE_FGA": a, "DRIVE_FG_PCT": 0.5}
+        for p, a in ((101, 14.6), (102, 14.4))])
+    ranks = [get(f"/players/{p}/stats/track_drives")["stats"]["DRIVE_FG_PCT"]["rank"] for p in (101, 102)]
+    assert ranks == [1, None]
+    save(con, "player_track_efficiency", [{"PLAYER_ID": 101, "PLAYER_NAME": "x", "GP": 15, "DRIVE_FG_PCT": 1.0}])
+    assert get("/players/101/stats/track_efficiency")["stats"]["DRIVE_FG_PCT"]["rank"] is None
+
+
+def test_no_percentage_without_a_shot(get, con):
+    save(con, "player_shot_zones", [{"PLAYER_ID": p, "PLAYER_NAME": "x", "MID_RANGE_FGA": a, "MID_RANGE_FG_PCT": 0.0}
+                                    for p, a in ((101, 0), (102, 20))])
+    rows = get("/players", group="shot_zones", columns="MID_RANGE_FG_PCT")["rows"]
+    assert {r["id"]: r["MID_RANGE_FG_PCT"] for r in rows if r["id"] in (101, 102)} == {101: None, 102: 0.0}
+
 
 def test_ranks_ties_and_percentiles(get):
     def deflections(player):

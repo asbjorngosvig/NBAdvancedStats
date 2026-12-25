@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from "react"
 import { Link, useLocation, useSearchParams } from "react-router"
 import { useApi, type Game, type Schedule, type Side } from "../lib/api"
-import { addDays, gameDay, isDay, showDay, showTime } from "../lib/dates"
+import { addDays, gameDay, isDay, showDay, showStart } from "../lib/dates"
 import { Calendar } from "./Calendar"
 import { TeamMark } from "./TeamMark"
 
@@ -13,7 +13,7 @@ export function gameState(g: Game, now = Date.now()): string {
   if (g.status === "postponed") return "Postponed"
   const started = g.start ? now - Date.parse(g.start) : -1
   if (started > GAME_MS) return "Result to come"
-  return g.status === "live" || started >= 0 ? "In progress" : showTime(g.start)
+  return g.status === "live" || started >= 0 ? "In progress" : showStart(g.start, g.date)
 }
 
 export const won = (side: Side, other: Side) => side.score != null && other.score != null && side.score > other.score
@@ -53,7 +53,7 @@ function NowOrNext() {
         : <span className="text-soft">Next game</span>}
       {playing.length > 1 ? `${playing.length} games` : <>
         <strong>{shown.away.team ?? "TBD"} at {shown.home.team ?? "TBD"}</strong>
-        {!playing.length && <span className="text-soft">{showTime(shown.start)}</span>}
+        {!playing.length && <span className="text-soft">{showStart(shown.start, today)}</span>}
       </>}
     </Link>
   )

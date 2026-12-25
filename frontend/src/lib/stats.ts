@@ -34,7 +34,7 @@ const TS = col("TS_PCT", "TS%", "Scoring efficiency, counting twos, threes and f
 const EFG = col("EFG_PCT", "eFG%", "Share of shots made, with threes counting 1.5 times", "share")
 const USG = col("USG_PCT", "USG%", "Share of the team's plays finished by the player while on the court", "percent")
 const GP = col("GP", "GP", "Games played", "whole", { plain: true })
-const MIN = col("MIN_PG", "MIN", "Average minutes on the court per game", "one", { plain: true })
+const MIN = col("MIN_PG", "MPG", "Average minutes on the court per game", "one", { plain: true })
 const drives = from("track_drives"), passing = from("track_passing"), touches = from("track_possessions")
 const catchShoot = from("track_catch_shoot"), pullUp = from("track_pull_up_shot"), boards = from("track_rebounding")
 const rim = from("track_defense"), hustle = from("hustle"), misc = from("misc"), zones = from("shot_zones")

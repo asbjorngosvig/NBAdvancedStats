@@ -22,14 +22,14 @@ export function GameLog({ rows, kind }: { rows: GameRow[]; kind: Kind }) {
   const whole = (r: GameRow, c: string) => format(r[c], "whole")
   const shots = (r: GameRow, made: string, tried: string) => `${whole(r, made)}-${whole(r, tried)}`
   return (
-    <Panel title="Game log" className="mt-4" note={`${rows.length} games`}>
+    <Panel title="Game log" className="mt-4" note={`${rows.length} ${rows.length === 1 ? "game" : "games"}`}>
       <SmallTable tall label="Game log" head={[["Date", ""], ["Game", "Home games are written with vs., away games with @"], ["W/L", "Won or lost"],
         ...(kind === "players" ? [["MIN", "Minutes on the court"] as [string, string]] : []),
         ...["PTS", "REB", "AST", "STL", "BLK", "TOV"].map((s): [string, string] => [s, titleOf(kind, s)]),
         ["FG", "Shots made and taken, twos and threes"], ["3P", "Threes made and taken"], ["FT", "Free throws made and taken"],
         ["+/−", kind === "players" ? "Points the team won or lost by with the player on the court" : "Points won or lost by"]]}
         rows={rows.map((r) => ({ key: `${r.GAME_ID}`, cells: [
-          showDay(r.GAME_DATE, { month: "short", day: "numeric" }), r.MATCHUP,
+          showDay(r.GAME_DATE, { month: "short", day: "numeric" }).replace(" ", "\u00a0"), r.MATCHUP,
           <span className={r.WL === "W" ? "font-bold" : "text-soft"}>{r.WL}</span>,
           ...(kind === "players" ? [whole(r, "MIN")] : []),
           <strong>{whole(r, "PTS")}</strong>, whole(r, "REB"), whole(r, "AST"), whole(r, "STL"), whole(r, "BLK"), whole(r, "TOV"),
@@ -48,7 +48,7 @@ export function PlayTypes({ kind, id }: { kind: Kind; id: string }) {
   return (
     <Panel title="Play types on offense" note="Per game">
       <SmallTable label="Play types" head={[["Play", "How the possession ended"], ["Share%", "Share of all possessions that ended with this play"],
-        ["Poss", "Possessions per game that ended with this play"], ["PTS/poss", "Points scored per possession with this play"], ["eFG%", titleOf(kind, "EFG_PCT")]]}
+        ["Poss", "Possessions per game that ended with this play"], ["PPP", "Points scored per possession with this play"], ["eFG%", titleOf(kind, "EFG_PCT")]]}
         rows={rows.map((r) => ({ key: `${r.PLAY_TYPE}-${r.TEAM_ID}`,
           cells: [(TITLES[r.PLAY_TYPE] ?? r.PLAY_TYPE) + (teams > 1 ? ` (${r.TEAM_ABBREVIATION})` : ""),
             format(r.POSS_PCT, "share"), format(r.POSS, "one"), <Rated always percentile={r.PERCENTILE == null ? null : r.PERCENTILE * 100}>{format(r.PPP, "two")}</Rated>, format(r.EFG_PCT, "share")],
@@ -85,9 +85,9 @@ export function OnOff({ kind, id }: { kind: Kind; id: string }) {
   if (!rows.length) return null
   return (
     <Panel title={kind === "players" ? "Team with and without this player" : "With and without each player"} note="Net rating: points better than opponents per 100 possessions">
-      <SmallTable tall label="On and off court" head={[[kind === "players" ? "Team" : "Player", ""], ["Minutes on", "Minutes with the player on the court this season"],
-        ["Net on", "Points better than opponents per 100 possessions with the player on the court"], ["Net off", "Points better than opponents per 100 possessions without the player"],
-        ["Difference", "How much better the team is with the player than without"]]}
+      <SmallTable tall label="On and off court" head={[[kind === "players" ? "Team" : "Player", ""], ["MIN", "Minutes with the player on the court this season"],
+        ["On", "Points better than opponents per 100 possessions with the player on the court"], ["Off", "Points better than opponents per 100 possessions without the player"],
+        ["Diff", "How much better the team is with the player than without"]]}
         rows={rows.map((r) => ({ key: `${r.player_id}-${r.team_id}`, cells: [
           kind === "players" ? r.team : <Link className="hover:underline" to={`/players/${r.player_id}`}>{r.name}</Link>,
           format(r.on?.MIN, "whole"), format(r.on?.NET_RATING, "signed"), format(r.off?.NET_RATING, "signed"),

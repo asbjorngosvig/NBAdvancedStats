@@ -30,7 +30,7 @@ export default function PlayerPage() {
   return (
     <>
       <PageHead title={player.name} edge={teamColor(player.team)}
-        feature={<div className="flex items-center gap-4"><Link to={`/compare/players?ids=${player.id}`} className="control inline-flex items-center max-sm:hidden">Compare</Link><OverallRating stat={player.stats[RATING]} /></div>} text={
+        feature={<div className="flex items-center gap-4"><Link to={`/compare/players?ids=${player.id}`} className="control inline-flex items-center">Compare</Link><OverallRating stat={player.stats[RATING]} /></div>} text={
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
           {player.team && <TeamMark team={player.team} id={player.team_id}/>}
           {describe(player).map((part) => <span key={part}>{part}</span>)}

@@ -40,3 +40,15 @@ export const showMoment = (moment: string) =>
 /** The start of a game in the visitor's own time zone. */
 export const showTime = (start: string | null) =>
   start ? new Date(start).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "Time TBD"
+
+/** The day a game starts in the visitor's own time zone, which can be the day after the NBA day. */
+export function localDay(start: string | null, day: string, timeZone?: string): string {
+  return start ? new Intl.DateTimeFormat("en-CA", { dateStyle: "short", timeZone }).format(new Date(start)) : day
+}
+
+/** The start of a game listed under an NBA day, for example "19:00", or "Mon 1:00" when it already is Monday for the visitor. */
+export function showStart(start: string | null, day: string, timeZone?: string): string {
+  const local = localDay(start, day, timeZone)
+  const time = start && timeZone ? new Date(start).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZone }) : showTime(start)
+  return local === day ? time : `${showDay(local, { weekday: "short" })} ${time}`
+}
