@@ -25,6 +25,8 @@ TEAM_WEIGHTS = {
 STEADY_BPM = 300
 STEADY_ON_OFF = 1000
 FORM_GAMES = 10
+# After one game nobody is known to be great or poor. The ratings spread out as games are played, up to this many.
+FULL_SPREAD_GAMES = 15
 # How fast the rating approaches 0 and 100. Stars are much further from the average player than the best
 # teams are from the average team.
 PLAYER_SPREAD, TEAM_SPREAD = 3, 1.5
@@ -40,10 +42,12 @@ def distances(values: list) -> list[float]:
     return [0.0 if v is None else (v - average) / spread for v in values]
 
 
-def combine(parts: dict[str, list], weights: dict[str, float], spread: float) -> list[float]:
+def combine(parts: dict[str, list], weights: dict[str, float], spread: float, games: float) -> list[float]:
+    """`games` is how many games those compared have played."""
+    sure = min(games / FULL_SPREAD_GAMES, 1)
     columns = [(weights[name], distances(values)) for name, values in parts.items()]
     totals = [sum(weight * column[i] for weight, column in columns) for i in range(len(columns[0][1]))]
-    return [round(50 + 50 * math.tanh(d / spread), 1) for d in distances(totals)]
+    return [round(50 + 50 * math.tanh(sure * d / spread), 1) for d in distances(totals)]
 
 
 def on_off(rows: list[dict]) -> dict[int, float]:
@@ -59,6 +63,15 @@ def on_off(rows: list[dict]) -> dict[int, float]:
     return {p: total[p] / (minutes[p] + STEADY_ON_OFF) for p in total}
 
 
+def most_games(rows: list[dict]) -> int:
+    return max(r.get("GP") or 0 for r in rows)
+
+
+def creation(player: dict) -> float:
+    """An assist is worth about 2.3 points, and half of that is credited to the passer."""
+    return (player["PTS"] + 1.15 * player["AST"] - player["TOV"]) / player["GP"]
+
+
 def player_ratings(players: list[dict], on_off_rows: list[dict]) -> dict[int, float]:
     """players: calc_player rows of those who play enough to be ranked, who are compared to each other."""
     if not players:
@@ -69,10 +82,9 @@ def player_ratings(players: list[dict], on_off_rows: list[dict]) -> dict[int, fl
         "vorp": [p["VORP"] for p in players],
         "win_shares": [p["WS"] for p in players],
         "box_score": [p["PER"] for p in players],
-        # An assist is worth about 2.3 points, and half of that is credited to the passer.
-        "creation": [(p["PTS"] + 1.15 * p["AST"] - p["TOV"]) / p["GP"] for p in players],
+        "creation": [creation(p) for p in players],
         "on_off": [difference.get(p["PLAYER_ID"], 0) for p in players],
-    }, PLAYER_WEIGHTS, PLAYER_SPREAD)
+    }, PLAYER_WEIGHTS, PLAYER_SPREAD, most_games(players))
     return {p["PLAYER_ID"]: rating for p, rating in zip(players, ratings, strict=True)}
 
 
@@ -99,5 +111,5 @@ def team_ratings(teams: list[dict], games: list[dict]) -> dict[int, float]:
         "strength": [t.get("ADJ_NETRTG") for t in teams],
         "record": [t.get("W_PCT") for t in teams],
         "form": [recent.get(t["TEAM_ID"]) for t in teams],
-    }, TEAM_WEIGHTS, TEAM_SPREAD)
+    }, TEAM_WEIGHTS, TEAM_SPREAD, most_games(teams))
     return {t["TEAM_ID"]: rating for t, rating in zip(teams, ratings, strict=True)}

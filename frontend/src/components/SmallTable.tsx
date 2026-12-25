@@ -12,7 +12,7 @@ export function SmallTable({ label, head, rows, tall = false }: {
           <tr>
             {head.map(([name, title], i) => (
               <th key={i} scope="col" title={title || undefined}
-                className={`border-b border-line px-2 py-1.5 caps ${i ? "text-right" : "text-left"}`}>
+                className={`border-b border-line px-2 py-1.5 caps max-sm:px-1 ${i ? "text-right" : "text-left"}`}>
                 {name}
               </th>
             ))}
@@ -22,8 +22,8 @@ export function SmallTable({ label, head, rows, tall = false }: {
           {rows.map((r) => (
             <tr key={r.key} className="hover:bg-raised">
               {r.cells.map((cell, i) => i === 0
-                ? <th key={i} scope="row" className="border-b border-line px-2 py-1.5 text-left font-medium">{cell}</th>
-                : <td key={i} className="border-b border-line px-2 py-1.5 text-right">{cell}</td>)}
+                ? <th key={i} scope="row" className="border-b border-line px-2 py-1.5 text-left font-medium max-sm:px-1 max-sm:whitespace-normal">{cell}</th>
+                : <td key={i} className="border-b border-line px-2 py-1.5 text-right max-sm:px-1">{cell}</td>)}
             </tr>
           ))}
         </tbody>

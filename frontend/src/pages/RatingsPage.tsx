@@ -8,7 +8,7 @@ export const PARTS: { name: string; intro: string; parts: [number, string, strin
     [25, "Value over the season", "Half VORP and half Win Shares. These grow with every game, so being available counts too."],
     [25, "Role on offense", "Points scored plus half the points from assists, minus turnovers, per game. It rewards those who carry an offense."],
     [15, "Box score", "PER, which sums up everything in the box score per minute."],
-    [10, "Team with and without", "How much better the team is with the player on the court. It sees what the box score misses, but depends on teammates, so it counts the least."]] },
+    [10, "Team with and without", "How much better the team is with the player on the court. It sees what the box score misses, but depends on teammates, so it counts the least. It is pulled towards zero for players with few minutes."]] },
   { name: "Teams", intro: "Teams are compared to the rest of the league.", parts: [
     [50, "Strength", "Points better than opponents per 100 possessions, adjusted for how strong those opponents were."],
     [35, "Record", "Share of games won."],
@@ -47,7 +47,7 @@ export function RatingsPage() {
         </section>
         <section className="panel p-5">
           <h2>Good to know</h2>
-          <p className="mt-1 text-soft">The weights are our own judgement, so players a point or two apart are equally good for all practical purposes. The rating only knows this season, and defense is harder to measure than offense.</p>
+          <p className="mt-1 text-soft">The weights are our own judgement, so players a point or two apart are equally good for all practical purposes. In the first 15 games of a season the ratings stay closer to 50, because little is known yet. The rating only knows this season, and defense is harder to measure than offense.</p>
           <p className="mt-3 text-soft">Colours on single stats, such as points or rebounds, are something else: they show the percentile in that stat alone.</p>
         </section>
       </div>

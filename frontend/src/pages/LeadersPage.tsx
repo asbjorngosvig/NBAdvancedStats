@@ -1,4 +1,5 @@
-import { Link, useSearchParams } from "react-router"
+import { Link } from "react-router"
+import { useAddress } from "../lib/address"
 import { Choices } from "../components/Choices"
 import { Failed, Loading, PageHead, usePageTitle } from "../components/Page"
 import { TeamMark } from "../components/TeamMark"
@@ -49,13 +50,9 @@ function BoardCard({ kind, board, rows, mode, position }: { kind: Kind; board: B
 
 export function LeadersPage({ kind }: { kind: Kind }) {
   usePageTitle(kind === "players" ? "Player leaders" : "Team leaders")
-  const [params, setParams] = useSearchParams()
+  const [params, set] = useAddress()
   const mode = MODES_FOR[kind].find((m) => m === params.get("mode")) ?? "game"
   const position = /^[GFC]$/.test(params.get("position") ?? "") ? params.get("position")! : ""
-  const set = (key: string, value: string) => setParams((old) => {
-    if (value) old.set(key, value); else old.delete(key)
-    return old
-  }, { replace: true })
   const boards = boardsFor(kind)
   const columns = [...new Set(boards.map((b) => statName(b.column, mode)))].join(",")
   const { data, error, retry } = useApi<Table>(`/${kind}?columns=${columns}&percentiles=true${kind === "players" ? "&qualified=true" : ""}${kind === "players" && position ? `&position=${position}` : ""}`)
@@ -68,8 +65,8 @@ export function LeadersPage({ kind }: { kind: Kind }) {
           <Link to="/leaders/teams" className="tab" aria-current={kind === "teams" ? "page" : undefined}>Teams</Link>
         </nav>} />
       <div className="mb-4 flex flex-wrap gap-2">
-        <Choices<Mode> label="Box score numbers" options={MODES_FOR[kind].map((m) => [m, MODES[m].label])} value={mode} onChange={(m) => set("mode", m === "game" ? "" : m)} />
-        {kind === "players" && <Choices label="Position" options={[["", "All"], ["G", "Guards"], ["F", "Forwards"], ["C", "Centers"]]} value={position} onChange={(p) => set("position", p)} />}
+        <Choices<Mode> label="Box score numbers" options={MODES_FOR[kind].map((m) => [m, MODES[m].label])} value={mode} onChange={(m) => set({ mode: m === "game" ? null : m })} />
+        {kind === "players" && <Choices label="Position" options={[["", "All"], ["G", "Guards"], ["F", "Forwards"], ["C", "Centers"]]} value={position} onChange={(p) => set({ position: p || null })} />}
       </div>
       {error ? <Failed error={error} retry={retry} missing="There are no stats for this part of the season yet." /> : !data ? <Loading /> : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">

@@ -1,13 +1,17 @@
+import { act, renderHook } from "@testing-library/react"
+import { createElement, type ReactNode } from "react"
+import { MemoryRouter } from "react-router"
+import { useAddress } from "../lib/address"
 import { readFileSync } from "node:fs"
 import { PARTS } from "../pages/RatingsPage"
 import { describe, expect, it, vi } from "vitest"
 import { clearAnswers, load, type Kind } from "../lib/api"
-import { addDays, addMonths, gameDay, isDay, monthGrid, showDay } from "../lib/dates"
+import { addDays, addMonths, gameDay, isDay, monthGrid, showDay, localDay, showStart } from "../lib/dates"
 import { format, ordinal } from "../lib/format"
 import { HEADLINE, perGame, PROFILE } from "../lib/profile"
 import { CATEGORIES, columnsOf, formatOf, groupsNeeded, MODES_FOR, statName } from "../lib/stats"
 import { boardsFor, leaders } from "../lib/leaders"
-import { RATING, tierOf, tierOfRating } from "../lib/tiers"
+import { RATING, tierOf, tierOfRating, tierOfStat } from "../lib/tiers"
 import groups from "./groups.json"
 
 describe("numbers", () => {
@@ -34,6 +38,8 @@ it("puts overall ratings in tiers of their own", () => {
   expect([100, 84.5, 84.4, 75, 60, 59.4, 40, 20, 19.4, 0].map((r) => tierOfRating(r)?.name))
     .toEqual(["S+", "S+", "S", "S", "A", "B", "B", "C", "D", "D"])
   expect(tierOfRating(null)).toBeUndefined()
+  expect(tierOfStat(RATING, 91, 93)?.name).toBe("S+") // like the badge
+  expect(tierOfStat("PTS", 91, 93)?.name).toBe("S")
 })
 
 it("explains the ratings with the weights that are really used", () => {
@@ -143,4 +149,26 @@ describe("loading", () => {
     expect(await Promise.all([load("/x"), load("/x")])).toEqual([{ a: 1 }, { a: 1 }])
     expect(fetch).toHaveBeenCalledTimes(2)
   })
+})
+
+it("adds the weekday to a start that is on another day for the visitor", () => {
+  const late = "2026-12-28T00:00:00Z" // Sunday evening in New York
+  expect(localDay(late, "2026-12-27", "Europe/Copenhagen")).toBe("2026-12-28")
+  expect(showStart(late, "2026-12-27", "Europe/Copenhagen")).toMatch(/^Mon 0?1[:.]00/)
+  expect(showStart(late, "2026-12-27", "America/New_York")).toMatch(/^0?7[:.]00|^19[:.]00/)
+  expect(localDay(null, "2026-12-27")).toBe("2026-12-27")
+  expect(showStart(null, "2026-12-27")).toBe("Time TBD")
+})
+
+it("changes the address with a function that stays the same", () => {
+  let renders = 0
+  const { result } = renderHook(() => { renders++; return useAddress() },
+    { wrapper: ({ children }: { children: ReactNode }) => createElement(MemoryRouter, null, children) })
+  const set = result.current[1]
+  act(() => set({ q: "a", mode: "36" }))
+  expect(String(result.current[0])).toBe("q=a&mode=36")
+  expect(result.current[1]).toBe(set) // otherwise an effect that uses it would run forever
+  const before = renders
+  act(() => set({ q: "a" }))
+  expect(renders).toBe(before) // nothing changed
 })

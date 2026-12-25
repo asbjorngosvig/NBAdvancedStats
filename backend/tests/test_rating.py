@@ -6,7 +6,7 @@ from nbastats import rating
 
 
 def player(id_, **changes):
-    return {"PLAYER_ID": id_, "GP": 10, "MIN": 300, "BPM": 0.0, "VORP": 0.5, "WS": 1.0, "PER": 15.0,
+    return {"PLAYER_ID": id_, "GP": 20, "MIN": 300, "BPM": 0.0, "VORP": 0.5, "WS": 1.0, "PER": 15.0,
             "PTS": 100, "AST": 20, "TOV": 10, **changes}
 
 
@@ -28,8 +28,29 @@ def test_distances_from_the_average():
 
 def test_combined_rating_by_hand():
     # Both parts are one deviation below and above, so the total is too: 50 +- 50 tanh(1/2).
-    result = rating.combine({"a": [1, 3], "b": [10, 30]}, {"a": 0.4, "b": 0.6}, 2)
+    result = rating.combine({"a": [1, 3], "b": [10, 30]}, {"a": 0.4, "b": 0.6}, 2, 30)
     assert result == [round(50 - 50 * math.tanh(0.5), 1), round(50 + 50 * math.tanh(0.5), 1)]
+
+
+def test_ratings_spread_out_during_the_first_games():
+    def best(games):
+        return rating.combine({"a": [1, 3]}, {"a": 1}, 1, games)[1]
+    assert best(3) == round(50 + 50 * math.tanh(3 / 15), 1)
+    assert best(15) == best(60) == round(50 + 50 * math.tanh(1), 1)
+
+
+def test_creation_by_hand():
+    # 25 points, 10 assists and 4 turnovers per game: 25 + 11.5 - 4.
+    assert rating.creation({"PTS": 500, "AST": 200, "TOV": 80, "GP": 20}) == pytest.approx(32.5)
+
+
+def test_final_numbers_by_hand():
+    # With only two, better in everything, each is one deviation from the average.
+    better = {"BPM": 5.0, "VORP": 2.0, "WS": 3.0, "PER": 25.0, "PTS": 600}
+    on_off = [side(2, "On", 8), side(2, "Off", 2)]
+    assert rating.player_ratings([player(1), player(2, **better)], on_off) == {1: 33.9, 2: 66.1}  # tanh(1/3) = 0.3215
+    teams = [team(1, -5, 0.3), team(2, 5, 0.7)]
+    assert rating.team_ratings(teams, game(1, 2, 110, 1, 100)) == {1: 20.9, 2: 79.1}  # tanh(1/1.5) = 0.5828
 
 
 @pytest.mark.parametrize("better", [{"BPM": 5.0}, {"VORP": 2.0}, {"WS": 3.0}, {"PER": 25.0}, {"PTS": 200},
@@ -60,7 +81,7 @@ def test_on_off_by_hand():
 
 
 def team(id_, net, wins, srs=0.0):
-    return {"TEAM_ID": id_, "ADJ_NETRTG": net, "W_PCT": wins, "SRS": srs}
+    return {"TEAM_ID": id_, "GP": 30, "ADJ_NETRTG": net, "W_PCT": wins, "SRS": srs}
 
 
 def game(number, a, points_a, b, points_b, status=("W", "L")):

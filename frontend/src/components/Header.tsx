@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Link, NavLink, useLocation } from "react-router"
 import { Search } from "./Search"
 
@@ -30,7 +30,13 @@ export function Logo({ className = "size-6" }: { className?: string }) {
 }
 
 export function Header() {
-  const home = useLocation().pathname === "/"
+  const { pathname } = useLocation(), home = pathname === "/"
+  // On phones the menu is wider than the screen, so bring the current page into view.
+  const menu = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const here = menu.current?.querySelector<HTMLElement>("[aria-current=page]")
+    if (menu.current && here) menu.current.scrollLeft = here.offsetLeft - menu.current.offsetLeft - (menu.current.clientWidth - here.offsetWidth) / 2
+  }, [pathname])
   return (
     <header className="border-b border-line">
       <div className="wrap">
@@ -39,7 +45,7 @@ export function Header() {
           <div className={`flex-1 max-sm:order-last max-sm:basis-full ${home ? "max-sm:hidden" : ""}`}>{!home && <Search />}</div>
           <div className="max-sm:ml-auto"><ThemeButton /></div>
         </div>
-        <nav aria-label="Main" className="flex gap-6 overflow-x-auto">
+        <nav ref={menu} aria-label="Main" className="flex gap-6 overflow-x-auto [scrollbar-width:none]">
           {PAGES.map(([to, name]) => <NavLink key={to} to={to} className="tab">{name}</NavLink>)}
         </nav>
       </div>

@@ -2,10 +2,11 @@ import { Link, useParams } from "react-router"
 import { Failed, Loading, PageHead, Panel, PanelFailed, usePageTitle } from "../components/Page"
 import { Headline, ProfilePanel } from "../components/Profile"
 import { GameLog, OnOff, PlayTypes, ShotZones, type GameRow } from "../components/Sections"
+import { gameState } from "../components/GamesBar"
 import { SmallTable } from "../components/SmallTable"
 import { TeamMark } from "../components/TeamMark"
-import { useApi, type Schedule, type Table, type Team } from "../lib/api"
-import { addDays, gameDay, showDay, showTime } from "../lib/dates"
+import { useApi, type Game, type Schedule, type Table, type Team } from "../lib/api"
+import { addDays, gameDay, localDay, showDay, showTime } from "../lib/dates"
 import { format, ordinal, type Format } from "../lib/format"
 import { titleOf } from "../lib/stats"
 import { RATING } from "../lib/tiers"
@@ -31,18 +32,21 @@ function Roster({ id }: { id: number }) {
   )
 }
 
+const upcoming = (g: Game) => g.status === "scheduled" && (!g.start || Date.parse(g.start) > Date.now())
+
 function Upcoming({ id }: { id: number }) {
   const today = gameDay()
-  const { data, error, retry } = useApi<Schedule>(`/schedule?team_id=${id}&start=${today}&end=${addDays(today, 60)}&status=scheduled&limit=6`)
+  const { data, error, retry } = useApi<Schedule>(`/schedule?team_id=${id}&start=${today}&end=${addDays(today, 60)}&limit=10`)
   if (error) return <PanelFailed title="Next games" error={error} retry={retry} />
-  if (!data?.rows.length) return null
+  const games = data?.rows.filter((g) => g.status !== "final").slice(0, 6)
+  if (!games?.length) return null
   return (
     <Panel title="Next games">
-      <SmallTable label="Next games" head={[["Day", ""], ["Opponent", "Home games are written with vs., away games with at"], ["Record", "Games the opponent has won and lost"], ["Start", "In your own time zone"]]} rows={data.rows.map((g) => {
+      <SmallTable label="Next games" head={[["Day", ""], ["Opponent", "Home games are written with vs., away games with at"], ["Record", "Games the opponent has won and lost"], ["Start", "In your own time zone"]]} rows={games.map((g) => {
         const home = g.home.id === id, other = home ? g.away : g.home
-        return { key: g.id, cells: [showDay(g.date, { weekday: "short", month: "short", day: "numeric" }),
+        return { key: g.id, cells: [showDay(localDay(g.start, g.date), { weekday: "short", month: "short", day: "numeric" }),
           <span>{home || g.neutral ? "vs." : "at"}{" "}<TeamMark className="ml-1.5" team={other.team} id={other.id} /></span>,
-          other.wins == null ? "–" : `${other.wins}-${other.losses}`, showTime(g.start)] }
+          other.wins == null ? "–" : `${other.wins}-${other.losses}`, upcoming(g) ? showTime(g.start) : gameState(g)] }
       })} />
     </Panel>
   )
@@ -75,7 +79,7 @@ export function TeamPage() {
   return (
     <>
       <PageHead title={team.name} edge={teamColor(team.team)}
-        feature={<div className="flex items-center gap-4"><Link to={`/compare/teams?ids=${team.id}`} className="control inline-flex items-center max-sm:hidden">Compare</Link><OverallRating stat={team.stats[RATING]} /></div>}
+        feature={<div className="flex items-center gap-4"><Link to={`/compare/teams?ids=${team.id}`} className="control inline-flex items-center">Compare</Link><OverallRating stat={team.stats[RATING]} /></div>}
         text={s && <p className="flex flex-wrap gap-x-4 gap-y-1">
           <strong className="text-ink">{s.record}</strong>
           <span>{ordinal(s.conference_rank)} in the {s.conference}</span>

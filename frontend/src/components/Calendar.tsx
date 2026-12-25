@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useApi, type Schedule } from "../lib/api"
 import { addDays, addMonths, gameDay, monthGrid, showDay } from "../lib/dates"
 
@@ -12,10 +12,12 @@ export function Calendar({ day, month: opensOn, onPick }: { day: string; month: 
   for (const g of data?.rows ?? []) games[g.date] = (games[g.date] ?? 0) + 1
   const most = Math.max(1, ...Object.values(games))
   const today = gameDay()
+  const first = useRef<HTMLButtonElement>(null)
+  useEffect(() => first.current?.focus(), []) // so the keyboard can be used at once
   return (
     <div className="w-[308px]">
       <div className="mb-2 flex items-center justify-between">
-        <button className="control px-2.5" aria-label="Previous month" onClick={() => setMonth(addMonths(month, -1))}>‹</button>
+        <button ref={first} className="control px-2.5" aria-label="Previous month" onClick={() => setMonth(addMonths(month, -1))}>‹</button>
         <strong aria-live="polite">{showDay(month, { month: "long", year: "numeric" })}</strong>
         <button className="control px-2.5" aria-label="Next month" onClick={() => setMonth(addMonths(month, 1))}>›</button>
       </div>
