@@ -1,3 +1,7 @@
+import { act, renderHook } from "@testing-library/react"
+import { createElement, type ReactNode } from "react"
+import { MemoryRouter } from "react-router"
+import { useAddress } from "../lib/address"
 import { readFileSync } from "node:fs"
 import { PARTS } from "../pages/RatingsPage"
 import { describe, expect, it, vi } from "vitest"
@@ -154,4 +158,17 @@ it("adds the weekday to a start that is on another day for the visitor", () => {
   expect(showStart(late, "2026-12-27", "America/New_York")).toMatch(/^0?7[:.]00|^19[:.]00/)
   expect(localDay(null, "2026-12-27")).toBe("2026-12-27")
   expect(showStart(null, "2026-12-27")).toBe("Time TBD")
+})
+
+it("changes the address with a function that stays the same", () => {
+  let renders = 0
+  const { result } = renderHook(() => { renders++; return useAddress() },
+    { wrapper: ({ children }: { children: ReactNode }) => createElement(MemoryRouter, null, children) })
+  const set = result.current[1]
+  act(() => set({ q: "a", mode: "36" }))
+  expect(String(result.current[0])).toBe("q=a&mode=36")
+  expect(result.current[1]).toBe(set) // otherwise an effect that uses it would run forever
+  const before = renders
+  act(() => set({ q: "a" }))
+  expect(renders).toBe(before) // nothing changed
 })
