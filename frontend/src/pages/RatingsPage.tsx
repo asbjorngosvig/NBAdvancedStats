@@ -3,21 +3,28 @@ import { TIERS } from "../lib/tiers"
 
 // The same weights as in backend/nbastats/rating.py.
 export const PARTS: { name: string; intro: string; parts: [number, string, string][] }[] = [
-  { name: "Players", intro: "Players are compared to everyone who plays at least 10 minutes per team game. The others get no rating.", parts: [
-    [25, "Impact while playing", "Box Plus/Minus. It counts less for players with few minutes, whose numbers are less certain."],
-    [25, "Value over the season", "Half VORP and half Win Shares. These grow with every game, so being available counts too."],
-    [25, "Role on offense", "Points scored plus half the points from assists, minus turnovers, per game. It rewards those who carry an offense."],
-    [15, "Box score", "PER, which sums up everything in the box score per minute."],
-    [10, "Team with and without", "How much better the team is with the player on the court. It sees what the box score misses, but depends on teammates, so it counts the least. It is pulled towards zero for players with few minutes."]] },
+  { name: "Offense", intro: "For players. A good offensive player creates a lot, and does it efficiently.", parts: [
+    [25, "Scoring", "Points per game beyond what a poor shooter would make of the same shots. Taking many shots only helps if enough of them go in, so it joins usage and true shooting in one number."],
+    [25, "Role", "Points scored plus a bit more than one for each assist, minus turnovers, per game. It rewards those who carry an offense."],
+    [20, "Impact while playing", "Offensive Box Plus/Minus. It counts less for players with few minutes, whose numbers are less certain."],
+    [15, "Value over the season", "Offensive Win Shares. They grow with every game, so being available counts too."],
+    [15, "Team with and without", "How much more the team scores with the player on the court. It is pulled towards zero for players with few minutes."]] },
+  { name: "Defense", intro: "For players. Defense leaves few traces in the box score, so half of this comes from other sources.", parts: [
+    [35, "Impact while playing", "Defensive Box Plus/Minus, less for players with few minutes."],
+    [25, "Shots defended", "How much worse opponents shoot than they usually do when this player is the closest defender, times the number of shots."],
+    [20, "Value over the season", "Defensive Win Shares."],
+    [20, "Team with and without", "How many fewer points the team allows with the player on the court."]] },
   { name: "Teams", intro: "Teams are compared to the rest of the league.", parts: [
     [50, "Strength", "Points better than opponents per 100 possessions, adjusted for how strong those opponents were."],
     [35, "Record", "Share of games won."],
     [15, "Form", "Average margin in the last ten games, adjusted for opponents."]] },
 ]
 
+export const OFFENSE_SHARE = 70
+
 export function RatingsPage() {
   return (
-    <Page title="How the ratings work" text="No single stat tells how good a player or team is. The rating combines several into one number from 0 to 100, where 50 is average.">
+    <Page title="How the ratings work" text="No single stat tells how good a player or team is. The ratings combine several into numbers from 0 to 100, where 50 is average.">
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {PARTS.map(({ name, intro, parts }) => (
           <section key={name} className="panel p-5">
@@ -34,8 +41,9 @@ export function RatingsPage() {
           </section>
         ))}
         <section className="panel p-5">
-          <h2>Tiers</h2>
-          <p className="mt-1 text-soft">The badge next to a name comes from the rating. There is no fixed number of places in a tier, so three teams can be S+ in one month and none in the next.</p>
+          <h2>Overall rating and tiers</h2>
+          <p className="mt-1 text-soft">A player's overall rating is {OFFENSE_SHARE}% offense and {100 - OFFENSE_SHARE}% defense, because offense can be measured better and differs more between players. Players are compared to everyone who plays at least 10 minutes per team game. The others get no rating.</p>
+          <p className="mt-3 text-soft">The badge next to a name comes from the overall rating. S and S+ are meant to be rare. There is no fixed number of places in a tier, so some months nobody may be S+.</p>
           <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-2">
             {TIERS.map((t, i) => (
               <li key={t.name} className="flex items-center gap-2">

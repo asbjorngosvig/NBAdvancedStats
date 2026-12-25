@@ -11,8 +11,9 @@ it("shows the best in several parts of the game on the front page, and the stand
   expect(cards).toEqual(["Best on offense", "Best on defense", "Top scorers", "Top playmakers", "Top rebounders", "Most efficient scorers", "Best teams", "Standings"])
   const links = ["Best on offense", "Best on defense", "Top scorers", "Top playmakers", "Top rebounders", "Most efficient scorers"]
     .map((name) => screen.getByRole("link", { name }).getAttribute("href")!.replace("/players?", ""))
-  expect(links).toEqual(["view=impact&sort=OBPM", "view=impact&sort=DBPM", "view=overview&sort=PTS", "view=playmaking&sort=AST", "view=rebounding&sort=REB", "view=shooting&sort=TS_PCT"])
-  expect(screen.getByTitle("Points saved on defense per 100 possessions compared to an average player").textContent).toBe("DBPM")
+  expect(links).toEqual(["view=overview&sort=OFFENSE_RATING", "view=overview&sort=DEFENSE_RATING", "view=overview&sort=PTS", "view=playmaking&sort=AST", "view=rebounding&sort=REB", "view=shooting&sort=TS_PCT"])
+  const best = (name: string) => within(screen.getByRole("heading", { name: new RegExp(name) }).closest("section")!).getAllByRole("listitem").map((l) => l.textContent)
+  expect([best("Best on offense"), best("Best on defense")]).toEqual([["T1Ann ČapekS+95"], ["T1Ann ČapekS+84"]]) // the badge is for both combined
   expect(await screen.findByRole("link", { name: /1 T1 Team 1 9-6/ })).toBeTruthy()
   await userEvent.click(screen.getByRole("tab", { name: "West" }))
   expect(screen.getByRole("link", { name: /1 T2 Team 2 9-6/ })).toBeTruthy()
@@ -43,6 +44,7 @@ it("shows a player", async () => {
   open("/players/11")
   await screen.findByRole("heading", { name: "Ann Čapek" }, { timeout: 5000 })
   for (const text of ["6′8″", "230 lb", "Denmark", "3rd pick in 2020", "Also played for T3 this season", /^30 games, /]) expect(screen.getByText(text)).toBeTruthy()
+  expect(["Offense", "Defense"].map((name) => screen.getAllByRole("term").find((t) => t.textContent === name)!.nextSibling!.textContent)).toEqual(["95", "84"])
   expect(screen.getAllByText("Not ranked").length).toBeGreaterThan(0)
   expect(await screen.findByText("Season average 20.5")).toBeTruthy()
   await userEvent.selectOptions(screen.getByLabelText("Stat in the chart"), "PLUS_MINUS")

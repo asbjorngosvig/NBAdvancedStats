@@ -3,7 +3,7 @@ import { createElement, type ReactNode } from "react"
 import { MemoryRouter } from "react-router"
 import { useAddress } from "../lib/address"
 import { readFileSync } from "node:fs"
-import { PARTS } from "../pages/RatingsPage"
+import { OFFENSE_SHARE, PARTS } from "../pages/RatingsPage"
 import { describe, expect, it, vi } from "vitest"
 import { clearAnswers, load, type Kind } from "../lib/api"
 import { addDays, addMonths, gameDay, isDay, monthGrid, showDay, localDay, showStart } from "../lib/dates"
@@ -35,19 +35,19 @@ it("puts percentiles in tiers", () => {
 })
 
 it("puts overall ratings in tiers of their own", () => {
-  expect([100, 84.5, 84.4, 75, 60, 59.4, 40, 20, 19.4, 0].map((r) => tierOfRating(r)?.name))
+  expect([100, 89.5, 89.4, 80, 65, 64.4, 50, 35, 34.4, 0].map((r) => tierOfRating(r)?.name))
     .toEqual(["S+", "S+", "S", "S", "A", "B", "B", "C", "D", "D"])
   expect(tierOfRating(null)).toBeUndefined()
   expect(tierOfStat(RATING, 91, 93)?.name).toBe("S+") // like the badge
+  expect(tierOfStat("DEFENSE_RATING", 91, 93)?.name).toBe("S+")
   expect(tierOfStat("PTS", 91, 93)?.name).toBe("S")
 })
 
 it("explains the ratings with the weights that are really used", () => {
   const code = readFileSync("../backend/nbastats/rating.py", "utf8")
   const weights = (name: string) => [...code.split(`${name} = {`)[1].split("}")[0].matchAll(/"(\w+)": ([\d.]+)/g)].map((m) => [m[1], Number(m[2]) * 100] as const)
-  const real = Object.fromEntries(weights("PLAYER_WEIGHTS"))
-  expect(PARTS[0].parts.map(([w]) => w)).toEqual([real.impact, real.vorp + real.win_shares, real.creation, real.box_score, real.on_off])
-  expect(PARTS[1].parts.map(([w]) => w)).toEqual(weights("TEAM_WEIGHTS").map(([, w]) => w))
+  PARTS.forEach((part, i) => expect(part.parts.map(([w]) => w)).toEqual(weights(["OFFENSE_WEIGHTS", "DEFENSE_WEIGHTS", "TEAM_WEIGHTS"][i]).map(([, w]) => Math.round(w))))
+  expect(OFFENSE_SHARE).toBe(100 * Number(code.match(/OFFENSE_SHARE = ([\d.]+)/)![1]))
 })
 
 describe("leaders", () => {

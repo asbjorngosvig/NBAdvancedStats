@@ -23,7 +23,8 @@ export const PROFILE: Record<Kind, { name: string; columns: Column[] }[]> = {
     { name: "Playmaking", columns: pick("players", "playmaking", ["AST", "AST_PCT", "TOV", "TOV_PCT"]) },
     { name: "Rebounding", columns: pick("players", "rebounding", ["REB", "REB_PCT", "OREB_PCT", "DREB_PCT"]) },
     { name: "Defense", columns: pick("players", "defense", ["STL", "BLK", "STL_PCT", "BLK_PCT", "DBPM", "DWS"]) },
-    { name: "Impact", columns: pick("players", "impact", ["RATING", "BPM", "OBPM", "VORP", "WS", "WS_PER48", "PER"]) },
+    { name: "Ratings", columns: pick("players", "overview", ["RATING", "OFFENSE_RATING", "DEFENSE_RATING"]) },
+    { name: "Impact", columns: pick("players", "impact", ["BPM", "OBPM", "VORP", "WS", "WS_PER48", "PER"]) },
   ],
   teams: [
     { name: "Overall", columns: pick("teams", "overview", ["RATING", "ORTG", "DRTG", "NETRTG", "SRS", "ADJ_NETRTG"]) },

@@ -168,3 +168,11 @@ it("finds nicknames and typing mistakes in the name filter too", async () => {
   await userEvent.type(screen.getByLabelText("Filter by name"), "zz")
   expect(await screen.findByText(/Nobody matches/)).toBeTruthy()
 })
+
+it("sorts the player overview by the overall rating, next to offense and defense", async () => {
+  open("/players?all=1")
+  await waitFor(() => expect(names()).toHaveLength(2))
+  expect(names()[0]).toBe("Ann Čapek")
+  expect(screen.getByRole("columnheader", { name: /^Rating/ }).getAttribute("aria-sort")).toBe("descending")
+  expect(cells(/Ann/).slice(1, 4)).toEqual(["92", "95", "84"])
+})

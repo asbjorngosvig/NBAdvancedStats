@@ -3,7 +3,7 @@ import { CATEGORIES, columnsOf, statName, type Column, type Mode } from "./stats
 
 const BOARDS: Record<Kind, [string, string, string][]> = { // category, stat, title
   players: [["overview", "RATING", "Overall rating"], ["overview", "PTS", "Points"], ["overview", "REB", "Rebounds"], ["overview", "AST", "Assists"],
-    ["impact", "BPM", "Box Plus/Minus"], ["impact", "VORP", "Value over replacement"],
+    ["overview", "OFFENSE_RATING", "Offense rating"], ["overview", "DEFENSE_RATING", "Defense rating"],
     ["shooting", "TS_PCT", "True shooting"], ["shooting", "FG3M", "Threes made"], ["shooting", "FG3_PCT", "Three-point percentage"],
     ["overview", "STL", "Steals"], ["overview", "BLK", "Blocks"], ["shooting", "FT_PCT", "Free throw percentage"]],
   teams: [["overview", "RATING", "Overall rating"], ["overview", "NETRTG", "Net rating"], ["overview", "ORTG", "Offense"], ["overview", "DRTG", "Defense"],

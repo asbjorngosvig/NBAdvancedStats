@@ -678,6 +678,8 @@
  "players": {
   "calculated": {
    "RATING": false,
+   "OFFENSE_RATING": false,
+   "DEFENSE_RATING": false,
    "GP": false,
    "MIN": false,
    "PTS": false,

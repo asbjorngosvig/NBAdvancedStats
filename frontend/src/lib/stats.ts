@@ -30,6 +30,11 @@ const from = (group: string) => (stat: string, label: string, title: string, for
 
 const PTS = box("PTS", "PTS", "Points scored")
 const RATING = col("RATING", "Rating", "Overall rating from 0 to 100, combining several stats, where 50 is average", "whole")
+const RATINGS = [
+  col("RATING", "Rating", "Overall rating from 0 to 100, 70% offense and 30% defense, where 50 is average", "whole"),
+  col("OFFENSE_RATING", "Offense", "Rating of the player's offense from 0 to 100, combining several stats, where 50 is average", "whole"),
+  col("DEFENSE_RATING", "Defense", "Rating of the player's defense from 0 to 100, combining several stats, where 50 is average", "whole"),
+]
 const TS = col("TS_PCT", "TS%", "Scoring efficiency, counting twos, threes and free throws", "share")
 const EFG = col("EFG_PCT", "eFG%", "Share of shots made, with threes counting 1.5 times", "share")
 const USG = col("USG_PCT", "USG%", "Share of the team's plays finished by the player while on the court", "percent")
@@ -99,8 +104,8 @@ const defenseTracking: Section[] = [
 
 export const CATEGORIES: Record<Kind, Category[]> = {
   players: [
-    { id: "overview", name: "Overview", sort: "PTS", sections: [
-      { name: "Overall", columns: [RATING] },
+    { id: "overview", name: "Overview", sort: "RATING", sections: [
+      { name: "Ratings", columns: RATINGS },
       { name: "Playing time", columns: [GP, MIN] },
       { name: "Box score", columns: [PTS, box("REB", "REB", "Missed shots collected"), box("AST", "AST", "Passes that led straight to a teammate's basket"),
         box("STL", "STL", "Times the ball was taken from an opponent"), box("BLK", "BLK", "Opponents' shots blocked"), box("TOV", "TOV", "Times the ball was lost to the other team", { low: true })] },

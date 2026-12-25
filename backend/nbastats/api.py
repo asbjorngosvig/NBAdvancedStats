@@ -153,8 +153,10 @@ class Season:
         games = {t["TEAM_ID"]: t["GP"] for t in self.table("calc_team")}
         players = self.rows("calc_player")
         regulars = [p for p in players if plays_enough(p, games.get(p["TEAM_ID"], 0))]
-        ratings = rating.player_ratings(regulars, self.rows("player_on_off"))
-        return [{**p, "RATING": ratings.get(p["PLAYER_ID"])} for p in players]
+        ratings = rating.player_ratings(
+            regulars, self.rows("player_on_off"), self.rows("player_shot_defense"))
+        nothing = dict.fromkeys(rating.PLAYER_RATINGS)
+        return [{**p, **ratings.get(p["PLAYER_ID"], nothing)} for p in players]
 
     def columns(self, table: str) -> list[str]:
         return self.cached("columns", table, lambda: stat_columns(self.table(table)))
