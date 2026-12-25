@@ -7,6 +7,7 @@ import { TeamMark } from "../components/TeamMark"
 import { TierBadge } from "../components/Tier"
 import { useApi, type Kind, type Loaded, type StandingRow, type Table } from "../lib/api"
 import { format } from "../lib/format"
+import { titleOf } from "../lib/stats"
 import { TIER_STAT } from "../lib/tiers"
 
 function Card({ title, to, edge, loaded, children }: { title: string; to: string; edge: string; loaded: Loaded<unknown>; children: ReactNode }) {
@@ -29,7 +30,7 @@ function Best({ kind, title, edge, format: note }: { kind: Kind; title: string; 
   const loaded = useApi<Table>(`/${kind}?columns=${stat}&sort=${stat}&limit=5&percentiles=true${kind === "players" ? "&qualified=true" : ""}`)
   return (
     <Card title={title} to={`/${kind}`} edge={edge} loaded={loaded}>
-      <p className="caps flex justify-between px-4 pt-2.5 pb-1"><span>{kind === "players" ? "Player" : "Team"}</span><span>{note}</span></p>
+      <p className="caps flex justify-between px-4 pt-2.5 pb-1"><span>{kind === "players" ? "Player" : "Team"}</span><span title={titleOf(kind, stat)}>{note}</span></p>
       <ol>
         {loaded.data?.rows.map((r) => (
           <li key={r.id}>

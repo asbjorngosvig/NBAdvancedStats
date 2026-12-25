@@ -111,7 +111,7 @@ export const CATEGORIES: Record<Kind, Category[]> = {
         box("FTA", "FTA", "Free throws taken"), USG] },
       { name: "Efficiency", columns: [TS, EFG,
         col("FTA_RATE", "FTr", "Free throws taken per shot", "fraction")] },
-      { name: "Drives, per game", columns: [drives("DRIVES", "Drives", "Times dribbling from outside all the way to the basket"),
+      { name: "Drives, per game", columns: [drives("DRIVES", "Drives", "Times attacking the basket off the dribble from outside"),
         drives("DRIVE_PTS", "Drive PTS", "Points scored on drives"),
         drives("DRIVE_FG_PCT", "Drive FG%", "Share of shots made on drives", "share")] },
       { name: "Where points come from, per game", columns: [misc("PTS_PAINT", "Paint", "Points scored inside the paint"),
@@ -199,6 +199,13 @@ export const statName = (c: Column, mode: Mode) => (c.scaled ? c.stat + MODES[mo
 export const formatOf = (c: Column, mode: Mode): Format => (c.scaled && mode === "total" ? "whole" : c.format)
 
 export const columnsOf = (category: Category) => category.sections.flatMap((s) => s.columns)
+
+/** The hover text of a stat, for use outside the big tables. */
+export function titleOf(kind: Kind, stat: string): string {
+  const column = CATEGORIES[kind].flatMap(columnsOf).find((c) => c.stat === stat)
+  if (!column) throw new Error(`No description of ${stat}`)
+  return column.title
+}
 
 /** Each group is one request, with only the columns that are needed. */
 export function groupsNeeded(category: Category, mode: Mode): Record<string, string[]> {

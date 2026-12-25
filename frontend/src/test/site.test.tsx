@@ -1,7 +1,7 @@
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { MemoryRouter, useLocation } from "react-router"
-import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest"
 import { App } from "../App"
 import { gameState } from "../components/GamesBar"
 import { clearAnswers, type Game } from "../lib/api"
@@ -20,10 +20,10 @@ const GAMES = [
 ]
 const stat = (value: number, percentile: number | null) => ({ value, rank: percentile == null ? null : 1, of: 30, percentile })
 const PLAYERS = [
-  { id: 11, name: "Ann Čapek", team_id: 1, team: "T1", position: "G", PTS_PG: 20, PTS_PER36: 21, TOV_PG: 3, PTS: 917, BPM: 5, percentiles: { PTS_PG: 100, TOV_PG: 0, BPM: 98 } },
-  { id: 12, name: "Bo Berg", team_id: 2, team: "T2", position: "C", PTS_PG: 30, PTS_PER36: 19, TOV_PG: 1, BPM: null, percentiles: { PTS_PG: 50, TOV_PG: 100 } },
+  { id: 11, name: "Ann Čapek", team_id: 1, team: "T1", position: "G", PTS_PG: 20, PTS_PER36: 21, TOV_PG: 3, PTS: 917, BPM: 5, GP: 30, FG3_PCT: 0.4, percentiles: { PTS_PG: 100, TOV_PG: 0, BPM: 98, GP: 60, FG3_PCT: 70 } },
+  { id: 12, name: "Bo Berg", team_id: 2, team: "T2", position: "C", PTS_PG: 30, PTS_PER36: 19, TOV_PG: 1, BPM: null, FG3_PCT: 1, percentiles: { PTS_PG: 50, TOV_PG: 100 } },
 ]
-const EXTRA = [{ id: 12, name: "Bo Berg", team_id: 2, team: "T2", PASSES_MADE: 50, percentiles: { PASSES_MADE: 90 } }] // 11 is not in it
+const EXTRA = [{ id: 12, name: "Bo Berg", team_id: 2, team: "T2", PASSES_MADE: 50, CATCH_SHOOT_EFG_PCT: 1, percentiles: { PASSES_MADE: 90, CATCH_SHOOT_EFG_PCT: 100 } }] // 11 is not in it
 let asked: string[] = []
 let down = false
 let broken = /^$/ // addresses that fail
@@ -75,6 +75,9 @@ function Address() {
 const open = (path: string) => render(<MemoryRouter initialEntries={[path]}><App /><Address /></MemoryRouter>)
 const names = () => within(screen.getByRole("region", { name: /stats$/ })).getAllByRole("rowheader").map((r) => within(r).getByRole("link").textContent)
 const cells = (name: RegExp) => within(screen.getByRole("row", { name })).getAllByRole("cell").map((c) => c.textContent)
+
+// The charts are slow to load the first time, which should not count as part of a test.
+beforeAll(() => import("../pages/PlayerPage"), 60_000)
 
 beforeEach(() => {
   clearAnswers()
@@ -128,6 +131,27 @@ it("features the best in the chosen stat, or the last when sorted the other way"
   expect((await screen.findByRole("link", { name: /Best in PTS/ })).textContent).toContain("Bo Berg30.0")
   await userEvent.click(screen.getByRole("button", { name: /^PTS/ }))
   expect(screen.getByRole("link", { name: /Last in PTS/ }).textContent).toContain("Ann Čapek20.0")
+  await userEvent.click(screen.getByRole("button", { name: /^TOV/ }))
+  expect(screen.getByRole("link", { name: /Best in TOV/ }).textContent).toContain("Bo Berg1.0")
+})
+
+it("does not feature a player who is not ranked, or a stat without a best", async () => {
+  open("/players?view=shooting&sort=FG3_PCT")
+  await waitFor(() => expect(names()).toEqual(["Bo Berg", "Ann Čapek"])) // Bo made 1 of 1, which is too few to be ranked
+  expect(screen.getByRole("link", { name: /Best in 3P%/ }).textContent).toContain("Ann Čapek40.0%")
+  await userEvent.click(screen.getByRole("button", { name: /^C&S eFG%/ }))
+  expect(cells(/Bo Berg/).join()).toContain("100.0")
+  expect(screen.queryByRole("link", { name: /Best in/ })).toBeNull()
+  cleanup()
+  open("/players?sort=GP")
+  expect((await screen.findByRole("link", { name: /Highest GP/ })).textContent).toContain("Ann Čapek")
+})
+
+it.each(["/teams/1", "/players/11", "/standings"])("explains every column of %s", async (path) => {
+  open(path)
+  await screen.findAllByRole("columnheader", { name: path === "/standings" ? "GB" : "Difference" })
+  const silent = screen.getAllByRole("columnheader").filter((h) => !h.title).map((h) => h.textContent)
+  expect([...new Set(silent)].filter((name) => !["Player", "Players", "Team", "Date", "Day"].includes(name!))).toEqual([])
 })
 
 it("lists the best defense first, although its number is the lowest", async () => {
@@ -222,6 +246,9 @@ it("does not call a game live long after it started", () => {
 
 it("finds a player with the search and the keyboard", async () => {
   open("/standings")
+  await userEvent.keyboard("{Control>}k{/Control}")
+  expect(document.activeElement).toBe(screen.getByRole("combobox"))
+  ;(document.activeElement as HTMLElement).blur()
   await userEvent.keyboard("/")
   await userEvent.keyboard("ann")
   await screen.findByRole("option", { name: /Ann Čapek/ })

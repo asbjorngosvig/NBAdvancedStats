@@ -8,8 +8,8 @@ export function TierBadge({ percentile, why, size = "small" }: { percentile: num
   const tier = tierOf(percentile)
   if (!tier) return <span className="text-soft" title="No tier: too few minutes">–</span>
   return (
-    <span title={`${tier.name} tier. ${why}`} style={{ background: tier.color, clipPath: "polygon(0 0, 100% 0, 100% 78%, 50% 100%, 0 78%)" }}
-      className={`inline-flex shrink-0 items-center justify-center rounded-t-[4px] pb-0.5 leading-none font-extrabold text-[#14121f] ${SIZES[size]}`}>
+    <span title={`${tier.name} tier. ${why}`} style={{ background: tier.color, color: tier.from ? "#14121f" : "var(--on-tier-d)", clipPath: "polygon(0 0, 100% 0, 100% 78%, 50% 100%, 0 78%)" }}
+      className={`inline-flex shrink-0 items-center justify-center rounded-t-[4px] pb-0.5 leading-none font-extrabold ${SIZES[size]}`}>
       {tier.name}
     </span>
   )
