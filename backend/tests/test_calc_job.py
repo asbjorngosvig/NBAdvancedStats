@@ -75,7 +75,7 @@ def test_games_missing_from_player_games_are_left_out_of_player_stats(con):
     assert "leave out 1 games" in log[0]
     # Usage still averages 20%, because the teams are compared over the same games.
     usage = con.execute("SELECT SUM(USG_PCT * MIN) / SUM(MIN) FROM calc_player").fetchone()[0]
-    assert usage == pytest.approx(20, abs=0.1)
+    assert usage == pytest.approx(20, abs=1e-6)
 
 
 def test_game_with_one_team_is_skipped(con):
@@ -107,6 +107,8 @@ def test_failure_keeps_both_old_tables_and_is_recorded(con, monkeypatch):
 
 def test_outdated_only_after_new_downloads(con):
     assert not calculate.outdated(con, S, ST)  # nothing downloaded
+    db.set_status(con, "players", S, ST, 1, 1)
+    assert not calculate.outdated(con, S, ST)  # no game logs yet
     fill(con)
     assert calculate.outdated(con, S, ST)
     calculate.run(con, S, ST, lambda m: None)
@@ -118,6 +120,8 @@ def test_outdated_only_after_new_downloads(con):
 
 
 def test_command_line(path, con, capsys):
+    assert calculate.main(["--db", path + "typo"]) == 1
+    assert "does not exist" in capsys.readouterr().out
     assert calculate.main(["--db", path]) == 1  # empty database
     fill(con)
     assert calculate.main(["--db", path]) == 0  # season and type from the database

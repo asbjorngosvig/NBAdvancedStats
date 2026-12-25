@@ -5,8 +5,11 @@ from .common import ratio
 
 
 def share(a, b):
-    """ratio() for parts that are multiplied by something that is 0 whenever b is."""
-    return ratio(a, b).fillna(0)
+    """a / b for parts that are multiplied by something that is 0 whenever b is.
+
+    The assist part of the published formula can have a negative b after a few minutes of play.
+    """
+    return (a / b.where(b != 0)).fillna(0)
 
 
 def scoring_possessions(t, prefix=""):

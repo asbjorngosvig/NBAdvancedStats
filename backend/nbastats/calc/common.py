@@ -7,7 +7,7 @@ BOX = ["PTS", "FGM", "FGA", "FG3M", "FG3A", "FTM", "FTA", "OREB", "DREB", "REB",
 
 
 def ratio(a, b):
-    """a / b, missing when b is not positive. No stat here has a meaningful negative denominator."""
+    """a / b, missing when b is not positive: a percentage of less than nothing means nothing."""
     if np.isscalar(b):
         return a / b if b > 0 else a * np.nan
     return a / b.where(b > 0)

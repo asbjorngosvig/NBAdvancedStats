@@ -39,6 +39,13 @@ def test_error_keeps_row_count_and_success_clears_error(con):
     assert (r["games"], r["row_count"], r["error"]) == (6, 110, None)
 
 
+def test_missing_file_is_only_created_when_allowed(monkeypatch, tmp_path):
+    monkeypatch.setenv("NBA_DB", str(tmp_path / "typo.sqlite"))
+    with pytest.raises(FileNotFoundError, match="typo.sqlite does not exist"):
+        db.connect(create=False)
+    assert not (tmp_path / "typo.sqlite").exists()
+
+
 def test_path_from_environment(monkeypatch, tmp_path):
     monkeypatch.setenv("NBA_DB", str(tmp_path / "env.sqlite"))
     db.connect().close()

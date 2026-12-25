@@ -6,7 +6,6 @@ disagreement inside NBA.com's own data.
 import argparse
 import sys
 from contextlib import closing
-from pathlib import Path
 
 from . import calculate, db
 from .datasets import build_catalog
@@ -128,10 +127,12 @@ def main(argv=None) -> int:
     p.add_argument("--season-type", default="Regular Season")
     p.add_argument("--db")
     a = p.parse_args(argv)
-    if a.db and not Path(a.db).is_file():
-        print(f"ERROR: {a.db} does not exist")
+    try:
+        con = db.connect(a.db, create=False)
+    except FileNotFoundError as e:
+        print(f"ERROR: {e}")
         return 1
-    with closing(db.connect(a.db)) as con:
+    with closing(con):
         errors, warnings = validate(con, a.season, a.season_type)
     for w in warnings:
         print(f"warning: {w}")

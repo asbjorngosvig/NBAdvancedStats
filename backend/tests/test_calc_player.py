@@ -56,6 +56,14 @@ def test_points_produced_by_hand(team, player, produced, possessions):
     assert [x[0] for x in result] == pytest.approx([produced, possessions])
 
 
+def test_assist_formula_after_a_minute_of_play():
+    # On court 1.2 of 48 minutes. The player made 2 shots where the team makes 40 / 240 * 6 = 1, so
+    # q_ast = 0.025 * 1.14 * 0.5 + 0.5 / (1 - 2) * 0.975 = -0.47325 and each shot counts 1 + 0.47325 / 2.
+    player = frame(MIN=1.2, PTS=4, FGM=2, FGA=2)
+    team = frame(MIN=240, PTS=80, FGM=40, FGA=80, AST=20)
+    assert points_produced(player, team)[1][0] == pytest.approx(2 * 1.236625)
+
+
 def test_scoring_possessions_with_free_throws():
     # Half made: 75% of two-shot trips score, and 20 attempts are 8 trips.
     assert scoring_possessions(frame(FGM=40, FTM=10, FTA=20))[0] == pytest.approx(46)
