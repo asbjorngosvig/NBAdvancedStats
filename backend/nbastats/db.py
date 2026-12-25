@@ -6,8 +6,10 @@ from pathlib import Path
 DEFAULT_PATH = Path(__file__).resolve().parents[2] / "data" / "nba.sqlite"
 
 
-def connect(path: str | Path | None = None) -> sqlite3.Connection:
+def connect(path: str | Path | None = None, create: bool = True) -> sqlite3.Connection:
     path = Path(path or os.environ.get("NBA_DB", DEFAULT_PATH))
+    if not create and not path.is_file():
+        raise FileNotFoundError(f"{path} does not exist")
     path.parent.mkdir(parents=True, exist_ok=True)
     con = sqlite3.connect(path, timeout=30)
     con.row_factory = sqlite3.Row

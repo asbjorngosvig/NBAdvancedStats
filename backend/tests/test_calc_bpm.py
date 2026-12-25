@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -19,6 +21,22 @@ def test_published_example():
     team = pd.Series(dict(ADJ_NETRTG=3.0, PACE=96.2, ADJ_ORTG=114.8))
     total, offense = bpm.team_targets(team, 110.0)
     assert total == pytest.approx(3.24, abs=0.015) and offense == pytest.approx(4.8 + 0.126, abs=0.001)
+
+
+def test_published_team(monkeypatch):
+    """All 21 players of the 2017 Cavaliers, from the example spreadsheet linked on the same page."""
+    players = pd.read_csv(Path(__file__).with_name("bpm_example.csv"), sep=";")
+    expected = players[["POSITION", "ROLE", "BPM", "OBPM"]]
+    players["FG3A"], players["POSITION"] = 0, players.LISTED
+    monkeypatch.setattr(bpm, "LISTED_POSITIONS", dict(PG=1, SG=2, SF=3, PF=4, C=5))
+    team = pd.Series(dict(PTS=9048, FGA=6963, FTA=1913, REB=3587, STL=539, PF=1486, AST=1858, BLK=327, MIN=19881,
+                          GP=82, PACE=96.2, ADJ_NETRTG=2.95, ADJ_ORTG=4.8))  # offense relative to the league
+    out = bpm.team_bpm(players, team, league_ortg=0)
+    regulars = players.MIN >= 100
+    for ours, theirs in (("BPM_POSITION", "POSITION"), ("BPM_ROLE", "ROLE"), ("BPM", "BPM"), ("OBPM", "OBPM")):
+        off = (out[ours] - expected[theirs]).abs()
+        assert off[regulars].max() < 0.1, ours
+        assert off.max() < 0.15, ours  # single-minute players are extremely sensitive to rounding
 
 
 def test_coefficients_between_positions():
