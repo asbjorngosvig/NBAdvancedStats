@@ -212,7 +212,7 @@ failed, incomplete or outdated datasets. It exits with code 1 if the data has er
 | `data/` | The database, not in git |
 | `.github/workflows/`, `.githooks/` | Automatic checks on GitHub and before pushes |
 | `.claude/launch.json` | Lets the Claude app start the API and the website |
-| `CLAUDE.md`, `.claude/agents/qa.md` | Workflow rules and the QA reviewer |
+| `CLAUDE.md`, `.claude/agents/` | Workflow rules, the QA reviewer, and the monkey tester who tries to break the website |
 
 ## Data notes
 
