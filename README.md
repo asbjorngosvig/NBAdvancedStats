@@ -1,5 +1,7 @@
 # NBAdvancedStats
 
+[![CI](https://github.com/asbjorngosvig/NBAdvancedStats/actions/workflows/ci.yml/badge.svg)](https://github.com/asbjorngosvig/NBAdvancedStats/actions/workflows/ci.yml)
+
 A free, non-commercial website for NBA team and player stats, from box scores to advanced
 metrics, updated after games.
 
@@ -12,6 +14,7 @@ website yet.
 ## Progress
 
 - [x] Download job and local database
+- [x] Automated tests and data checks
 - [x] Calculated stats: season averages from game logs, SRS, expected wins, PER, Win Shares, BPM, VORP
 - [ ] API
 - [ ] Website: team, player, leaderboard and comparison pages
@@ -42,6 +45,7 @@ EPM, LEBRON and DARKO belong to their creators and are not included.
 |---|---|---|
 | Data download | Python, nba_api | In use |
 | Database | SQLite | In use |
+| Checks | pytest, coverage, Ruff, GitHub Actions | In use |
 | Calculated stats | pandas | In use |
 | API | FastAPI | Planned |
 | Website | React, TypeScript, Vite, TanStack Table, Recharts, Tailwind CSS | Planned |
@@ -55,8 +59,12 @@ PowerShell.
 ```powershell
 cd backend
 python -m venv .venv
-.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python -m pip install -r requirements-dev.txt
+git config core.hooksPath .githooks
 ```
+
+`requirements.txt` alone is enough to run the project without the tests. The last command
+runs all checks before every push.
 
 Download the current season. The first run makes about 200 requests with a pause before
 each one, so expect it to take several minutes:
@@ -87,11 +95,25 @@ To calculate without downloading:
 It uses the latest season in the database and every part of it, unless you pass `--season`,
 `--season-type` or `--db`.
 
-Run the tests:
+## Testing
+
+Run everything a change must pass (lint, tests, and at least 90% coverage):
 
 ```powershell
-.venv\Scripts\python -m pytest
+.venv\Scripts\python check.py
 ```
+
+The same command runs before every push and on GitHub for every branch. Tests use fake
+data and cannot reach the network.
+
+Check that the downloaded data itself is complete and consistent:
+
+```powershell
+.venv\Scripts\python -m nbastats.validate
+```
+
+It compares game logs, standings, player totals and calculated stats with each other, and looks for missing,
+failed, incomplete or outdated datasets. It exits with code 1 if the data has errors.
 
 ## Project layout
 
@@ -103,8 +125,11 @@ Run the tests:
 | `backend/nbastats/db.py` | Database storage |
 | `backend/nbastats/calculate.py` | Calculates season stats and stores them |
 | `backend/nbastats/calc/` | The formulas, without database access |
+| `backend/nbastats/validate.py` | Data checks |
+| `backend/check.py` | Runs all code checks |
 | `backend/tests/` | Tests |
 | `data/` | The database, not in git |
+| `.github/workflows/`, `.githooks/` | Automatic checks on GitHub and before pushes |
 | `CLAUDE.md`, `.claude/agents/qa.md` | Workflow rules and the QA reviewer |
 
 ## Data notes
@@ -166,8 +191,8 @@ includes team rebounds in rebound percentages. The calculated versions are box s
 
 ## Workflow
 
-Each task gets its own branch, is reviewed by a QA agent, and is merged into `main` once
-approved. See [CLAUDE.md](CLAUDE.md).
+Each task gets its own branch, must pass the automated checks, is reviewed by a QA agent,
+and is merged into `main` once approved. See [CLAUDE.md](CLAUDE.md).
 
 ## Data source and terms
 

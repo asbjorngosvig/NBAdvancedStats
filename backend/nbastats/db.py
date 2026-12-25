@@ -1,6 +1,6 @@
 import os
 import sqlite3
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 DEFAULT_PATH = Path(__file__).resolve().parents[2] / "data" / "nba.sqlite"
@@ -20,7 +20,7 @@ def connect(path: str | Path | None = None) -> sqlite3.Connection:
 
 
 def now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 def q(name: str) -> str:

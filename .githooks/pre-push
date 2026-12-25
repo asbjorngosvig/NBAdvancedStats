@@ -1,0 +1,12 @@
+#!/bin/sh
+# Runs all checks before anything is pushed. Enable with: git config core.hooksPath .githooks
+top=$(git rev-parse --show-toplevel)
+main=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
+for py in "$top/backend/.venv/Scripts/python.exe" "$top/backend/.venv/bin/python" \
+          "$main/backend/.venv/Scripts/python.exe" "$main/backend/.venv/bin/python"; do
+  if [ -x "$py" ]; then
+    exec "$py" "$top/backend/check.py"
+  fi
+done
+echo "pre-push: backend/.venv not found, see README.md" >&2
+exit 1
