@@ -75,7 +75,7 @@ export function TeamPage() {
   return (
     <>
       <PageHead title={team.name} edge={teamColor(team.team)}
-        feature={<TierBadge size="big" percentile={team.stats.ADJ_NETRTG?.percentile} why={TIER_STAT.teams.why} />}
+        feature={<div className="flex items-center gap-4"><Link to={`/compare/teams?ids=${team.id}`} className="control inline-flex items-center max-sm:hidden">Compare</Link><TierBadge size="big" percentile={team.stats.ADJ_NETRTG?.percentile} why={TIER_STAT.teams.why} /></div>}
         text={s && <p className="flex flex-wrap gap-x-4 gap-y-1">
           <strong className="text-ink">{s.record}</strong>
           <span>{ordinal(s.conference_rank)} in the {s.conference}</span>

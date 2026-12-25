@@ -1,10 +1,12 @@
 import { lazy, Suspense, useEffect } from "react"
-import { Route, Routes, useLocation } from "react-router"
+import { Navigate, Route, Routes, useLocation } from "react-router"
 import { GamesBar } from "./components/GamesBar"
 import { Header } from "./components/Header"
 import { Loading, Page } from "./components/Page"
 import { GamesPage } from "./pages/GamesPage"
 import { HomePage } from "./pages/HomePage"
+import { ComparePage } from "./pages/ComparePage"
+import { LeadersPage } from "./pages/LeadersPage"
 import { StandingsPage } from "./pages/StandingsPage"
 import { StatsPage } from "./pages/StatsPage"
 import { TeamPage } from "./pages/TeamPage"
@@ -28,6 +30,12 @@ export function App() {
             <Route path="/teams" element={<StatsPage key="teams" kind="teams" />} />
             <Route path="/players/:id" element={<PlayerPage />} />
             <Route path="/teams/:id" element={<TeamPage />} />
+            <Route path="/leaders" element={<Navigate to="/leaders/players" replace />} />
+            <Route path="/leaders/players" element={<LeadersPage kind="players" />} />
+            <Route path="/leaders/teams" element={<LeadersPage kind="teams" />} />
+            <Route path="/compare" element={<Navigate to="/compare/players" replace />} />
+            <Route path="/compare/players" element={<ComparePage key="players" kind="players" />} />
+            <Route path="/compare/teams" element={<ComparePage key="teams" kind="teams" />} />
             <Route path="/standings" element={<StandingsPage />} />
             <Route path="/games" element={<GamesPage />} />
             <Route path="*" element={<Page title="Page not found">Use the menu or the search to find your way.</Page>} />

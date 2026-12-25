@@ -1,4 +1,4 @@
-import { useParams } from "react-router"
+import { Link, useParams } from "react-router"
 import GameChart from "../components/GameChart"
 import { Failed, Loading, PageHead, PanelFailed, usePageTitle } from "../components/Page"
 import { Headline, ProfilePanel } from "../components/Profile"
@@ -30,7 +30,7 @@ export default function PlayerPage() {
   return (
     <>
       <PageHead title={player.name} edge={teamColor(player.team)}
-        feature={<TierBadge size="big" percentile={player.stats.BPM?.percentile} why={TIER_STAT.players.why} />} text={
+        feature={<div className="flex items-center gap-4"><Link to={`/compare/players?ids=${player.id}`} className="control inline-flex items-center max-sm:hidden">Compare</Link><TierBadge size="big" percentile={player.stats.BPM?.percentile} why={TIER_STAT.players.why} /></div>} text={
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
           {player.team && <TeamMark team={player.team} id={player.team_id}/>}
           {describe(player).map((part) => <span key={part}>{part}</span>)}

@@ -1,0 +1,107 @@
+import { Fragment } from "react"
+import { Link, useSearchParams } from "react-router"
+import { Failed, Loading, PageHead, usePageTitle } from "../components/Page"
+import { Search } from "../components/Search"
+import { TeamMark } from "../components/TeamMark"
+import { TierBadge, TierLegend } from "../components/Tier"
+import { useApiAll, type Kind, type Player, type Stats, type Team } from "../lib/api"
+import { format, unit } from "../lib/format"
+import { perGame, PROFILE } from "../lib/profile"
+import type { Column } from "../lib/stats"
+import { teamColor } from "../lib/teams"
+import { TIER_STAT, tierOf } from "../lib/tiers"
+
+const MOST = 4
+
+/** The ones with the best value, judged by what is shown so that equal numbers are equal. Nobody if they are all the same. */
+export function bestOf(stats: Stats[], c: Column): boolean[] {
+  const values = stats.map((s) => s[perGame(c)]?.value ?? null)
+  const known = values.filter((v) => v !== null)
+  if (known.length < 2) return values.map(() => false)
+  const best = format(c.low ? Math.min(...known) : Math.max(...known), c.format)
+  const winners = values.map((v) => v !== null && format(v, c.format) === best)
+  return winners.filter(Boolean).length === known.length ? values.map(() => false) : winners
+}
+
+export function ComparePage({ kind }: { kind: Kind }) {
+  usePageTitle(kind === "players" ? "Compare players" : "Compare teams")
+  const one = kind === "players" ? "player" : "team"
+  const [params, setParams] = useSearchParams()
+  const ids = [...new Set((params.get("ids") ?? "").split(",").filter((id) => /^\d{1,12}$/.test(id)))].slice(0, MOST)
+  const setIds = (next: string[]) => setParams(next.length ? { ids: next.join(",") } : {}, { replace: true })
+  const { data, error, loading, retry } = useApiAll<Player | Team>(ids.map((id) => `/${kind}/${id}`))
+  // While someone is added or removed, keep showing those we already have.
+  const chosen = ids.map((id) => data?.find((d) => String(d.id) === id)).filter((d) => d !== undefined)
+  const columns = { gridTemplateColumns: `minmax(86px, 1.1fr) repeat(${chosen.length}, minmax(0, 2fr))` }
+
+  return (
+    <>
+      <PageHead title="Compare" text={`Put up to ${MOST} ${one}s side by side. Bars show the percentile in the league.`}
+        tabs={<nav aria-label="Compare" className="flex gap-6">
+          <Link to="/compare/players" className="tab" aria-current={kind === "players" ? "page" : undefined}>Players</Link>
+          <Link to="/compare/teams" className="tab" aria-current={kind === "teams" ? "page" : undefined}>Teams</Link>
+        </nav>} />
+      <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {chosen.map((d) => (
+          <section key={d.id} aria-label={d.name} className="panel flex min-h-[92px] items-center gap-3 px-4 py-3"
+            style={{ backgroundImage: `linear-gradient(110deg, color-mix(in oklab, ${teamColor(d.team)} 34%, transparent), transparent 85%)` }}>
+            <div className="min-w-0 flex-1">
+              <Link to={`/${kind}/${d.id}`} className="block truncate text-[16px] font-bold hover:underline">{d.name}</Link>
+              <p className="mt-1 flex items-center gap-2 text-soft"><TeamMark team={d.team} />{"position" in d ? d.position : d.standing?.record}</p>
+            </div>
+            <TierBadge percentile={d.stats[TIER_STAT[kind].stat]?.percentile} why={TIER_STAT[kind].why} />
+            <button className="control px-2.5" aria-label={`Remove ${d.name}`} onClick={() => setIds(ids.filter((id) => id !== String(d.id)))}>×</button>
+          </section>
+        ))}
+        {ids.length < MOST && (
+          <div className="flex min-h-[92px] flex-col justify-center rounded-lg border border-dashed border-line px-4 py-3">
+            <Search kind={kind} label={`Add a ${one}`} onPick={(id) => setIds([...ids, String(id)])} />
+          </div>
+        )}
+      </div>
+      {error ? (
+        <><Failed error={error} retry={retry} missing={`One of these ${one}s has not played this season.`} />
+          <p className="text-center"><button className="control" onClick={() => setIds([])}>Start over</button></p></>
+      ) : loading && !chosen.length && ids.length ? <Loading />
+        : chosen.length < 2 ? <p className="py-16 text-center text-soft">{chosen.length ? `Add another ${one} to compare with ${chosen[0].name}.` : `Add two ${one}s to start.`}</p>
+        : (
+          <section className="panel overflow-hidden" aria-busy={loading}>
+            <div role="table" aria-label="Comparison">
+              <div role="row" className="sticky top-0 z-10 grid items-center gap-x-3 border-b border-line bg-raised px-4 py-2.5 sm:gap-x-8" style={columns}>
+                <span role="columnheader" className="caps">Per game</span>
+                {chosen.map((d) => <span key={d.id} role="columnheader" className="truncate text-right font-bold">{kind === "players" ? d.name.split(" ").slice(1).join(" ") || d.name : d.name}</span>)}
+              </div>
+              {PROFILE[kind].map((part) => (
+                <Fragment key={part.name}>
+                  <h2 className="caps px-4 pt-5 pb-1.5">{part.name}</h2>
+                  {part.columns.map((c) => {
+                    const best = bestOf(chosen.map((d) => d.stats), c)
+                    return (
+                      <div key={c.stat} role="row" className="grid items-center gap-x-3 px-4 py-1.5 hover:bg-raised sm:gap-x-8" style={columns}>
+                        <span role="rowheader" title={c.title} className="font-semibold">{c.label}</span>
+                        {chosen.map((d, i) => {
+                          const s = d.stats[perGame(c)]
+                          const tier = tierOf(s?.percentile)
+                          return (
+                            <span key={d.id} role="cell" title={s?.rank ? `${d.name}: ${s.rank} of ${s.of}` : `${d.name}: not ranked`} className="flex items-center justify-end gap-3">
+                              <span aria-hidden className="h-2 flex-1 overflow-hidden rounded-full bg-raised max-sm:hidden">
+                                {tier && <span className="grow-bar block h-full rounded-full" style={{ width: `${Math.max(s.percentile!, 1.5)}%`, background: tier.color }} />}
+                              </span>
+                              <span className={`w-16 rounded px-1.5 py-0.5 text-right tabular-nums ${best[i] ? "bg-accent font-bold text-on-accent" : "text-soft"}`}>
+                                {format(s?.value, c.format)}{s?.value == null ? "" : unit(c.format)}{best[i] && <span className="sr-only"> best</span>}
+                              </span>
+                            </span>
+                          )
+                        })}
+                      </div>
+                    )
+                  })}
+                </Fragment>
+              ))}
+            </div>
+            <div className="mt-4 border-t border-line px-4 py-3"><TierLegend /></div>
+          </section>
+        )}
+    </>
+  )
+}

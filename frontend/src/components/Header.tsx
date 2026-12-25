@@ -2,7 +2,7 @@ import { useState } from "react"
 import { Link, NavLink, useLocation } from "react-router"
 import { Search } from "./Search"
 
-const PAGES = [["/players", "Players"], ["/teams", "Teams"], ["/standings", "Standings"], ["/games", "Games"]]
+const PAGES = [["/players", "Players"], ["/teams", "Teams"], ["/leaders", "Leaders"], ["/compare", "Compare"], ["/standings", "Standings"], ["/games", "Games"]]
 
 function ThemeButton() {
   const [theme, setTheme] = useState(document.documentElement.dataset.theme ?? "dark")

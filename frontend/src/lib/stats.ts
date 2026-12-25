@@ -150,7 +150,7 @@ export const CATEGORIES: Record<Kind, Category[]> = {
         onCourt("NET_RATING", "NET", "Points the team is better than opponents per 100 possessions with the player on the court", "signed")] }] },
   ],
   teams: [
-    { id: "overview", name: "Overview", sort: "SRS", sections: [
+    { id: "overview", name: "Overview", sort: "W_PCT", sections: [
       { name: "Record", columns: [col("W", "W", "Games won", "whole"), col("L", "L", "Games lost", "whole", { low: true }),
         col("W_PCT", "W%", "Share of games won", "fraction")] },
       { name: "Per 100 possessions", columns: [col("NETRTG", "NET", "Points better than opponents per 100 possessions", "signed"),

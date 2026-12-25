@@ -4,6 +4,7 @@ import { addDays, addMonths, gameDay, isDay, monthGrid, showDay } from "../lib/d
 import { format, ordinal } from "../lib/format"
 import { HEADLINE, perGame, PROFILE } from "../lib/profile"
 import { CATEGORIES, columnsOf, formatOf, groupsNeeded, MODES_FOR, statName } from "../lib/stats"
+import { boardsFor, leaders } from "../lib/leaders"
 import { TIER_STAT, tierOf } from "../lib/tiers"
 import groups from "./groups.json"
 
@@ -25,6 +26,21 @@ it("puts percentiles in tiers", () => {
   expect([100, 96.5, 96.4, 90, 89.4, 70, 40, 15, 14.4, 0].map((p) => tierOf(p)?.name))
     .toEqual(["S+", "S+", "S", "S", "A", "A", "B", "C", "D", "D"])
   expect([tierOf(null), tierOf(undefined)]).toEqual([undefined, undefined])
+})
+
+describe("leaders", () => {
+  const row = (id: number, value: number | null, percentile: number | null) => ({ id, name: `P${id}`, team_id: 1, team: "T", V: value, percentiles: { V: percentile } })
+  const column = (low = false) => ({ stat: "V", label: "V", title: "", format: "one", low }) as unknown as Parameters<typeof leaders>[1]
+  const rows = [row(1, 5, 50), row(2, 9, null), row(3, 7, 90), row(4, null, null), row(5, 7, 90), row(6, 1, 0)]
+  const top = (low: boolean, count: number) => leaders(rows, column(low), "game", count).map((l) => [l.row.id, l.rank])
+  it("leave out those without a percentile, and share a rank when equal", () => {
+    expect(top(false, 3)).toEqual([[3, 1], [5, 1], [1, 3]])
+    expect(top(true, 2)).toEqual([[6, 1], [1, 2]])
+    expect(leaders([], column(), "game", 5)).toEqual([])
+  })
+  it("have a column for every board", () => {
+    expect([boardsFor("players").length, boardsFor("teams").length]).toEqual([12, 12])
+  })
 })
 
 describe("days", () => {
