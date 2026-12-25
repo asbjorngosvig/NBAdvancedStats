@@ -109,6 +109,10 @@ def test_outdated_only_after_new_downloads(con):
     assert not calculate.outdated(con, S, ST)  # nothing downloaded
     db.set_status(con, "players", S, ST, 1, 1)
     assert not calculate.outdated(con, S, ST)  # no game logs yet
+    # A missing player list does not hold up the playoffs: positions also come from the regular season.
+    for games in ("team_games", "player_games"):
+        db.set_status(con, games, S, "Playoffs", 1, 1)
+    assert calculate.outdated(con, S, "Playoffs")
     fill(con)
     assert calculate.outdated(con, S, ST)
     calculate.run(con, S, ST, lambda m: None)
