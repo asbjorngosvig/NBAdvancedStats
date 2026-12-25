@@ -23,10 +23,10 @@ export const PROFILE: Record<Kind, { name: string; columns: Column[] }[]> = {
     { name: "Playmaking", columns: pick("players", "playmaking", ["AST", "AST_PCT", "TOV", "TOV_PCT"]) },
     { name: "Rebounding", columns: pick("players", "rebounding", ["REB", "REB_PCT", "OREB_PCT", "DREB_PCT"]) },
     { name: "Defense", columns: pick("players", "defense", ["STL", "BLK", "STL_PCT", "BLK_PCT", "DBPM", "DWS"]) },
-    { name: "Impact", columns: pick("players", "impact", ["BPM", "OBPM", "VORP", "WS", "WS_PER48", "PER"]) },
+    { name: "Impact", columns: pick("players", "impact", ["RATING", "BPM", "OBPM", "VORP", "WS", "WS_PER48", "PER"]) },
   ],
   teams: [
-    { name: "Overall", columns: pick("teams", "overview", ["ORTG", "DRTG", "NETRTG", "SRS", "ADJ_NETRTG"]) },
+    { name: "Overall", columns: pick("teams", "overview", ["RATING", "ORTG", "DRTG", "NETRTG", "SRS", "ADJ_NETRTG"]) },
     { name: "Offense", columns: pick("teams", "factors", ["EFG_PCT", "TOV_PCT", "OREB_PCT", "FTM_RATE", "TS_PCT"]) },
     { name: "Defense", columns: pick("teams", "factors", ["OPP_EFG_PCT", "OPP_TOV_PCT", "DREB_PCT", "OPP_FTM_RATE"]) },
     { name: "Box score", columns: pick("teams", "shooting", ["FG3M", "FG3_PCT", "AST", "REB", "STL", "BLK"]) },

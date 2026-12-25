@@ -9,7 +9,7 @@ import { format, unit } from "../lib/format"
 import { perGame, PROFILE } from "../lib/profile"
 import type { Column } from "../lib/stats"
 import { teamColor } from "../lib/teams"
-import { TIER_STAT, tierOf } from "../lib/tiers"
+import { RATING, tierOf } from "../lib/tiers"
 
 const MOST = 4
 
@@ -52,7 +52,7 @@ export function ComparePage({ kind }: { kind: Kind }) {
               <Link to={`/${kind}/${d.id}`} className="block truncate text-[16px] font-bold hover:underline">{d.name}</Link>
               <p className="mt-1 flex items-center gap-2 text-soft"><TeamMark team={d.team} />{"position" in d ? d.position : d.standing?.record}</p>
             </div>
-            <TierBadge percentile={d.stats[TIER_STAT[kind].stat]?.percentile} why={TIER_STAT[kind].why} />
+            <TierBadge rating={d.stats[RATING]?.value} />
             <button className="control px-2.5" aria-label={`Remove ${d.name}`} onClick={() => setIds(ids.filter((id) => id !== String(d.id)))}>×</button>
           </section>
         ))}

@@ -7,6 +7,7 @@ import { GamesPage } from "./pages/GamesPage"
 import { HomePage } from "./pages/HomePage"
 import { ComparePage } from "./pages/ComparePage"
 import { LeadersPage } from "./pages/LeadersPage"
+import { RatingsPage } from "./pages/RatingsPage"
 import { StandingsPage } from "./pages/StandingsPage"
 import { StatsPage } from "./pages/StatsPage"
 import { TeamPage } from "./pages/TeamPage"
@@ -42,6 +43,7 @@ export function App() {
             <Route path="/compare/players" element={<ComparePage key="players" kind="players" />} />
             <Route path="/compare/teams" element={<ComparePage key="teams" kind="teams" />} />
             <Route path="/standings" element={<StandingsPage />} />
+            <Route path="/ratings" element={<RatingsPage />} />
             <Route path="/games" element={<GamesPage />} />
             <Route path="*" element={<Page title="Page not found">Use the menu or the search to find your way.</Page>} />
           </Routes>

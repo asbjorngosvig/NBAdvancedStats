@@ -8,8 +8,8 @@ import { useApi, type Schedule, type Table, type Team } from "../lib/api"
 import { addDays, gameDay, showDay, showTime } from "../lib/dates"
 import { format, ordinal, type Format } from "../lib/format"
 import { titleOf } from "../lib/stats"
-import { TIER_STAT } from "../lib/tiers"
-import { Rated, TierBadge } from "../components/Tier"
+import { RATING } from "../lib/tiers"
+import { OverallRating, Rated } from "../components/Tier"
 import { teamColor } from "../lib/teams"
 
 const ROSTER: [string, string, Format][] = [["GP", "GP", "whole"], ["MIN_PG", "MIN", "one"], ["PTS_PG", "PTS", "one"],
@@ -75,7 +75,7 @@ export function TeamPage() {
   return (
     <>
       <PageHead title={team.name} edge={teamColor(team.team)}
-        feature={<div className="flex items-center gap-4"><Link to={`/compare/teams?ids=${team.id}`} className="control inline-flex items-center max-sm:hidden">Compare</Link><TierBadge size="big" percentile={team.stats.ADJ_NETRTG?.percentile} why={TIER_STAT.teams.why} /></div>}
+        feature={<div className="flex items-center gap-4"><Link to={`/compare/teams?ids=${team.id}`} className="control inline-flex items-center max-sm:hidden">Compare</Link><OverallRating stat={team.stats[RATING]} /></div>}
         text={s && <p className="flex flex-wrap gap-x-4 gap-y-1">
           <strong className="text-ink">{s.record}</strong>
           <span>{ordinal(s.conference_rank)} in the {s.conference}</span>

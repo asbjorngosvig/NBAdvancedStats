@@ -141,6 +141,21 @@ percentile is the share of others that are worse. Players are ranked when they a
 pace for the NBA's minimum number of made shots: 300 field goals, 82 threes or 125 free throws
 in 82 games. Percentages for one kind of shot, such as `DRIVE_FG_PCT`, need one attempt per team game.
 
+`RATING` combines several stats into one number from 0 to 100, where 50 is average. For each part, the
+distance from the average is measured in standard deviations, and these are added with a weight:
+
+| Players | Weight | Teams | Weight |
+|---|---|---|---|
+| BPM, pulled towards average for players with few minutes | 25% | Net rating adjusted for opponents | 50% |
+| VORP and Win Shares | 25% | Share of games won | 35% |
+| Points plus half the points from assists minus turnovers, per game | 25% | Margin in the last ten games, adjusted for opponents | 15% |
+| PER | 15% | | |
+| Net rating of the team with minus without the player | 10% | | |
+
+The method and weights are this project's own judgement. Changing every weight by up to half moves
+the leading players only a place or two. The API calculates the rating when it reads the data, so it
+is not in the database. Only players who play enough to be ranked get one.
+
 ### Website
 
 With the API running, start the website on http://localhost:5173:
@@ -161,11 +176,13 @@ to the API and answer every other unknown address with `index.html`.
 | `/players/{id}`, `/teams/{id}` | Percentiles, games, shot zones, play types, on/off, and for teams lineups and players |
 | `/leaders/players`, `/leaders/teams` | The five best in twelve stats |
 | `/compare/players?ids=1,2`, `/compare/teams?ids=1,2` | Up to four side by side, with the best number in each row marked |
+| `/ratings` | How the overall rating and the tiers work |
 | `/standings`, `/games` | Both conferences, and a week of games |
 
-Tiers are percentiles as letters: S+ is the top 3%, S the top 10%, A the top 30%, B the top 60%,
-C the top 85% and D the rest. The badge next to a player comes from BPM, and that of a team from its
-net rating adjusted for opponents.
+The badge next to a player or team comes from their overall rating: S+ from 85, S from 75, A from 60,
+B from 40, C from 20 and D below. There is no fixed number of places in a tier. The colours of single
+stats are percentiles instead: S+ is the top 3%, S the top 10%, A the top 30%, B the top 60%, C the
+top 85% and D the rest.
 
 The bar at the top shows a week with a mark for every game. A day unfolds its scores, the month opens
 a calendar, and on wide screens the game being played now or next is shown to the right.
@@ -203,6 +220,7 @@ failed, incomplete or outdated datasets. It exits with code 1 if the data has er
 | `backend/nbastats/calculate.py` | Calculates season stats and stores them |
 | `backend/nbastats/calc/` | The formulas, without database access |
 | `backend/nbastats/api.py` | The API |
+| `backend/nbastats/rating.py` | The overall rating of players and teams |
 | `backend/nbastats/validate.py` | Data checks |
 | `backend/check.py` | Runs all code checks, also for the website |
 | `backend/tests/` | Tests |

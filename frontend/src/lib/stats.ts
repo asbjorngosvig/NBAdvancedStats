@@ -29,6 +29,7 @@ const from = (group: string) => (stat: string, label: string, title: string, for
   col(stat, label, title, format, { group, ...extra })
 
 const PTS = box("PTS", "PTS", "Points scored")
+const RATING = col("RATING", "Rating", "Overall rating from 0 to 100, combining several stats, where 50 is average", "whole")
 const TS = col("TS_PCT", "TS%", "Scoring efficiency, counting twos, threes and free throws", "share")
 const EFG = col("EFG_PCT", "eFG%", "Share of shots made, with threes counting 1.5 times", "share")
 const USG = col("USG_PCT", "USG%", "Share of the team's plays finished by the player while on the court", "percent")
@@ -99,6 +100,7 @@ const defenseTracking: Section[] = [
 export const CATEGORIES: Record<Kind, Category[]> = {
   players: [
     { id: "overview", name: "Overview", sort: "PTS", sections: [
+      { name: "Overall", columns: [RATING] },
       { name: "Playing time", columns: [GP, MIN] },
       { name: "Box score", columns: [PTS, box("REB", "REB", "Missed shots collected"), box("AST", "AST", "Passes that led straight to a teammate's basket"),
         box("STL", "STL", "Times the ball was taken from an opponent"), box("BLK", "BLK", "Opponents' shots blocked"), box("TOV", "TOV", "Times the ball was lost to the other team", { low: true })] },
@@ -151,6 +153,7 @@ export const CATEGORIES: Record<Kind, Category[]> = {
   ],
   teams: [
     { id: "overview", name: "Overview", sort: "W_PCT", sections: [
+      { name: "Overall", columns: [RATING] },
       { name: "Record", columns: [col("W", "W", "Games won", "whole"), col("L", "L", "Games lost", "whole", { low: true }),
         col("W_PCT", "W%", "Share of games won", "fraction")] },
       { name: "Per 100 possessions", columns: [col("NETRTG", "NET", "Points better than opponents per 100 possessions", "signed"),

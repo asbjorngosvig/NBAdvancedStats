@@ -9,7 +9,7 @@ import { useApi, type Kind, type Loaded, type Row, type StandingRow, type Table 
 import { format, unit } from "../lib/format"
 import { columnFor, leaders } from "../lib/leaders"
 import { statName, titleOf } from "../lib/stats"
-import { TIER_STAT } from "../lib/tiers"
+import { RATING } from "../lib/tiers"
 
 function Card({ title, to, edge, loaded, children }: { title: string; to: string; edge: string; loaded: Loaded<unknown>; children: ReactNode }) {
   return (
@@ -27,13 +27,12 @@ function Card({ title, to, edge, loaded, children }: { title: string; to: string
 const ROW = "flex items-center gap-3 px-4 py-2 not-last:border-b border-line hover:bg-raised"
 
 function Line({ kind, row, value }: { kind: Kind; row: Row; value: string }) {
-  const { stat, why } = TIER_STAT[kind]
   return (
     <li>
       <Link to={`/${kind}/${row.id}`} className={ROW}>
         <TeamMark team={row.team} />
         <span className="truncate font-semibold">{row.name}</span>
-        <span className="ml-auto"><TierBadge percentile={row.percentiles?.[stat]} why={why} /></span>
+        <span className="ml-auto"><TierBadge rating={row[RATING] as number | null} /></span>
         <span className="w-12 text-right font-semibold tabular-nums">{value}</span>
       </Link>
     </li>
@@ -56,7 +55,7 @@ const PLAYER_CARDS: [string, string, string, string][] = [
 const BOARDS = PLAYER_CARDS.map(([title, category, stat, edge]) => ({ title, category, edge, column: columnFor("players", category, stat) }))
 
 function BestPlayers() {
-  const columns = [TIER_STAT.players.stat, ...BOARDS.map((b) => statName(b.column, "game"))]
+  const columns = [RATING, ...BOARDS.map((b) => statName(b.column, "game"))]
   const loaded = useApi<Table>(`/players?columns=${columns}&qualified=true&percentiles=true`)
   return BOARDS.map(({ title, category, edge, column }) => (
     <Card key={title} title={title} to={`/players?view=${category}&sort=${column.stat}`} edge={edge} loaded={loaded}>
@@ -71,12 +70,11 @@ function BestPlayers() {
 }
 
 function BestTeams() {
-  const { stat } = TIER_STAT.teams
-  const loaded = useApi<Table>(`/teams?columns=${stat}&sort=${stat}&limit=5&percentiles=true`)
+  const loaded = useApi<Table>(`/teams?columns=${RATING}&sort=${RATING}&limit=5`)
   return (
-    <Card title="Best teams" to={`/teams?view=strength&sort=${stat}`} edge="var(--tier-s)" loaded={loaded}>
-      {caption("Team", "Adj. net", titleOf("teams", stat))}
-      <ol>{loaded.data?.rows.map((r) => <Line key={r.id} kind="teams" row={r} value={format(r[stat], "signed")} />)}</ol>
+    <Card title="Best teams" to={`/teams?view=overview&sort=${RATING}`} edge="var(--tier-s)" loaded={loaded}>
+      {caption("Team", "Rating", titleOf("teams", RATING))}
+      <ol>{loaded.data?.rows.map((r) => <Line key={r.id} kind="teams" row={r} value={format(r[RATING], "whole")} />)}</ol>
     </Card>
   )
 }

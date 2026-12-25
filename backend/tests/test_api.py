@@ -198,6 +198,26 @@ def test_filters(get):
     assert [r["id"] for r in hustle][:2] == [101, 103]
 
 
+def test_overall_rating(get, con):
+    players = get("/players", columns="RATING", sort="RATING", percentiles=True)["rows"]
+    rated = [r["RATING"] for r in players if r["RATING"] is not None]
+    assert rated == sorted(rated, reverse=True) and all(0 <= r <= 100 for r in rated) and rated[0] > 50 > rated[-1]
+    assert next(r for r in players if r["id"] == 108)["RATING"] is None  # hardly played
+    best = players[0]["id"]
+    assert get(f"/players/{best}")["stats"]["RATING"]["rank"] == 1
+    teams = get("/teams", columns="RATING", sort="RATING")["rows"]
+    assert len(teams) == 4 and teams[0]["RATING"] > 50 > teams[-1]["RATING"]
+
+    # A better record alone moves a team up, and on/off data a player.
+    last = teams[-1]["id"]
+    edit(con, f"UPDATE calc_team SET W_PCT = 1 WHERE TEAM_ID = {last}")
+    assert next(t for t in get("/teams", columns="RATING")["rows"] if t["id"] == last)["RATING"] > teams[-1]["RATING"]
+    save(con, "player_on_off", [{"VS_PLAYER_ID": 102, "TEAM_ID": 1, "COURT_STATUS": s, "MIN": 400, "NET_RATING": n}
+                                for s, n in (("On", 20), ("Off", -20))])
+    before = next(r for r in players if r["id"] == 102)["RATING"]
+    assert get("/players/102")["stats"]["RATING"]["value"] > before
+
+
 def test_shooting_needs_enough_made_shots(get, con):
     # 15 games: 82 threes in 82 games is one per game.
     edit(con, "UPDATE calc_player SET FG3M = 14 WHERE PLAYER_ID = 101",

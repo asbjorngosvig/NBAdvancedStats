@@ -19,7 +19,7 @@ from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
-from . import db
+from . import db, rating
 from .datasets import SCHEDULE, WHOLE_SEASON, build_catalog
 
 SeasonType = Literal["Regular Season", "PlayIn", "Playoffs"]
@@ -139,7 +139,21 @@ class Season:
 
     def table(self, table: str) -> list[dict]:
         """A whole table. Shared between requests, so never change it."""
-        return self.cached("rows", table, lambda: self.rows(table))
+        load = {"calc_player": self.rated_players, "calc_team": self.rated_teams}.get(table)
+        return self.cached("rows", table, load or (lambda: self.rows(table)))
+
+    def rated_teams(self) -> list[dict]:
+        teams = self.rows("calc_team")
+        ratings = rating.team_ratings(teams, self.rows("team_games"))
+        return [{**t, "RATING": ratings[t["TEAM_ID"]]} for t in teams]
+
+    def rated_players(self) -> list[dict]:
+        """Only those who play enough to be ranked get a rating."""
+        games = {t["TEAM_ID"]: t["GP"] for t in self.table("calc_team")}
+        players = self.rows("calc_player")
+        regulars = [p for p in players if plays_enough(p, games.get(p["TEAM_ID"], 0))]
+        ratings = rating.player_ratings(regulars, self.rows("player_on_off"))
+        return [{**p, "RATING": ratings.get(p["PLAYER_ID"])} for p in players]
 
     def columns(self, table: str) -> list[str]:
         return self.cached("columns", table, lambda: stat_columns(self.table(table)))
@@ -208,6 +222,10 @@ def lower_is_better(column: str) -> bool:
     return column in LOWER_IS_BETTER
 
 
+def plays_enough(player: dict, team_games: int) -> bool:
+    return bool(player["MIN"]) and player["MIN"] >= QUALIFYING_MINUTES * team_games
+
+
 class Qualified:
     """Who counts in rankings. All teams do; players need enough minutes and shots."""
 
@@ -225,7 +243,7 @@ class Qualified:
         if id_ not in self.players:
             return False
         player, games = self.players[id_]
-        if player["MIN"] < QUALIFYING_MINUTES * games:
+        if not plays_enough(player, games):
             return False
         if row and column and (kind := SHOTS_OF_A_KIND.fullmatch(column)):
             attempts = row.get(f"{kind[1]}{kind[2]}A")
