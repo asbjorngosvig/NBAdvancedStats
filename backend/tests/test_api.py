@@ -147,7 +147,8 @@ def games(con):
     ({}, [5, 3, 4, 6, 7]), ({"limit": 2}, [5, 3]), ({"status": "scheduled"}, [5, 4, 7]),
     ({"team_id": 1, "status": "scheduled", "limit": 1}, [4]), ({"end": "2026-12-24"}, [1, 2]),
     ({"start": "2026-12-24", "end": "2026-12-25"}, [2, 5, 3, 4]), ({"season": S}, [1, 2, 5, 3, 4, 6, 7]),
-    ({"season": S, "status": "final", "order": "desc"}, [2, 1]), ({"team_id": 77}, []), ({"status": "postponed"}, [6])])
+    ({"season": S, "status": "final", "order": "desc"}, [2, 1]), ({"team_id": 77}, []),
+    ({"team_id": 1, "end": "2026-12-24"}, [1, 2]), ({"status": "postponed"}, [6])])
 def test_schedule(get, games, monkeypatch, params, expected):
     monkeypatch.setattr(api, "game_day", lambda: date(2026, 12, 25))
     assert [g["id"] for g in get("/schedule", **params)["rows"]] == [f"g{i}" for i in expected]

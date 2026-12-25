@@ -121,6 +121,31 @@ def test_schedule_with_unknown_teams_times_and_postponed_games():
     assert postponed["STATUS"] == "postponed"
 
 
+def test_one_odd_game_does_not_keep_out_the_others():
+    odd, final = schedule_of(
+        game(gameStatus=9, gameStatusText=None, isNeutral=None, broadcasters=None, weekNumber=None),
+        game(gameId="0062600001", broadcasters={"nationalBroadcasters": None}))
+    assert (odd["STATUS"], odd["START_UTC"], odd["NEUTRAL"], odd["NATIONAL_TV"]) == ("scheduled", None, 0, None)
+    assert final["GAME_TYPE"] == "NBA Cup Final"
+
+
+@pytest.mark.parametrize("field", ["gameId", "gameDateEst", "homeTeam", "awayTeam", "broadcasters", "gameStatusText"])
+@pytest.mark.parametrize("missing", [True, False])
+def test_an_empty_or_missing_field_only_affects_its_own_game(field, missing):
+    odd = game(gameId="0022600099") | {field: None}
+    if missing:
+        del odd[field]
+    games = {g["GAME_ID"]: g for g in schedule_of(odd, game())}
+    assert games["0022600011"]["HOME_TEAM_NAME"] == "Boston Celtics"
+    # Without a number or date it cannot be shown. Otherwise the rest of the game is kept.
+    assert ("0022600099" in games) == (field not in ("gameId", "gameDateEst"))
+
+
+def test_a_schedule_where_no_game_can_be_read_is_an_error():
+    with pytest.raises(SourceError):
+        schedule_of(game(gameId=None), game(gameDateEst="soon"))
+
+
 def test_empty_schedule():
     assert schedule_of() == []
 

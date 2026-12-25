@@ -2,7 +2,8 @@
 
 Compares the number of finished games with what each dataset was last built
 from, and refreshes only what is out of date. The schedule is refreshed every time. Use --force for the morning run,
-which picks up stat corrections and late tracking data.
+which picks up stat corrections and late tracking data. An answer with far fewer rows than before is not
+saved. If the smaller number is right, use --allow-fewer, best together with --only.
 """
 import argparse
 import sys
@@ -20,11 +21,11 @@ class BadData(Exception):
     """NBA.com answered, but the answer should not replace what we have."""
 
 
-def check_rows(dataset, rows, previous):
-    if not rows and not dataset.allow_empty:
+def check_rows(dataset, rows, previous, allow_fewer=False):
+    if not rows and (previous or not dataset.allow_empty) and not (allow_fewer and dataset.allow_empty):
         raise BadData("empty response, kept the previous data")
     # Within a season tables only grow, so a sudden drop means a partial response.
-    if rows and previous and previous >= 10 and len(rows) < previous / 2:
+    if rows and not allow_fewer and previous and previous >= 10 and len(rows) < previous / 2:
         raise BadData(f"only {len(rows)} rows, had {previous}, kept the previous data")
 
 
@@ -39,8 +40,12 @@ def default_season_types(today: date | None = None) -> list[str]:
     return ["Regular Season", "PlayIn", "Playoffs"] if 4 <= today.month <= 6 else ["Regular Season"]
 
 
-def update(con, source, season, season_type, force=False, only=None, log=print) -> int:
+def update(con, source, season, season_type, force=False, only=None, log=print, allow_fewer=False) -> int:
     """Returns the number of datasets that failed."""
+    if force:  # remembered even if NBA.com does not answer now, so that the next run does it
+        db.mark_stale(con, [r["dataset"] for r in con.execute(
+            "SELECT dataset FROM dataset_status WHERE season=? AND season_type=?", (season, season_type))
+            if r["dataset"] != calculate.STATUS and (not only or only in r["dataset"])], season, season_type)
     games = source.fetch("LeagueGameLog", {"player_or_team_abbreviation": "T"}, season, season_type)
     col = {c: i for i, c in enumerate(games.columns)}
     finals = {r[col["GAME_ID"]] for r in games.rows if r[col["WL"]]}
@@ -65,7 +70,7 @@ def update(con, source, season, season_type, force=False, only=None, log=print) 
         started = time.time()
         try:
             t = source.fetch(d.endpoint, d.params, season, season_type, d.result_set)
-            check_rows(d, t.rows, status[d.key]["row_count"] if d.key in status else None)
+            check_rows(d, t.rows, status[d.key]["row_count"] if d.key in status else None, allow_fewer)
             n = db.save_slice(con, d.table, t.columns, t.rows, season, season_type, d.const)
             db.set_status(con, d.key, season, season_type, len(finals), n)
             streak = 0
@@ -82,13 +87,13 @@ def update(con, source, season, season_type, force=False, only=None, log=print) 
     return failed
 
 
-def update_schedule(con, source, season, log=print) -> int:
+def update_schedule(con, source, season, log=print, allow_fewer=False) -> int:
     """Refreshed on every run, because games are moved without any being finished. Returns 1 if it failed."""
     try:
         t = source.fetch(SCHEDULE.endpoint, SCHEDULE.params, season, WHOLE_SEASON)
         previous = con.execute("SELECT row_count FROM dataset_status WHERE dataset=? AND season=? AND season_type=?",
                                (SCHEDULE.key, season, WHOLE_SEASON)).fetchone()
-        check_rows(SCHEDULE, t.rows, previous and previous["row_count"])
+        check_rows(SCHEDULE, t.rows, previous and previous["row_count"], allow_fewer)
         n = db.save_slice(con, SCHEDULE.table, t.columns, t.rows, season, WHOLE_SEASON, {})
         db.set_status(con, SCHEDULE.key, season, WHOLE_SEASON, row_count=n)
         log(f"{season} schedule: {n} games")
@@ -105,12 +110,13 @@ def main(argv=None) -> int:
     p.add_argument("--season-type", action="append", help="default: chosen from the date")
     p.add_argument("--force", action="store_true", help="refresh everything")
     p.add_argument("--only", help="only datasets whose key contains this text")
+    p.add_argument("--allow-fewer", action="store_true", help="save answers with far fewer rows than before")
     p.add_argument("--db")
     a = p.parse_args(argv)
     con, source, failed = db.connect(a.db), NbaSource(), 0
     for st in a.season_type or default_season_types():
         try:
-            failed += update(con, source, a.season, st, a.force, a.only, lambda m: print(m, flush=True))
+            failed += update(con, source, a.season, st, a.force, a.only, lambda m: print(m, flush=True), a.allow_fewer)
         except SourceError as e:
             print(f"{a.season} {st}: could not read the game list: {e}", flush=True)
             failed += 1
@@ -120,7 +126,7 @@ def main(argv=None) -> int:
             failed += 1
     # Last, so that every game in the game logs is also final in the schedule.
     if not a.only or a.only in SCHEDULE.key:
-        failed += update_schedule(con, source, a.season, lambda m: print(m, flush=True))
+        failed += update_schedule(con, source, a.season, lambda m: print(m, flush=True), a.allow_fewer)
     return 1 if failed else 0
 
 

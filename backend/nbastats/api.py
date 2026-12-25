@@ -189,10 +189,12 @@ OpenDatabase = Annotated[Database, Depends(database)]
 
 
 def seasons(con) -> list[sqlite3.Row]:
+    """The seasons with stats, also while all of them are being refreshed and `games` is unknown."""
     return con.execute("""SELECT season, season_type, MAX(games) games, MAX(updated_at) updated_at,
                                  SUM(error IS NOT NULL) failed FROM dataset_status
-                          GROUP BY season, season_type HAVING MAX(games) > 0
-                          ORDER BY season DESC, season_type DESC""").fetchall()
+                          WHERE season_type != ? GROUP BY season, season_type
+                          HAVING MAX(games) > 0 OR MAX(row_count) > 0
+                          ORDER BY season DESC, season_type DESC""", (WHOLE_SEASON,)).fetchall()
 
 
 def current(database: OpenDatabase,
