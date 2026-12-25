@@ -101,7 +101,7 @@ Check that the downloaded data itself is complete and consistent:
 ```
 
 It compares game logs, standings and player totals with each other, and looks for missing,
-failed or outdated datasets. It exits with code 1 if the data has errors.
+failed, incomplete or outdated datasets. It exits with code 1 if the data has errors.
 
 ## Project layout
 

@@ -6,6 +6,7 @@ disagreement inside NBA.com's own data.
 import argparse
 import sys
 from contextlib import closing
+from pathlib import Path
 
 from . import db
 from .datasets import build_catalog
@@ -43,6 +44,14 @@ def validate(con, season: str, season_type: str) -> tuple[list[str], list[str]]:
             errors.append(f"{d.key}: {s['error']}")
         elif s["games"] != games:
             errors.append(f"{d.key}: out of date ({s['games']} of {games} games)")
+        else:
+            n = 0
+            if d.table in tables:
+                where = scope + "".join(f" AND {db.q(c)} = ?" for c in d.const)
+                n = con.execute(f"SELECT COUNT(*) FROM {db.q(d.table)} WHERE {where}",
+                                (*args, *d.const.values())).fetchone()[0]
+            if n != s["row_count"]:
+                errors.append(f"{d.key}: {n} rows, but {s['row_count']} were downloaded")
     if season_type == "Regular Season":
         for t in ("team_base", "team_advanced", "team_shot_zones", "team_hustle", "standings"):
             if t in tables:
@@ -62,6 +71,10 @@ def validate(con, season: str, season_type: str) -> tuple[list[str], list[str]]:
                      (FGM > FGA OR FG3M > FG3A OR FTM > FTA OR FG3M > FGM OR PTS != 2 * FGM + FG3M + FTM)""")[0]["n"]
         if n:
             errors.append(f"{t}: {n} rows with impossible shooting numbers")
+    n = rows("""SELECT COUNT(*) n FROM player_games WHERE {scope} AND GAME_ID NOT IN
+                (SELECT GAME_ID FROM team_games WHERE {scope})""")[0]["n"]
+    if n:
+        errors.append(f"player_games: {n} rows for games that are not in team_games")
     team_sum = ", ".join(f"SUM({c}) {c}" for c in BOX_SCORE)
     for r in rows(f"""SELECT t.GAME_ID, t.TEAM_ID, {', '.join(f't.{c} - p.{c} {c}' for c in BOX_SCORE)}
             FROM (SELECT * FROM team_games WHERE {{scope}} AND WL IS NOT NULL) t
@@ -95,6 +108,9 @@ def main(argv=None) -> int:
     p.add_argument("--season-type", default="Regular Season")
     p.add_argument("--db")
     a = p.parse_args(argv)
+    if a.db and not Path(a.db).is_file():
+        print(f"ERROR: {a.db} does not exist")
+        return 1
     with closing(db.connect(a.db)) as con:
         errors, warnings = validate(con, a.season, a.season_type)
     for w in warnings:
