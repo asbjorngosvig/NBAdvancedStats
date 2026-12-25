@@ -5,8 +5,8 @@ import { addDays, addMonths, gameDay, monthGrid, showDay } from "../lib/dates"
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
 /** A month where each day shows its number of games. */
-export function Calendar({ day, onPick }: { day: string; onPick: (day: string) => void }) {
-  const [month, setMonth] = useState(addMonths(day, 0))
+export function Calendar({ day, month: opensOn, onPick }: { day: string; month: string; onPick: (day: string) => void }) {
+  const [month, setMonth] = useState(addMonths(opensOn, 0))
   const { data } = useApi<Schedule>(`/schedule?start=${month}&end=${addDays(addMonths(month, 1), -1)}&limit=2000`)
   const games: Record<string, number> = {}
   for (const g of data?.rows ?? []) games[g.date] = (games[g.date] ?? 0) + 1
