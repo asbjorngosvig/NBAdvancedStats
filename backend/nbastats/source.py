@@ -22,7 +22,43 @@ def clean_name(name: str) -> str:
     return re.sub(r"[^A-Z0-9]+", "_", str(name).upper().replace("%", "PCT")).strip("_")
 
 
+GAME_TYPES = {"001": "Preseason", "002": "Regular Season", "003": "All-Star", "004": "Playoffs", "005": "PlayIn",
+              "006": "NBA Cup Final"}
+GAME_STATUS = {1: "scheduled", 2: "live", 3: "final"}
+
+
+def parse_schedule(payload: dict) -> Table:
+    """One row per game. Scores are left out until a game is final, because this source has no live scores."""
+    rows = []
+    for g in (g for day in payload["leagueSchedule"]["gameDates"] for g in day["games"]):
+        status, text = GAME_STATUS[g["gameStatus"]], g["gameStatusText"].strip()
+        postponed = g["postponedStatus"] not in ("N", "", None)
+        row = {
+            "GAME_ID": g["gameId"], "GAME_TYPE": GAME_TYPES.get(g["gameId"][:3], "Other"),
+            "GAME_DATE": g["gameDateEst"][:10],
+            "START_UTC": None if text.upper() == "TBD" else g["gameDateTimeUTC"],
+            "STATUS": "postponed" if postponed and status == "scheduled" else status, "STATUS_TEXT": text,
+            "WEEK": g["weekNumber"], "LABEL": g["gameLabel"] or None, "SUB_LABEL": g["gameSubLabel"] or None,
+            "SERIES_TEXT": g["seriesText"] or None, "IF_NECESSARY": int(str(g["ifNecessary"]).lower() == "true"),
+            "ARENA": g["arenaName"] or None, "ARENA_CITY": g["arenaCity"] or None,
+            "ARENA_STATE": g["arenaState"] or None, "NEUTRAL": int(g["isNeutral"]),
+            "NATIONAL_TV": ", ".join(dict.fromkeys(
+                b["broadcasterDisplay"] for kind in ("nationalBroadcasters", "nationalOttBroadcasters")
+                for b in g["broadcasters"].get(kind, []))) or None}
+        for side in ("HOME", "AWAY"):
+            t = g[f"{side.lower()}Team"]
+            known = bool(t["teamId"])  # playoff games are listed before the teams are known
+            row |= {f"{side}_TEAM_ID": t["teamId"] or None, f"{side}_TEAM_ABBREVIATION": t["teamTricode"] or None,
+                    f"{side}_TEAM_NAME": f"{t['teamCity'] or ''} {t['teamName'] or ''}".strip() or None,
+                    f"{side}_WINS": t["wins"] if known else None, f"{side}_LOSSES": t["losses"] if known else None,
+                    f"{side}_SCORE": t["score"] if status == "final" else None}
+        rows.append(row)
+    return Table(list(rows[0]) if rows else [], [list(r.values()) for r in rows])
+
+
 def parse(payload: dict, result_set: str | None = None) -> Table:
+    if "leagueSchedule" in payload:
+        return parse_schedule(payload)
     sets = payload.get("resultSets", payload.get("resultSet"))
     if isinstance(sets, dict):
         sets = [sets]

@@ -6,6 +6,7 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
+from datetime import date, datetime
 from pathlib import Path
 
 import pytest
@@ -61,7 +62,7 @@ def con(tmp_path, monkeypatch):
 def get(con):
     client = TestClient(api.app)
 
-    def get(url, status=200, **params):
+    def get(url, status=200, /, **params):
         response = client.get("/api" + url, params=params)
         assert response.status_code == status, response.text
         return response.json()
@@ -105,6 +106,57 @@ def test_groups(get):
     ("OPP_TOV_PCT", False), ("DRIVE_TOV", True), ("PTS_OFF_TOV", False), ("OPP_PTS_OFF_TOV", True), ("BPM", False)])
 def test_direction(column, lower):
     assert api.lower_is_better(column) is lower
+
+
+@pytest.fixture
+def games(con):
+    def game(number, day, status="scheduled", home=1, away=2, start="20:00"):
+        final = status == "final"
+        return {"GAME_ID": f"g{number}", "GAME_TYPE": "Regular Season", "GAME_DATE": f"2026-12-{day}",
+                "START_UTC": start and f"2026-12-{day}T{start}:00Z", "STATUS": status, "STATUS_TEXT": "x", "WEEK": 1,
+                "LABEL": None, "SUB_LABEL": None, "SERIES_TEXT": None, "IF_NECESSARY": 0, "ARENA": "TD Garden",
+                "ARENA_CITY": "Boston", "NEUTRAL": 0, "NATIONAL_TV": "ABC",
+                **{f"{side}_{c}": v for side, team in (("HOME", home), ("AWAY", away)) for c, v in {
+                    "TEAM_ID": team, "TEAM_ABBREVIATION": f"T{team}", "TEAM_NAME": f"Team {team}", "WINS": 1,
+                    "LOSSES": 2, "SCORE": 100 + team if final else None}.items()}}
+    rows = [game(1, 23, "final"), game(2, 24, "final", 3, 1), game(3, 25, "live"), game(4, 25, start=None),
+            game(5, 25, home=3, away=4, start="18:00"), game(6, 26, "postponed"), game(7, 28)]
+    db.save_slice(con, "schedule", list(rows[0]), [list(r.values()) for r in rows], S, "All", {})
+    db.set_status(con, "schedule", S, "All", row_count=len(rows))
+
+
+@pytest.mark.parametrize("params, expected", [
+    ({}, [5, 3, 4, 6, 7]), ({"limit": 2}, [5, 3]), ({"status": "scheduled"}, [5, 4, 7]),
+    ({"team_id": 1, "status": "scheduled", "limit": 1}, [4]), ({"end": "2026-12-24"}, [1, 2]),
+    ({"start": "2026-12-24", "end": "2026-12-25"}, [2, 5, 3, 4]), ({"season": S}, [1, 2, 5, 3, 4, 6, 7]),
+    ({"season": S, "status": "final", "order": "desc"}, [2, 1]), ({"team_id": 77}, []), ({"status": "postponed"}, [6])])
+def test_schedule(get, games, monkeypatch, params, expected):
+    monkeypatch.setattr(api, "game_day", lambda: date(2026, 12, 25))
+    assert [g["id"] for g in get("/schedule", **params)["rows"]] == [f"g{i}" for i in expected]
+
+
+def test_schedule_contents(get, games):
+    result = get("/schedule", end="2026-12-23")
+    game, = result["rows"]
+    assert result["total"] == 1 and result["season"] == S and result["updated_at"]
+    assert game["home"] == {"id": 1, "team": "T1", "name": "Team 1", "score": 101, "wins": 1, "losses": 2}
+    assert (game["away"]["score"], game["national_tv"], game["neutral"]) == (102, "ABC", False)
+    assert [s["season_type"] for s in get("/status")["seasons"]] == [ST]  # the schedule is not a part of the season
+
+
+def test_schedule_that_was_never_downloaded(get, con):
+    get("/schedule", 404)
+    db.set_status(con, "schedule", S, "All", error="timeout")
+    get("/schedule", 404)
+    get("/schedule", 422, start="tomorrow")
+
+
+@pytest.mark.parametrize("utc, day", [
+    ("2026-12-26T04:30", 25),  # 23:30 in New York
+    ("2026-12-26T08:00", 25),  # 03:00, late games have just finished
+    ("2026-12-26T11:30", 26)])
+def test_game_day(utc, day):
+    assert api.game_day(datetime.fromisoformat(utc + "+00:00")) == date(2026, 12, day)
 
 
 def test_leaderboard(get, con):

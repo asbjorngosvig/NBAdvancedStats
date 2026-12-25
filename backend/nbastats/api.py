@@ -11,14 +11,16 @@ from bisect import bisect_left, bisect_right
 from collections import OrderedDict
 from contextlib import closing
 from dataclasses import dataclass
+from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Literal
+from zoneinfo import ZoneInfo
 
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
 from . import db
-from .datasets import build_catalog
+from .datasets import SCHEDULE, WHOLE_SEASON, build_catalog
 
 SeasonType = Literal["Regular Season", "PlayIn", "Playoffs"]
 KindName = Literal["teams", "players"]
@@ -323,6 +325,53 @@ def compare(season: CurrentSeason, kind: KindName, ids: Annotated[str, Query(exa
     return season.answer(group=group, rows=[
         {"id": i, "name": by_id[i][k.name], "team": by_id[i].get("TEAM_ABBREVIATION"), "stats": stats[i]}
         for i in wanted])
+
+
+def game_day(now: datetime | None = None) -> date:
+    """The NBA's current day: US Eastern time, where late games still belong to the day before."""
+    return ((now or datetime.now(UTC)).astimezone(ZoneInfo("America/New_York")) - timedelta(hours=6)).date()
+
+
+@app.get("/api/schedule")
+def schedule(database: OpenDatabase,
+             season: Annotated[str | None, Query(pattern=r"^\d{4}-\d{2}$", description="Default: the latest")] = None,
+             start: Annotated[date | None, Query(description="Default: today, unless end or season is given")] = None,
+             end: Annotated[date | None, Query(description="Including this day")] = None,
+             team_id: Annotated[int | None, Query(ge=1, le=MAX_ID)] = None,
+             status: Annotated[Literal["scheduled", "live", "final", "postponed"] | None, Query()] = None,
+             order: Annotated[Literal["asc", "desc"], Query(description="desc: latest first, for results")] = "asc",
+             limit: Annotated[int, Query(ge=1, le=2000)] = 50):
+    """Upcoming and played games. Dates are in US Eastern time, `start` is the exact time in UTC.
+
+    `start` is empty when the time is not decided, and a team is empty when it is not known yet.
+    Whether a game is live is only as recent as `updated_at`.
+    """
+    known = database.con.execute("""SELECT season, updated_at FROM dataset_status WHERE dataset = ? AND season_type = ?
+                                    AND updated_at IS NOT NULL ORDER BY season DESC""",
+                                 (SCHEDULE.key, WHOLE_SEASON)).fetchall()
+    found = next((r for r in known if season in (None, r["season"])), None)
+    if not found:
+        raise HTTPException(404, f"No schedule for {season or 'any season'}")
+    if not (start or end or season):
+        start = game_day()
+
+    def side(g, name):
+        return {"id": g[f"{name}_TEAM_ID"], "team": g[f"{name}_TEAM_ABBREVIATION"], "name": g[f"{name}_TEAM_NAME"],
+                "score": g[f"{name}_SCORE"], "wins": g[f"{name}_WINS"], "losses": g[f"{name}_LOSSES"]}
+
+    rows = [g for g in Season(database, found["season"], WHOLE_SEASON).table(SCHEDULE.table)
+            if (not start or g["GAME_DATE"] >= start.isoformat()) and (not end or g["GAME_DATE"] <= end.isoformat())
+            and (team_id is None or team_id in (g["HOME_TEAM_ID"], g["AWAY_TEAM_ID"]))
+            and status in (None, g["STATUS"])]
+    # Games without a time come last on their day.
+    rows.sort(key=lambda g: (g["GAME_DATE"], g["START_UTC"] or "9", g["GAME_ID"]), reverse=order == "desc")
+    return JSONResponse({
+        "season": found["season"], "updated_at": found["updated_at"], "total": len(rows), "rows": [{
+            "id": g["GAME_ID"], "type": g["GAME_TYPE"], "date": g["GAME_DATE"], "start": g["START_UTC"],
+            "status": g["STATUS"], "status_text": g["STATUS_TEXT"], "label": g["LABEL"], "sub_label": g["SUB_LABEL"],
+            "series": g["SERIES_TEXT"], "if_necessary": bool(g["IF_NECESSARY"]), "arena": g["ARENA"],
+            "city": g["ARENA_CITY"], "neutral": bool(g["NEUTRAL"]), "national_tv": g["NATIONAL_TV"],
+            "home": side(g, "HOME"), "away": side(g, "AWAY")} for g in rows[:limit]]})
 
 
 # --- Teams and players ---

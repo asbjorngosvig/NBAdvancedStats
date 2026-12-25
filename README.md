@@ -28,6 +28,7 @@ Later: RAPM, which needs play-by-play data that is not downloaded yet.
 | Area | Teams | Players |
 |---|---|---|
 | Standings and game logs | Yes | Game logs |
+| Schedule: dates, times, arenas, national TV, results | Yes | |
 | Base, advanced, misc, scoring, defense | Yes | Yes |
 | Four factors and opponent stats | Yes | - |
 | Usage | - | Yes |
@@ -111,6 +112,7 @@ http://localhost:8000/api/docs shows every option and lets you try it out.
 |---|---|
 | `/api/status` | Seasons in the database, number of games, last update |
 | `/api/groups` | The groups of stats and the stats in each |
+| `/api/schedule` | Upcoming and played games, by date, team or status |
 | `/api/search?q=jokic` | Teams and players by name, accents optional |
 | `/api/teams`, `/api/players` | Everyone with their stats. Can be sorted and filtered, for tables and leaderboards |
 | `/api/compare/players?ids=1,2` | Two to ten players, or `teams`, side by side |
@@ -123,8 +125,9 @@ http://localhost:8000/api/docs shows every option and lets you try it out.
 To put another database in place, such as a backup, first stop the API and all jobs. Then delete
 `nba.sqlite-wal` and `nba.sqlite-shm` if they exist, or SQLite may mix them with the new file.
 
-Every address except `/api/status` takes `season` and `season_type`, by default the latest
-regular season. Stats have the same names and units as in the database.
+Every address except `/api/status` and `/api/schedule` takes `season` and `season_type`, by
+default the latest regular season. The schedule covers the whole season, starting from today
+unless you ask for other dates. Stats have the same names and units as in the database.
 
 A rank of 1 is best, so for stats such as `DRTG` and `TOV` the lowest number ranks first. The
 percentile is the share of others that are worse. Players are ranked when they average at least
@@ -149,7 +152,7 @@ Check that the downloaded data itself is complete and consistent:
 .venv\Scripts\python -m nbastats.validate
 ```
 
-It compares game logs, standings, player totals and calculated stats with each other, and looks for missing,
+It compares game logs, schedule, standings, player totals and calculated stats with each other, and looks for missing,
 failed, incomplete or outdated datasets. It exits with code 1 if the data has errors.
 
 ## Project layout
@@ -168,6 +171,7 @@ failed, incomplete or outdated datasets. It exits with code 1 if the data has er
 | `backend/tests/` | Tests |
 | `data/` | The database, not in git |
 | `.github/workflows/`, `.githooks/` | Automatic checks on GitHub and before pushes |
+| `.claude/launch.json` | Lets the Claude app start the API |
 | `CLAUDE.md`, `.claude/agents/qa.md` | Workflow rules and the QA reviewer |
 
 ## Data notes
@@ -188,6 +192,8 @@ failed, incomplete or outdated datasets. It exits with code 1 if the data has er
   standings, so `calc_team` and `calc_player` are calculated from those.
 - NBA.com's `*_RANK` columns are dropped, because ranks can be calculated. `standings`
   keeps its own rank columns.
+- The schedule is downloaded again on every run, because games are moved. It has no live scores:
+  a game shows as `live` if it was being played during the last run.
 
 ## Calculated stats
 

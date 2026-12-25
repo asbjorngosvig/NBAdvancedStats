@@ -1,7 +1,7 @@
 """Download job. Run after games:  python -m nbastats.update
 
 Compares the number of finished games with what each dataset was last built
-from, and refreshes only what is out of date. Use --force for the morning run,
+from, and refreshes only what is out of date. The schedule is refreshed every time. Use --force for the morning run,
 which picks up stat corrections and late tracking data.
 """
 import argparse
@@ -10,7 +10,7 @@ import time
 from datetime import date
 
 from . import calculate, db
-from .datasets import build_catalog
+from .datasets import SCHEDULE, WHOLE_SEASON, build_catalog
 from .source import NbaSource, SourceError
 
 MAX_CONSECUTIVE_FAILURES = 3
@@ -82,6 +82,23 @@ def update(con, source, season, season_type, force=False, only=None, log=print) 
     return failed
 
 
+def update_schedule(con, source, season, log=print) -> int:
+    """Refreshed on every run, because games are moved without any being finished. Returns 1 if it failed."""
+    try:
+        t = source.fetch(SCHEDULE.endpoint, SCHEDULE.params, season, WHOLE_SEASON)
+        previous = con.execute("SELECT row_count FROM dataset_status WHERE dataset=? AND season=? AND season_type=?",
+                               (SCHEDULE.key, season, WHOLE_SEASON)).fetchone()
+        check_rows(SCHEDULE, t.rows, previous and previous["row_count"])
+        n = db.save_slice(con, SCHEDULE.table, t.columns, t.rows, season, WHOLE_SEASON, {})
+        db.set_status(con, SCHEDULE.key, season, WHOLE_SEASON, row_count=n)
+        log(f"{season} schedule: {n} games")
+        return 0
+    except Exception as e:  # the previous schedule and all stats stay
+        db.set_status(con, SCHEDULE.key, season, WHOLE_SEASON, error=f"{type(e).__name__}: {e}"[:500])
+        log(f"{season} schedule: FAILED {str(e)[:200]}")
+        return 1
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--season", default=current_season())
@@ -101,6 +118,9 @@ def main(argv=None) -> int:
         if calculate.outdated(con, a.season, st) and not calculate.run(
                 con, a.season, st, lambda m: print(m, flush=True)):
             failed += 1
+    # Last, so that every game in the game logs is also final in the schedule.
+    if not a.only or a.only in SCHEDULE.key:
+        failed += update_schedule(con, source, a.season, lambda m: print(m, flush=True))
     return 1 if failed else 0
 
 

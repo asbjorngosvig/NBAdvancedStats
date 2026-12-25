@@ -42,6 +42,22 @@ def test_several_season_types(run):
     assert Source.seasons == [("2026-27", "PlayIn"), ("2026-27", "Playoffs")]
 
 
+def test_schedule_is_downloaded_unless_something_else_was_asked_for(run, tmp_path):
+    def datasets():
+        con = db.connect(tmp_path / "t.sqlite")
+        return {r["dataset"] for r in con.execute("SELECT dataset FROM dataset_status")}
+    run("--season-type", "Playoffs", "--only", "hustle")
+    assert "schedule" not in datasets()
+    run("--season-type", "Playoffs", "--only", "schedule")
+    assert datasets() == {"team_hustle", "player_hustle", "schedule"}
+
+
+def test_failed_schedule_gives_exit_code_1(run, monkeypatch):
+    monkeypatch.setattr(update, "update", lambda *args: 0)
+    Source.error = SourceError("timeout")
+    assert run("--season-type", "Playoffs") == 1
+
+
 def test_unreachable_source_gives_exit_code_1(run, capsys):
     Source.error = SourceError("timeout")
     assert run("--season-type", "Playoffs") == 1

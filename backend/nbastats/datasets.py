@@ -35,6 +35,11 @@ DEFENSE_CATEGORIES = [
 ]
 
 
+# One request for the whole season, so it is not part of the catalog of one season type.
+SCHEDULE = Dataset("schedule", "schedule", "ScheduleLeagueV2")
+WHOLE_SEASON = "All"  # its season type in the database
+
+
 def slug(text: str) -> str:
     out = "".join(("_" + c.lower()) if c.isupper() else c for c in text.replace(" ", ""))
     return out.strip("_")
