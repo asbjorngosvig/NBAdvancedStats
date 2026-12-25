@@ -2,3 +2,4 @@ nba_api==1.12.0
 pandas==3.1.2
 fastapi==0.168.4
 uvicorn==0.58.0
+tzdata==2026.6

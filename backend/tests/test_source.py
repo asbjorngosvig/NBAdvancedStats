@@ -73,6 +73,58 @@ def test_parse_rejects_unusable_responses(payload, name):
         parse(payload, name)
 
 
+def side(team_id=1, **changes):
+    return dict(teamId=team_id, teamName="Celtics", teamCity="Boston", teamTricode="BOS", wins=22, losses=8,
+                score=0) | changes
+
+
+def game(**changes):
+    return dict(gameId="0022600011", gameStatus=1, gameStatusText="2:30 pm ET", gameDateEst="2026-12-25T00:00:00Z",
+                gameDateTimeUTC="2026-12-25T19:30:00Z", weekNumber=10, gameLabel="", gameSubLabel="", seriesText="",
+                ifNecessary="false", arenaName="TD Garden", arenaCity="Boston", arenaState="MA", postponedStatus="N",
+                isNeutral=False, homeTeam=side(1), awayTeam=side(2, teamTricode="MIA"),
+                broadcasters={"nationalBroadcasters": [{"broadcasterDisplay": "ABC"}, {"broadcasterDisplay": "ESPN"}],
+                              "nationalOttBroadcasters": [{"broadcasterDisplay": "ESPN"}]}) | changes
+
+
+def schedule_of(*games):
+    table = parse({"leagueSchedule": {"gameDates": [{"games": [g]} for g in games]}})
+    return [dict(zip(table.columns, r, strict=True)) for r in table.rows]
+
+
+def test_schedule_game():
+    g, = schedule_of(game())
+    assert (g["GAME_TYPE"], g["GAME_DATE"], g["START_UTC"], g["STATUS"]) == (
+        "Regular Season", "2026-12-25", "2026-12-25T19:30:00Z", "scheduled")
+    assert (g["HOME_TEAM_NAME"], g["AWAY_TEAM_ID"], g["HOME_WINS"], g["NATIONAL_TV"]) == (
+        "Boston Celtics", 2, 22, "ABC, ESPN")
+    assert g["HOME_SCORE"] is None and g["LABEL"] is None and g["IF_NECESSARY"] == 0
+
+
+def test_schedule_scores_only_count_when_final():
+    final, live = schedule_of(
+        game(gameStatus=3, gameStatusText="Final/OT ", homeTeam=side(score=110), awayTeam=side(2, score=108)),
+        game(gameStatus=2, gameStatusText="1st Qtr    "))
+    assert (final["STATUS"], final["STATUS_TEXT"], final["HOME_SCORE"], final["AWAY_SCORE"]) == (
+        "final", "Final/OT", 110, 108)
+    assert (live["STATUS"], live["STATUS_TEXT"], live["HOME_SCORE"]) == ("live", "1st Qtr", None)
+
+
+def test_schedule_with_unknown_teams_times_and_postponed_games():
+    unknown = side(0, teamName=None, teamCity=None, teamTricode=None, wins=0, losses=0)
+    playoff, postponed = schedule_of(
+        game(gameId="0042600101", gameStatusText="TBD", ifNecessary="true", homeTeam=unknown, broadcasters={}),
+        game(postponedStatus="P", gameStatusText="PPD"))
+    assert (playoff["GAME_TYPE"], playoff["START_UTC"], playoff["IF_NECESSARY"]) == ("Playoffs", None, 1)
+    assert [playoff[f"HOME_{c}"] for c in ("TEAM_ID", "TEAM_NAME", "WINS")] == [None] * 3
+    assert playoff["NATIONAL_TV"] is None
+    assert postponed["STATUS"] == "postponed"
+
+
+def test_empty_schedule():
+    assert schedule_of() == []
+
+
 def test_clean_name():
     assert clean_name("Less Than 5 ft. FG%") == "LESS_THAN_5_FT_FGPCT"
 

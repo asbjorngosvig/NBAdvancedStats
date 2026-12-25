@@ -32,6 +32,10 @@ def con(tmp_path):
                   [[t, t % 2, 1 - t % 2, 100 if t % 2 else 80] for t in range(1, 31)], S, ST, {})
     db.save_slice(c, "calc_player", ["PLAYER_ID", "GP", "PTS"],
                   [[10 * t + i, 1, 50 if t % 2 else 40] for t in range(1, 31) for i in (0, 1)], S, ST, {})
+    db.save_slice(c, "schedule", ["GAME_ID", "STATUS", "HOME_TEAM_ID", "HOME_SCORE", "AWAY_TEAM_ID", "AWAY_SCORE"],
+                  [[g, "final", 2 * g + 2, 80, 2 * g + 1, 100] for g in range(15)]
+                  + [[99, "scheduled", 1, None, 2, None]], S, "All", {})
+    db.set_status(c, "schedule", S, "All", row_count=16)
     db.set_status(c, calculate.STATUS, S, ST, 15)
     have = {"team_games": 30, "player_games": 60, "standings": 30, "team_base_totals": 30}
     for d in build_catalog(list(range(1, 31))):
@@ -54,6 +58,12 @@ def test_good_data_passes(con, tmp_path):
     ("UPDATE team_games SET PTS = 101 WHERE TEAM_ID = 1", "impossible shooting"),
     ("UPDATE player_games SET GAME_ID = 77 WHERE TEAM_ID = 1", "not in team_games"),
     ("DELETE FROM team_base_totals WHERE TEAM_ID > 10", "team_base_totals: 10 rows, but 30 were downloaded"),
+    ("DELETE FROM dataset_status WHERE dataset = 'schedule'", "schedule: never downloaded"),
+    ("UPDATE dataset_status SET error = 'timeout' WHERE dataset = 'schedule'", "schedule: timeout"),
+    ("DELETE FROM schedule WHERE GAME_ID = 3", "schedule: game 3 team 7 is missing"),
+    ("UPDATE schedule SET STATUS = 'live' WHERE GAME_ID = 3", "schedule: game 3 team 7 is live"),
+    ("UPDATE schedule SET AWAY_SCORE = 99 WHERE GAME_ID = 3", "with 99 points, 100 in the game log"),
+    ("UPDATE schedule SET GAME_ID = 98 WHERE GAME_ID = 99 OR GAME_ID = 98 OR GAME_ID = 14", "listed twice"),
     ("DELETE FROM dataset_status WHERE dataset = 'calculated_stats'", "never calculated"),
     ("UPDATE dataset_status SET error = 'boom' WHERE dataset = 'calculated_stats'", "calculated stats: boom"),
     ("UPDATE dataset_status SET games = 14 WHERE dataset = 'calculated_stats'", "calculated stats: out of date"),
@@ -103,6 +113,7 @@ def test_playoffs_need_no_standings_and_fewer_teams(con):
         con.execute("DELETE FROM calc_team WHERE TEAM_ID > 16")
         con.execute("DELETE FROM calc_player WHERE PLAYER_ID > 169")
         con.execute("UPDATE dataset_status SET games = 8")
+        con.execute("UPDATE dataset_status SET season_type = 'All' WHERE dataset = 'schedule'")
         for t, n in (("team_games", 16), ("player_games", 32), ("team_base_totals", 16)):
             con.execute("UPDATE dataset_status SET row_count = ? WHERE dataset = ?", (n, t))
     assert validate(con, S, "Playoffs") == ([], [])

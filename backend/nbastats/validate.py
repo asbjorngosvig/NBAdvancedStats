@@ -8,7 +8,7 @@ import sys
 from contextlib import closing
 
 from . import calculate, db
-from .datasets import build_catalog
+from .datasets import SCHEDULE, WHOLE_SEASON, build_catalog
 from .update import current_season
 
 BOX_SCORE = ["FGM", "FGA", "FG3M", "FG3A", "FTM", "FTA", "OREB", "DREB", "REB", "AST", "STL", "BLK", "PF", "PTS"]
@@ -82,6 +82,26 @@ def validate(con, season: str, season_type: str) -> tuple[list[str], list[str]]:
         off = [c for c in BOX_SCORE if r[c] != 0]  # NULL when the players are missing
         if off:
             errors.append(f"game {r['GAME_ID']} team {r['TEAM_ID']}: players do not add up to the team in {off}")
+
+    # Schedule
+    s = con.execute("SELECT * FROM dataset_status WHERE dataset = ? AND season = ? AND season_type = ?",
+                    (SCHEDULE.key, season, WHOLE_SEASON)).fetchone()
+    if s is None or s["error"] or SCHEDULE.table not in tables:
+        errors.append(f"schedule: {s['error'] if s and s['error'] else 'never downloaded'}")
+    else:
+        for r in con.execute(f"""
+                SELECT t.GAME_ID, t.TEAM_ID, s.STATUS, t.PTS,
+                       CASE t.TEAM_ID WHEN s.HOME_TEAM_ID THEN s.HOME_SCORE
+                                      WHEN s.AWAY_TEAM_ID THEN s.AWAY_SCORE END SCORE
+                FROM (SELECT * FROM team_games WHERE {scope} AND WL IS NOT NULL) t
+                LEFT JOIN (SELECT * FROM schedule WHERE SEASON = ?) s USING (GAME_ID)
+                WHERE s.STATUS IS NOT 'final' OR SCORE IS NOT t.PTS""", (*args, season)):
+            errors.append(f"schedule: game {r['GAME_ID']} team {r['TEAM_ID']} is {r['STATUS'] or 'missing'} with "
+                          f"{r['SCORE']} points, {r['PTS']} in the game log")
+        n = con.execute("SELECT COUNT(*) - COUNT(DISTINCT GAME_ID) FROM schedule WHERE SEASON = ?",
+                        (season,)).fetchone()[0]
+        if n:
+            errors.append(f"schedule: {n} games are listed twice")
 
     # Against NBA.com's own season tables
     log = {r["TEAM_ID"]: r for r in rows("""SELECT TEAM_ID, TEAM_NAME, SUM(WL = 'W') W, SUM(WL = 'L') L, SUM(PTS) PTS

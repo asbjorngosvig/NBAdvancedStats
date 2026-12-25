@@ -5,7 +5,7 @@ import pytest
 from nbastats import db
 from nbastats.datasets import build_catalog
 from nbastats.source import SourceError, Table, parse
-from nbastats.update import current_season, update
+from nbastats.update import current_season, update, update_schedule
 
 S, ST = "2026-27", "Regular Season"
 
@@ -155,3 +155,23 @@ def test_allowed_empty_response_clears_old_rows(con):
     src.fetch = fetch
     assert run(con, src, force=True) == 0
     assert con.execute("SELECT COUNT(*) FROM player_play_types WHERE TYPE_GROUPING='defensive'").fetchone()[0] == 0
+
+
+class ScheduleSource:
+    games = 20
+
+    def fetch(self, endpoint, params, season, season_type, result_set=None):
+        assert endpoint == "ScheduleLeagueV2"
+        if self.games is None:
+            raise SourceError("timeout")
+        return Table(["GAME_ID", "STATUS"], [[str(i), f"of {self.games}"] for i in range(self.games)])
+
+
+def test_schedule_is_refreshed_every_time_and_kept_on_bad_answers(con):
+    src, log = ScheduleSource(), []
+    for games, failed, stored in ((20, 0, 20), (22, 0, 22), (0, 1, 22), (3, 1, 22), (None, 1, 22), (21, 0, 21)):
+        src.games = games
+        assert update_schedule(con, src, S, log.append) == failed
+        assert con.execute("SELECT COUNT(*) FROM schedule").fetchone()[0] == stored
+        status = con.execute("SELECT * FROM dataset_status WHERE dataset = 'schedule'").fetchone()
+        assert bool(status["error"]) == bool(failed) and status["row_count"] == stored
