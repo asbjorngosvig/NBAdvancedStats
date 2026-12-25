@@ -116,13 +116,18 @@ it("sorts the player table, with the best first and missing values last", async 
   expect(names()).toEqual(["Ann Čapek", "Bo Berg"])
 })
 
-it("shows the best, their tier and the standings on the front page", async () => {
+it("shows the best in several parts of the game on the front page, and the standings", async () => {
   open("/")
-  expect(await screen.findByRole("link", { name: /Ann Čapek S\+ \+5\.0/ })).toBeTruthy()
+  const scorers = (await screen.findByRole("heading", { name: /Top scorers/ })).closest("section")!
+  await waitFor(() => expect(within(scorers).getAllByRole("listitem").map((l) => l.textContent)).toEqual(["T2Bo Berg–30.0", "T1Ann ČapekS+20.0"]))
+  const cards = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent!.replace(" ›", ""))
+  expect(cards).toEqual(["Best on offense", "Best on defense", "Top scorers", "Top playmakers", "Top rebounders", "Most efficient scorers", "Best teams", "Standings"])
+  expect(screen.getByRole("link", { name: "Best on defense" }).getAttribute("href")).toBe("/players?view=impact&sort=DBPM")
+  expect(screen.getByTitle("Points saved on defense per 100 possessions compared to an average player").textContent).toBe("DBPM")
   expect(await screen.findByRole("link", { name: /1 T1 Team 1 9-6/ })).toBeTruthy()
   await userEvent.click(screen.getByRole("tab", { name: "West" }))
   expect(screen.getByRole("link", { name: /1 T2 Team 2 9-6/ })).toBeTruthy()
-  expect(asked.find((u) => u.startsWith("/api/players"))).toContain("qualified=true")
+  expect(asked.filter((u) => u.startsWith("/api/players"))).toEqual([expect.stringContaining("qualified=true")]) // one request for all
 })
 
 it("gives a tier only to players who have a percentile, and shows whole totals", async () => {

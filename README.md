@@ -156,7 +156,7 @@ to the API and answer every other unknown address with `index.html`.
 
 | Address | Contents |
 |---|---|
-| `/` | Search, the best players and teams, and the top of the standings |
+| `/` | Search, the five best players on offense, on defense and in four other parts of the game, the best teams, and the top of the standings |
 | `/players`, `/teams` | Tables divided into categories, with tiers from S+ to D. The address holds the category, sorting and filters, so a view can be shared |
 | `/players/{id}`, `/teams/{id}` | Percentiles, games, shot zones, play types, on/off, and for teams lineups and players |
 | `/leaders/players`, `/leaders/teams` | The five best in twelve stats |

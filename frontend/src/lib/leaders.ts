@@ -12,11 +12,13 @@ const BOARDS: Record<Kind, [string, string, string][]> = { // category, stat, ti
     ["rebounding", "OREB_PCT", "Offensive rebounding"], ["rebounding", "DREB_PCT", "Defensive rebounding"], ["factors", "TOV_PCT", "Taking care of the ball"]],
 }
 export type Board = { title: string; category: string; column: Column }
-export const boardsFor = (kind: Kind): Board[] => BOARDS[kind].map(([category, stat, title]) => {
-  const column = columnsOf(CATEGORIES[kind].find((c) => c.id === category)!).find((c) => c.stat === stat)
-  if (!column) throw new Error(`No column for ${stat}`)
-  return { title, category, column }
-})
+export function columnFor(kind: Kind, category: string, stat: string): Column {
+  const column = CATEGORIES[kind].filter((c) => c.id === category).flatMap(columnsOf).find((c) => c.stat === stat)
+  if (!column) throw new Error(`No column for ${stat} in ${category}`)
+  return column
+}
+export const boardsFor = (kind: Kind): Board[] =>
+  BOARDS[kind].map(([category, stat, title]) => ({ title, category, column: columnFor(kind, category, stat) }))
 
 /** The best in one stat. Only those with a percentile count, so a few lucky shots do not lead a percentage. Equals share a rank. */
 export function leaders(rows: Row[], column: Column, mode: Mode, count: number): { row: Row; rank: number; value: number }[] {
