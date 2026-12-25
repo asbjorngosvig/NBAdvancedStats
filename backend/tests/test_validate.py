@@ -28,8 +28,9 @@ def con(tmp_path):
                   [[t, t % 2, 1 - t % 2] for t in range(1, 31)], S, ST, {})
     db.save_slice(c, "team_base_totals", ["TEAM_ID", "PTS"],
                   [[t, 100 if t % 2 else 80] for t in range(1, 31)], S, ST, {})
+    have = {"team_games": 30, "player_games": 60, "standings": 30, "team_base_totals": 30}
     for d in build_catalog(list(range(1, 31))):
-        db.set_status(c, d.key, S, ST, 15, 1)
+        db.set_status(c, d.key, S, ST, 15, have.get(d.key, 0))
     yield c
     c.close()
 
@@ -45,6 +46,9 @@ def test_good_data_passes(con, tmp_path):
     ("UPDATE team_games SET PLUS_MINUS = 19 WHERE TEAM_ID = 1", "margins sum to -1"),
     ("UPDATE player_games SET PLAYER_ID = 10 WHERE TEAM_ID = 1", "appears 2 times"),
     ("UPDATE player_games SET FGA = 1 WHERE PLAYER_ID = 10", "impossible shooting"),
+    ("UPDATE team_games SET PTS = 101 WHERE TEAM_ID = 1", "impossible shooting"),
+    ("UPDATE player_games SET GAME_ID = 77 WHERE TEAM_ID = 1", "not in team_games"),
+    ("DELETE FROM team_base_totals WHERE TEAM_ID > 10", "team_base_totals: 10 rows, but 30 were downloaded"),
     ("UPDATE player_games SET AST = 5 WHERE PLAYER_ID = 10", "do not add up to the team in ['AST']"),
     ("DELETE FROM player_games WHERE TEAM_ID = 1", "do not add up"),
     ("UPDATE standings SET WINS = 9 WHERE TEAMID = 1", "9-0 in the standings"),
@@ -70,7 +74,28 @@ def test_wrong_season_totals_are_only_a_warning(con):
 def test_live_games_are_ignored(con):
     with con:
         con.execute("INSERT INTO team_games (SEASON, SEASON_TYPE, GAME_ID, TEAM_ID) VALUES (?, ?, 99, 1)", (S, ST))
+        con.execute("UPDATE dataset_status SET row_count = 31 WHERE dataset = 'team_games'")
     assert validate(con, S, ST) == ([], [])
+
+
+def test_playoffs_need_no_standings_and_fewer_teams(con):
+    with con:
+        for t in ("team_games", "player_games", "team_base_totals", "dataset_status"):
+            con.execute(f"UPDATE {t} SET SEASON_TYPE = 'Playoffs'")
+        con.execute("DELETE FROM standings")
+        con.execute("DELETE FROM dataset_status WHERE dataset = 'standings'")
+        for t in ("team_games", "player_games", "team_base_totals"):
+            con.execute(f"DELETE FROM {t} WHERE TEAM_ID > 16")
+        con.execute("UPDATE dataset_status SET games = 8")
+        for t, n in (("team_games", 16), ("player_games", 32), ("team_base_totals", 16)):
+            con.execute("UPDATE dataset_status SET row_count = ? WHERE dataset = ?", (n, t))
+    assert validate(con, S, "Playoffs") == ([], [])
+
+
+def test_wrong_path_is_reported_and_creates_nothing(tmp_path, capsys):
+    path = tmp_path / "typo.sqlite"
+    assert main(["--db", str(path)]) == 1
+    assert "does not exist" in capsys.readouterr().out and not path.exists()
 
 
 def test_missing_season_is_an_error(con, tmp_path, capsys):
