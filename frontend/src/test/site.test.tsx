@@ -41,7 +41,8 @@ function answer(url: string): unknown {
       const rows = q.get("group") && q.get("group") !== "calculated" ? EXTRA : PLAYERS
       return { ...season, rows: rows.filter((r) => !q.get("position") || ("position" in r && r.position === q.get("position"))) }
     }
-    case "/api/teams": return { ...season, rows: [{ ...side(1), NETRTG: 4.2, DRTG: 115, W: 9 }, { ...side(2), NETRTG: -3, DRTG: 105, W: 6 }] }
+    case "/api/teams": if (q.get("group") === "track_defense") return { ...season, rows: [1, 2].map((id) => ({ ...side(id), DEF_RIM_FG_PCT: 0.5 + id / 10, percentiles: { DEF_RIM_FG_PCT: 100 * (2 - id) } })) }
+      return { ...season, rows: [{ ...side(1), NETRTG: 4.2, DRTG: 115, W: 9 }, { ...side(2), NETRTG: -3, DRTG: 105, W: 6 }] }
     case "/api/standings": return { rows: ["East", "West"].map((conference, i) => ({ ...side(i + 1), conference, division: "D",
       conference_rank: 1, record: "9-6", home: "5-2", road: "4-4", last_10: "6-4", streak: "W 2", games_back: 0 })) }
     case "/api/search": return { teams: [], players: PLAYERS.filter((p) => p.name.toLowerCase().includes(q.get("q")!)) }
@@ -154,6 +155,11 @@ it.each(["/teams/1", "/players/11", "/standings"])("explains every column of %s"
   await screen.findAllByRole("columnheader", { name: path === "/standings" ? "GB" : "Difference" })
   const silent = screen.getAllByRole("columnheader").filter((h) => !h.title).map((h) => h.textContent)
   expect([...new Set(silent)].filter((name) => !["Player", "Players", "Team", "Date", "Day"].includes(name!))).toEqual([])
+})
+
+it("features a team in every percentage, since all teams take enough shots", async () => {
+  open("/teams?view=defense&sort=DEF_RIM_FG_PCT")
+  expect((await screen.findByRole("link", { name: /Best in Rim FG%/ })).textContent).toContain("Team 160.0%")
 })
 
 it("lists the best defense first, although its number is the lowest", async () => {
