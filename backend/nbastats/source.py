@@ -31,20 +31,21 @@ def parse_schedule(payload: dict) -> Table:
     """One row per game. Scores are left out until a game is final, because this source has no live scores."""
     rows = []
     for g in (g for day in payload["leagueSchedule"]["gameDates"] for g in day["games"]):
-        status, text = GAME_STATUS[g["gameStatus"]], g["gameStatusText"].strip()
+        # One game with an empty field must not keep out all the others.
+        status, text = GAME_STATUS.get(g["gameStatus"], "scheduled"), (g["gameStatusText"] or "").strip()
         postponed = g["postponedStatus"] not in ("N", "", None)
         row = {
             "GAME_ID": g["gameId"], "GAME_TYPE": GAME_TYPES.get(g["gameId"][:3], "Other"),
             "GAME_DATE": g["gameDateEst"][:10],
-            "START_UTC": None if text.upper() == "TBD" else g["gameDateTimeUTC"],
+            "START_UTC": None if text.upper() in ("TBD", "") else g["gameDateTimeUTC"],
             "STATUS": "postponed" if postponed and status == "scheduled" else status, "STATUS_TEXT": text,
             "WEEK": g["weekNumber"], "LABEL": g["gameLabel"] or None, "SUB_LABEL": g["gameSubLabel"] or None,
             "SERIES_TEXT": g["seriesText"] or None, "IF_NECESSARY": int(str(g["ifNecessary"]).lower() == "true"),
             "ARENA": g["arenaName"] or None, "ARENA_CITY": g["arenaCity"] or None,
-            "ARENA_STATE": g["arenaState"] or None, "NEUTRAL": int(g["isNeutral"]),
+            "ARENA_STATE": g["arenaState"] or None, "NEUTRAL": int(bool(g["isNeutral"])),
             "NATIONAL_TV": ", ".join(dict.fromkeys(
                 b["broadcasterDisplay"] for kind in ("nationalBroadcasters", "nationalOttBroadcasters")
-                for b in g["broadcasters"].get(kind, []))) or None}
+                for b in (g["broadcasters"] or {}).get(kind) or [])) or None}
         for side in ("HOME", "AWAY"):
             t = g[f"{side.lower()}Team"]
             known = bool(t["teamId"])  # playoff games are listed before the teams are known

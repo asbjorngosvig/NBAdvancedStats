@@ -52,6 +52,15 @@ def test_schedule_is_downloaded_unless_something_else_was_asked_for(run, tmp_pat
     assert datasets() == {"team_hustle", "player_hustle", "schedule"}
 
 
+def test_schedule_comes_last(run, monkeypatch):
+    # Then every game in the game logs is also final in the schedule.
+    order = []
+    monkeypatch.setattr(update, "update", lambda *args: order.append("stats") or 0)
+    monkeypatch.setattr(update, "update_schedule", lambda *args: order.append("schedule") or 0)
+    assert run("--season-type", "PlayIn", "--season-type", "Playoffs") == 0
+    assert order == ["stats", "stats", "schedule"]
+
+
 def test_failed_schedule_gives_exit_code_1(run, monkeypatch):
     monkeypatch.setattr(update, "update", lambda *args: 0)
     Source.error = SourceError("timeout")

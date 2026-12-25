@@ -62,6 +62,11 @@ def test_data_version_stays_the_same_without_a_save(con, tmp_path):
     again.close()
 
 
+def test_data_version_without_a_row(con):
+    con.execute("DELETE FROM data_version")
+    assert db.data_version(con) is None
+
+
 def test_missing_file_is_only_created_when_allowed(monkeypatch, tmp_path):
     monkeypatch.setenv("NBA_DB", str(tmp_path / "typo.sqlite"))
     with pytest.raises(FileNotFoundError, match="typo.sqlite does not exist"):

@@ -121,6 +121,14 @@ def test_schedule_with_unknown_teams_times_and_postponed_games():
     assert postponed["STATUS"] == "postponed"
 
 
+def test_one_odd_game_does_not_keep_out_the_others():
+    odd, final = schedule_of(
+        game(gameStatus=9, gameStatusText=None, isNeutral=None, broadcasters=None, weekNumber=None),
+        game(gameId="0062600001", broadcasters={"nationalBroadcasters": None}))
+    assert (odd["STATUS"], odd["START_UTC"], odd["NEUTRAL"], odd["NATIONAL_TV"]) == ("scheduled", None, 0, None)
+    assert final["GAME_TYPE"] == "NBA Cup Final"
+
+
 def test_empty_schedule():
     assert schedule_of() == []
 
