@@ -62,7 +62,7 @@ export function StatsPage({ kind }: { kind: Kind }) {
   return (
     <>
       <PageHead title={isPlayers ? "Player stats" : "Team stats"}
-        text={season && `${season.season} ${season.season_type.toLowerCase()} after ${season.games} games. Updated ${showMoment(season.updated_at)}.`}
+        text={season && `${season.season} ${season.season_type.toLowerCase()} ${season.games ? `after ${season.games} games` : "is being refreshed"}. Updated ${showMoment(season.updated_at)}.`}
         feature={first && (
           <Link to={`/${kind}/${first.id}`} title={sorted.title} className="group text-right">
             <span className="caps block">{sorted.plain ? (sorting[0].desc ? "Highest" : "Lowest") : sorting[0].desc === !sorted.low ? "Best in" : "Last in"} {sorted.label}</span>

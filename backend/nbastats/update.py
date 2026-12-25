@@ -45,7 +45,7 @@ def update(con, source, season, season_type, force=False, only=None, log=print, 
     if force:  # remembered even if NBA.com does not answer now, so that the next run does it
         db.mark_stale(con, [r["dataset"] for r in con.execute(
             "SELECT dataset FROM dataset_status WHERE season=? AND season_type=?", (season, season_type))
-            if not only or only in r["dataset"]], season, season_type)
+            if r["dataset"] != calculate.STATUS and (not only or only in r["dataset"])], season, season_type)
     games = source.fetch("LeagueGameLog", {"player_or_team_abbreviation": "T"}, season, season_type)
     col = {c: i for i, c in enumerate(games.columns)}
     finals = {r[col["GAME_ID"]] for r in games.rows if r[col["WL"]]}

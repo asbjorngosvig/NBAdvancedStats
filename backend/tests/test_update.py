@@ -1,8 +1,9 @@
 from datetime import date
 
 import pytest
+from fastapi.testclient import TestClient
 
-from nbastats import db
+from nbastats import api, calculate, db
 from nbastats.datasets import build_catalog
 from nbastats.source import SourceError, Table, parse
 from nbastats.update import current_season, update, update_schedule
@@ -176,6 +177,23 @@ def test_force_is_remembered_when_nothing_could_be_read(con):
     src.fail, src.calls = set(), []
     assert run(con, src) == 0
     assert src.calls == ["LeagueGameLog", "LeagueHustleStatsTeam", "LeagueHustleStatsPlayer"]
+
+
+@pytest.mark.parametrize("calculated", [True, False])
+def test_the_site_stays_up_when_everything_is_being_refreshed(con, tmp_path, monkeypatch, calculated):
+    monkeypatch.setenv("NBA_DB", str(tmp_path / "t.sqlite"))
+    src, client = FakeSource(), TestClient(api.app)
+    assert client.get("/api/groups").status_code == 404
+    run(con, src)
+    update_schedule(con, ScheduleSource(), S, log=lambda m: None)
+    if calculated:
+        db.set_status(con, calculate.STATUS, S, ST, 2)
+    src.fail = {"LeagueGameLog"}
+    with pytest.raises(SourceError):
+        run(con, src, force=True)
+    assert client.get("/api/groups").status_code == 200
+    season, = client.get("/api/status").json()["seasons"]  # the schedule alone is not a season with stats
+    assert (season["season"], season["season_type"], season["games"]) == (S, ST, 2 if calculated else None)
 
 
 def test_a_smaller_table_is_accepted_on_request(con):

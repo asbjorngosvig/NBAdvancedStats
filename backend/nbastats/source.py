@@ -3,7 +3,9 @@ so another provider can replace this module."""
 import inspect
 import re
 import time
+from contextlib import suppress
 from dataclasses import dataclass
+from datetime import date
 
 from nba_api.stats import endpoints
 
@@ -27,33 +29,43 @@ GAME_TYPES = {"001": "Preseason", "002": "Regular Season", "003": "All-Star", "0
 GAME_STATUS = {1: "scheduled", 2: "live", 3: "final"}
 
 
+def parse_game(g: dict) -> dict:
+    status, text = GAME_STATUS.get(g.get("gameStatus"), "scheduled"), (g.get("gameStatusText") or "").strip()
+    postponed = g.get("postponedStatus") not in ("N", "", None)
+    row = {
+        "GAME_ID": g["gameId"], "GAME_TYPE": GAME_TYPES.get(g["gameId"][:3], "Other"),
+        "GAME_DATE": date.fromisoformat(g["gameDateEst"][:10]).isoformat(),
+        "START_UTC": None if text.upper() in ("TBD", "") else g.get("gameDateTimeUTC"),
+        "STATUS": "postponed" if postponed and status == "scheduled" else status, "STATUS_TEXT": text,
+        "WEEK": g.get("weekNumber"), "LABEL": g.get("gameLabel") or None, "SUB_LABEL": g.get("gameSubLabel") or None,
+        "SERIES_TEXT": g.get("seriesText") or None, "IF_NECESSARY": int(str(g.get("ifNecessary")).lower() == "true"),
+        "ARENA": g.get("arenaName") or None, "ARENA_CITY": g.get("arenaCity") or None,
+        "ARENA_STATE": g.get("arenaState") or None, "NEUTRAL": int(bool(g.get("isNeutral"))),
+        "NATIONAL_TV": ", ".join(dict.fromkeys(
+            b["broadcasterDisplay"] for kind in ("nationalBroadcasters", "nationalOttBroadcasters")
+            for b in (g.get("broadcasters") or {}).get(kind) or [] if b.get("broadcasterDisplay"))) or None}
+    for side in ("HOME", "AWAY"):
+        t = g.get(f"{side.lower()}Team") or {}
+        known = bool(t.get("teamId"))  # playoff games are listed before the teams are known
+        name = f"{t.get('teamCity') or ''} {t.get('teamName') or ''}".strip()
+        row |= {f"{side}_TEAM_ID": t.get("teamId") or None, f"{side}_TEAM_ABBREVIATION": t.get("teamTricode") or None,
+                f"{side}_TEAM_NAME": name or None,
+                f"{side}_WINS": t.get("wins") if known else None, f"{side}_LOSSES": t.get("losses") if known else None,
+                f"{side}_SCORE": t.get("score") if status == "final" else None}
+    return row
+
+
 def parse_schedule(payload: dict) -> Table:
-    """One row per game. Scores are left out until a game is final, because this source has no live scores."""
-    rows = []
-    for g in (g for day in payload["leagueSchedule"]["gameDates"] for g in day["games"]):
-        # One game with an empty field must not keep out all the others.
-        status, text = GAME_STATUS.get(g["gameStatus"], "scheduled"), (g["gameStatusText"] or "").strip()
-        postponed = g["postponedStatus"] not in ("N", "", None)
-        row = {
-            "GAME_ID": g["gameId"], "GAME_TYPE": GAME_TYPES.get(g["gameId"][:3], "Other"),
-            "GAME_DATE": g["gameDateEst"][:10],
-            "START_UTC": None if text.upper() in ("TBD", "") else g["gameDateTimeUTC"],
-            "STATUS": "postponed" if postponed and status == "scheduled" else status, "STATUS_TEXT": text,
-            "WEEK": g["weekNumber"], "LABEL": g["gameLabel"] or None, "SUB_LABEL": g["gameSubLabel"] or None,
-            "SERIES_TEXT": g["seriesText"] or None, "IF_NECESSARY": int(str(g["ifNecessary"]).lower() == "true"),
-            "ARENA": g["arenaName"] or None, "ARENA_CITY": g["arenaCity"] or None,
-            "ARENA_STATE": g["arenaState"] or None, "NEUTRAL": int(bool(g["isNeutral"])),
-            "NATIONAL_TV": ", ".join(dict.fromkeys(
-                b["broadcasterDisplay"] for kind in ("nationalBroadcasters", "nationalOttBroadcasters")
-                for b in (g["broadcasters"] or {}).get(kind) or [])) or None}
-        for side in ("HOME", "AWAY"):
-            t = g[f"{side.lower()}Team"]
-            known = bool(t["teamId"])  # playoff games are listed before the teams are known
-            row |= {f"{side}_TEAM_ID": t["teamId"] or None, f"{side}_TEAM_ABBREVIATION": t["teamTricode"] or None,
-                    f"{side}_TEAM_NAME": f"{t['teamCity'] or ''} {t['teamName'] or ''}".strip() or None,
-                    f"{side}_WINS": t["wins"] if known else None, f"{side}_LOSSES": t["losses"] if known else None,
-                    f"{side}_SCORE": t["score"] if status == "final" else None}
-        rows.append(row)
+    """One row per game. Scores are left out until a game is final, because this source has no live scores.
+
+    A game without a number or date cannot be shown anywhere, and must not keep out all the others.
+    """
+    games, rows = [g for day in payload["leagueSchedule"]["gameDates"] for g in day["games"]], []
+    for g in games:
+        with suppress(KeyError, TypeError, ValueError):
+            rows.append(parse_game(g))
+    if games and not rows:
+        raise SourceError("no game in the schedule could be read")
     return Table(list(rows[0]) if rows else [], [list(r.values()) for r in rows])
 
 
