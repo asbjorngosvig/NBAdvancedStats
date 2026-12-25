@@ -26,8 +26,8 @@ Every task, however small:
 - Tests use fake data and temporary databases, never NBA.com or `data/nba.sqlite`.
 - New data or tables get checks in `nbastats/validate.py`. Run
   `python -m nbastats.validate` after changes to downloading or calculating.
-- When the API and website arrive, add their tests, type checks and build to CI in the
-  same change.
+- `check.py` covers the backend and the website (lint, types, tests, build). New parts of the
+  project add their checks to it and to CI in the same change.
 
 Never force-push or commit straight to `main`.
 

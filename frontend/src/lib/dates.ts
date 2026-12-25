@@ -1,0 +1,42 @@
+/** Days are written as 2026-12-25. An NBA day is US Eastern time, and lasts until the late games are over. */
+export function gameDay(now = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", dateStyle: "short" })
+    .format(new Date(now.getTime() - 6 * 3_600_000))
+}
+
+const utc = (day: string) => new Date(`${day}T00:00:00Z`)
+const text = (d: Date) => d.toISOString().slice(0, 10)
+
+export const isDay = (day: string | null): day is string =>
+  !!day && /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(utc(day).getTime()) && text(utc(day)) === day &&
+  day > "1946" && day < "2100"
+
+export function addDays(day: string, n: number): string {
+  const d = utc(day)
+  d.setUTCDate(d.getUTCDate() + n)
+  return text(d)
+}
+
+export function addMonths(day: string, n: number): string {
+  const [year, month] = day.split("-").map(Number)
+  return text(new Date(Date.UTC(year, month - 1 + n, 1)))
+}
+
+/** The days of a month, with nulls so that the first one falls on the right weekday. Weeks start on Monday. */
+export function monthGrid(day: string): (string | null)[] {
+  const first = addMonths(day, 0)
+  const days = utc(addDays(addMonths(day, 1), -1)).getUTCDate()
+  const blank = (utc(first).getUTCDay() + 6) % 7
+  return [...Array<null>(blank).fill(null), ...Array.from({ length: days }, (_, i) => addDays(first, i))]
+}
+
+export const showDay = (day: string, options: Intl.DateTimeFormatOptions) =>
+  utc(day).toLocaleDateString("en-US", { ...options, timeZone: "UTC" })
+
+/** For example "Dec 25, 18:09", in the visitor's own time zone. */
+export const showMoment = (moment: string) =>
+  `${new Date(moment).toLocaleDateString("en-US", { month: "short", day: "numeric" })}, ${showTime(moment)}`
+
+/** The start of a game in the visitor's own time zone. */
+export const showTime = (start: string | null) =>
+  start ? new Date(start).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "Time TBD"

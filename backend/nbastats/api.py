@@ -232,27 +232,37 @@ def qualifier(season: Season, kind: Kind) -> Qualified:
     return season.cached("qualified", kind.id, lambda: Qualified(season, kind))
 
 
-def ranked(season: Season, kind: Kind, table: str, ids: list[int]) -> dict[int, dict]:
-    """For each id every stat with its rank (1 is best, ties share a rank) and percentile."""
-    rows, qualified = season.table(table), qualifier(season, kind)
-
-    def field_per_stat():
+def ranked_values(season: Season, kind: Kind, table: str) -> dict[str, list]:
+    """For each stat the values that count in the ranking, from low to high."""
+    def load():
+        rows, qualified = season.table(table), qualifier(season, kind)
         return {c: sorted(r[c] for r in rows if r[c] is not None and qualified(r[kind.id], c))
                 for c in season.columns(table)}
+    return season.cached("field", table, load)
 
-    mine = {r[kind.id]: r for r in rows if r[kind.id] in ids}
-    out = {i: {} for i in mine}
-    for c, values in season.cached("field", table, field_per_stat).items():
-        for i, row in mine.items():
-            entry = {"value": row[c], "rank": None, "of": len(values), "percentile": None}
-            if row[c] is not None and qualified(i, c):
-                lower, higher = bisect_left(values, row[c]), len(values) - bisect_right(values, row[c])
-                better, worse = (lower, higher) if lower_is_better(c) else (higher, lower)
-                entry["rank"] = better + 1
-                if len(values) > 1:
-                    entry["percentile"] = round(100 * worse / (len(values) - 1), 1)
-            out[i][c] = entry
-    return out
+
+def place(id_: int, column: str, value, values: list, qualified: Qualified) -> dict:
+    entry = {"value": value, "rank": None, "of": len(values), "percentile": None}
+    if value is not None and qualified(id_, column):
+        lower, higher = bisect_left(values, value), len(values) - bisect_right(values, value)
+        better, worse = (lower, higher) if lower_is_better(column) else (higher, lower)
+        entry["rank"] = better + 1
+        if len(values) > 1:
+            entry["percentile"] = round(100 * worse / (len(values) - 1), 1)
+    return entry
+
+
+def ranked(season: Season, kind: Kind, table: str, ids: list[int]) -> dict[int, dict]:
+    """For each id every stat with its rank (1 is best, ties share a rank) and percentile."""
+    qualified, field = qualifier(season, kind), ranked_values(season, kind, table)
+    return {r[kind.id]: {c: place(r[kind.id], c, r[c], values, qualified) for c, values in field.items()}
+            for r in season.table(table) if r[kind.id] in ids}
+
+
+# The standings columns worth showing, by the name they get in answers.
+STANDING = {"conference": "CONFERENCE", "division": "DIVISION", "conference_rank": "PLAYOFFRANK", "record": "RECORD",
+            "home": "HOME", "road": "ROAD", "last_10": "L10", "streak": "STRCURRENTSTREAK",
+            "games_back": "CONFERENCEGAMESBACK"}
 
 
 # --- General ---
@@ -327,6 +337,16 @@ def compare(season: CurrentSeason, kind: KindName, ids: Annotated[str, Query(exa
         for i in wanted])
 
 
+@app.get("/api/standings")
+def standings(season: CurrentSeason):
+    """The regular season standings, best of each conference first."""
+    teams = {t["TEAM_ID"]: t for t in season.table("calc_team")}
+    rows = [{"id": s["TEAMID"], "name": t["TEAM_NAME"], "team": t["TEAM_ABBREVIATION"], "wins": s["WINS"],
+             "losses": s["LOSSES"], **{name: s.get(c) for name, c in STANDING.items()}}
+            for s in season.table("standings") if (t := teams.get(s["TEAMID"]))]
+    return season.answer(rows=sorted(rows, key=lambda r: (r["conference"], r["conference_rank"])))
+
+
 def game_day(now: datetime | None = None) -> date:
     """The NBA's current day: US Eastern time, where late games still belong to the day before."""
     return ((now or datetime.now(UTC)).astimezone(ZoneInfo("America/New_York")) - timedelta(hours=6)).date()
@@ -387,6 +407,7 @@ def table(season: CurrentSeason, kind: KindName, group: str = "calculated",
           position: Annotated[Literal["G", "F", "C"] | None, Query()] = None,
           min_games: Annotated[int, Query(ge=0, le=200)] = 0,
           min_minutes: Annotated[int, Query(ge=0, le=10000, description="Total minutes")] = 0,
+          percentiles: Annotated[bool, Query(description="Add the percentile of every stat")] = False,
           limit: Annotated[int, Query(ge=1, le=1000)] = 1000,
           offset: Annotated[int, Query(ge=0, le=10000)] = 0):
     """All teams or players with their stats. Sort by a stat to get a leaderboard."""
@@ -415,10 +436,17 @@ def table(season: CurrentSeason, kind: KindName, group: str = "calculated",
         reverse = order == "desc" or (order == "best" and not lower_is_better(sort))
         present = sorted((r for r in rows if r[sort] is not None), key=lambda r: r[sort], reverse=reverse)
         rows = present + [r for r in rows if r[sort] is None]
+    if percentiles:
+        field, ranks_for = ranked_values(season, k, source), qualifier(season, k)
+
+    def percentile_of(r):
+        return {c: place(r[k.id], c, r[c], field[c], ranks_for)["percentile"] for c in wanted}
+
     return season.answer(group=group, total=len(rows), rows=[
         {"id": r[k.id], "name": r[k.name],
          "team_id": base.get(r[k.id], r).get("TEAM_ID"), "team": base.get(r[k.id], r).get("TEAM_ABBREVIATION"),
          **({"position": base.get(r[k.id], {}).get("POSITION")} if kind == "players" else {}),
+         **({"percentiles": percentile_of(r)} if percentiles else {}),
          **{c: r[c] for c in wanted}} for r in rows[offset:offset + limit]])
 
 
@@ -429,12 +457,9 @@ def team(season: CurrentSeason, id: Id):
     if not row:
         raise HTTPException(404, "No such team in this part of the season")
     standing = next(iter(season.rows("standings", "AND TEAMID = ?", (id,))), None)
-    keep = {"conference": "CONFERENCE", "division": "DIVISION", "conference_rank": "PLAYOFFRANK", "record": "RECORD",
-            "home": "HOME", "road": "ROAD", "last_10": "L10", "streak": "STRCURRENTSTREAK",
-            "games_back": "CONFERENCEGAMESBACK"}
     return season.answer(
         id=id, name=row["TEAM_NAME"], team=row["TEAM_ABBREVIATION"],
-        standing=standing and {name: standing.get(c) for name, c in keep.items()},
+        standing=standing and {name: standing.get(c) for name, c in STANDING.items()},
         stats=ranked(season, KINDS["teams"], "calc_team", [id])[id])
 
 

@@ -6,6 +6,12 @@
       "runtimeExecutable": "backend/.venv/Scripts/python.exe",
       "runtimeArgs": ["-m", "uvicorn", "--app-dir", "backend", "nbastats.api:app", "--port", "8000"],
       "port": 8000
+    },
+    {
+      "name": "website",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "frontend", "run", "dev", "--", "--strictPort"],
+      "port": 5173
     }
   ]
 }

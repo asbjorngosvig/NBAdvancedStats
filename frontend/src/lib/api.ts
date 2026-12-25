@@ -1,0 +1,83 @@
+import { useEffect, useState } from "react"
+
+export type Kind = "players" | "teams"
+export type Stat = { value: number | null; rank: number | null; of: number; percentile: number | null }
+export type Stats = Record<string, Stat>
+export type Season = { season: string; season_type: string; games: number; updated_at: string }
+export type Row = {
+  id: number; name: string; team_id: number; team: string; position?: string | null
+  percentiles?: Record<string, number | null>
+} & Record<string, unknown>
+export type Table = { season: string; season_type: string; total: number; rows: Row[] }
+export type Side = {
+  id: number | null; team: string | null; name: string | null; score: number | null
+  wins: number | null; losses: number | null
+}
+export type Game = {
+  id: string; type: string; date: string; start: string | null
+  status: "scheduled" | "live" | "final" | "postponed"; status_text: string
+  label: string | null; sub_label: string | null; series: string | null; if_necessary: boolean
+  arena: string | null; city: string | null; neutral: boolean; national_tv: string | null; home: Side; away: Side
+}
+export type Schedule = { season: string; updated_at: string; total: number; rows: Game[] }
+export type Player = {
+  id: number; name: string; team_id: number | null; team: string | null; teams_this_season: string[]
+  position: string | null; age: number | null; number: string | null; height: string | null; weight: string | null
+  college: string | null; country: string | null; qualified: boolean; season: string; stats: Stats
+  draft: { year: number | null; round: number | null; pick: number | null }
+}
+export type Standing = {
+  conference: string; division: string; conference_rank: number; record: string; home: string; road: string
+  last_10: string; streak: string; games_back: number | null
+}
+export type Team = { id: number; name: string; team: string; season: string; standing: Standing | null; stats: Stats }
+export type StandingRow = Standing & { id: number; name: string; team: string; wins: number; losses: number }
+
+export class ApiError extends Error {
+  constructor(public status: number) {
+    super(status === 404 ? "Not found" : "The stats could not be loaded")
+  }
+}
+
+const KEEP_MS = 5 * 60_000
+const answers = new Map<string, { at: number; promise: Promise<unknown> }>()
+
+export function load<T>(path: string): Promise<T> {
+  const known = answers.get(path)
+  if (known && Date.now() - known.at < KEEP_MS) return known.promise as Promise<T>
+  const promise = fetch(`/api${path}`).then((r) => {
+    if (!r.ok) throw new ApiError(r.status)
+    return r.json()
+  })
+  answers.set(path, { at: Date.now(), promise })
+  promise.catch(() => answers.delete(path)) // so that trying again really asks again
+  return promise as Promise<T>
+}
+
+export function clearAnswers() {
+  answers.clear()
+}
+
+export type Loaded<T> = { data?: T; error?: Error; retry: () => void }
+
+/** Loads one or more addresses together. The previous data stays while new data is loading. */
+export function useApiAll<T>(paths: string[]): Loaded<T[]> & { loading: boolean } {
+  const key = paths.join("\n")
+  const [state, setState] = useState<{ key?: string; data?: T[]; error?: Error }>({})
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    let current = true
+    Promise.all(key.split("\n").filter(Boolean).map((p) => load<T>(p))).then(
+      (data) => current && setState({ key, data }),
+      (error) => current && setState({ key, error }),
+    )
+    return () => { current = false }
+  }, [key, attempt])
+  return { data: state.data, error: state.error, loading: state.key !== key, retry: () => setAttempt((n) => n + 1) }
+}
+
+/** Loads one address, and forgets the old answer at once when the address changes. */
+export function useApi<T>(path: string | null): Loaded<T> {
+  const { data, error, loading, retry } = useApiAll<T>(path ? [path] : [])
+  return loading || !path ? { retry } : { data: data?.[0], error, retry }
+}

@@ -1,18 +1,39 @@
-"""Everything a change must pass. Used by the pre-push hook, GitHub Actions and QA:  python check.py"""
+"""Everything a change must pass. Used by the pre-push hook, GitHub Actions and QA:  python check.py
+`python check.py backend` and `python check.py website` run one half."""
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
+BACKEND = Path(__file__).parent
+WEBSITE = BACKEND.parent / "frontend"
 CHECKS = {
-    "lint": ["ruff", "check", "."],
-    "tests and coverage": ["pytest", "-q", "--cov=nbastats", "--cov-branch", "--cov-report=term-missing:skip-covered",
-                           "--cov-fail-under=90"],
+    "backend": {
+        "lint": [sys.executable, "-m", "ruff", "check", "."],
+        "tests and coverage": [sys.executable, "-m", "pytest", "-q", "--cov=nbastats", "--cov-branch",
+                               "--cov-report=term-missing:skip-covered", "--cov-fail-under=90"],
+    },
+    # Lint, types, tests and build, see package.json.
+    "website": {"website": [shutil.which("npm") or "npm", "run", "check"]},
 }
 
-failed = []
-for name, command in CHECKS.items():
-    print(f"== {name}", flush=True)
-    if subprocess.run([sys.executable, "-m", *command], cwd=Path(__file__).parent).returncode:
-        failed.append(name)
-print("FAILED: " + ", ".join(failed) if failed else "All checks passed")
-sys.exit(bool(failed))
+
+def main(parts: list[str]) -> int:
+    if unknown := set(parts) - CHECKS.keys():
+        sys.exit(f"Unknown part: {', '.join(unknown)}. Choose from {', '.join(CHECKS)}")
+    failed = []
+    for part in parts or CHECKS:
+        if part == "website" and not (WEBSITE / "node_modules").exists():
+            print("== website: run `npm ci` in frontend/ first", flush=True)
+            failed.append(part)
+            continue
+        for name, command in CHECKS[part].items():
+            print(f"== {name}", flush=True)
+            if subprocess.run(command, cwd=WEBSITE if part == "website" else BACKEND).returncode:
+                failed.append(name)
+    print("FAILED: " + ", ".join(failed) if failed else "All checks passed")
+    return bool(failed)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

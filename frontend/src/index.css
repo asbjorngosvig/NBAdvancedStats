@@ -1,0 +1,43 @@
+@import "tailwindcss";
+@import "@fontsource-variable/archivo/wdth.css";
+
+/* Warm is strong, blue is weak. The same scale is used for every percentile on the site. */
+:root {
+  --ground: #15181d; --surface: #1c2026; --raised: #262b33; --line: #323843;
+  --ink: #eceef1; --soft: #a3abb7; --hot: #e8703a; --cold: #4a8fd8; --mid: #6d7581; --on-hot: #15181d;
+  color-scheme: dark;
+}
+:root[data-theme="light"] {
+  --ground: #f3f4f6; --surface: #ffffff; --raised: #e9ebef; --line: #d5d9df;
+  --ink: #1a1e24; --soft: #59616d; --hot: #cf5218; --cold: #2b71bd; --mid: #9aa1ac; --on-hot: #ffffff;
+  color-scheme: light;
+}
+
+@theme inline {
+  --color-ground: var(--ground); --color-surface: var(--surface); --color-raised: var(--raised);
+  --color-line: var(--line); --color-ink: var(--ink); --color-soft: var(--soft);
+  --color-hot: var(--hot); --color-cold: var(--cold); --color-mid: var(--mid); --color-on-hot: var(--on-hot);
+  --font-sans: "Archivo Variable", system-ui, sans-serif;
+}
+
+@layer base {
+  body { background: var(--ground); color: var(--ink); font-size: 14px; line-height: 1.45; }
+  h1 { font-size: 28px; line-height: 1.1; font-weight: 750; font-stretch: 115%; text-wrap: balance; }
+  h2 { font-size: 16px; font-weight: 700; font-stretch: 108%; }
+  button:not(:disabled), select { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--hot); outline-offset: 2px; border-radius: 3px; }
+  table { font-variant-numeric: tabular-nums lining-nums; }
+}
+
+@utility narrow { font-stretch: 82%; }
+@utility panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+@utility control {
+  height: 34px; padding: 0 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
+  &:hover:not(:disabled) { border-color: var(--mid); }
+  &:disabled { opacity: 0.4; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .grow-bar { animation: grow 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; transform-origin: left; }
+  @keyframes grow { from { transform: scaleX(0); } }
+}
