@@ -1,16 +1,18 @@
 import { expect, test } from "./check"
 
-test("quick clicks keep every choice", async ({ page }) => {
-  await page.goto("/players")
-  await page.getByRole("rowheader").first().waitFor()
-  await page.evaluate(() => {
-    const click = (text: string) => [...document.querySelectorAll("button")].find((b) => b.textContent === text)!.click()
-    click("Totals")
-    click("C")
-    click("Impact")
+for (const pause of [0, 30, 60, 100, 150, 250]) {
+  test(`clicks ${pause} ms apart keep every choice`, async ({ page }) => {
+    await page.goto("/players")
+    await page.getByRole("rowheader").first().waitFor()
+    await page.evaluate(async (ms) => {
+      for (const text of ["Totals", "C", "Impact"]) {
+        [...document.querySelectorAll("button")].find((b) => b.textContent === text)!.click()
+        if (ms) await new Promise((done) => setTimeout(done, ms))
+      }
+    }, pause)
+    await expect(page).toHaveURL(/mode=total&position=C&view=impact$/)
   })
-  await expect(page).toHaveURL(/mode=total&position=C&view=impact/)
-})
+}
 
 test("search leads to a player, and back keeps the filter of the table", async ({ page }) => {
   await page.goto("/players")
@@ -48,6 +50,17 @@ test("the days in the bar only move when the chosen one is not in view", async (
   expect(await first()).toBe(before)
   await page.goto("/games?day=2027-01-20")
   await expect(days.nth(3)).toHaveAttribute("data-day", "2027-01-20")
+})
+
+test("the keyboard goes from the calendar to the chosen day", async ({ page }) => {
+  await page.goto("/standings")
+  const bar = page.getByRole("region", { name: "Games by day" })
+  await bar.getByRole("button", { name: /^Calendar/ }).press("Enter")
+  await expect(page.getByRole("dialog", { name: "Calendar" }).locator(":focus")).toHaveCount(1)
+  for (let i = 0; i < 4; i++) await page.keyboard.press("Tab") // past the arrows, to the third day
+  await page.keyboard.press("Enter")
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+  await expect(bar.locator("[data-day]:focus")).toHaveCount(1)
 })
 
 test("late games have the visitor's own day", async ({ page }) => {

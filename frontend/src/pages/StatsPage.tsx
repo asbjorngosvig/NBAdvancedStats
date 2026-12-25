@@ -15,7 +15,7 @@ import { CATEGORIES, columnsOf, formatOf, groupsNeeded, MODES, MODES_FOR, statNa
 export function StatsPage({ kind }: { kind: Kind }) {
   const isPlayers = kind === "players"
   usePageTitle(isPlayers ? "Player stats" : "Team stats")
-  const [params, set] = useAddress()
+  const [params, set] = useAddress((p) => setName(p.get("q") ?? ""))
   const [name, setName] = useState(params.get("q") ?? "")
   const [numbers, setNumbers] = useState(false)
 
