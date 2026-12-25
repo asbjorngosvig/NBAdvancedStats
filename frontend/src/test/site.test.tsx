@@ -575,6 +575,15 @@ it("filters by the full team name, keeps the filter in the address, and finds no
   expect(screen.getByText(/Nobody matches/).textContent).not.toContain("Regulars only") // it is already off
 })
 
+it("empties the name filter when the menu is used", async () => {
+  open("/players?q=berg&mode=36")
+  await waitFor(() => expect(names()).toEqual(["Bo Berg"]))
+  await userEvent.click(within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", { name: "Players" }))
+  await waitFor(() => expect(names()).toHaveLength(2))
+  expect(screen.getByLabelText<HTMLInputElement>("Filter by name").value).toBe("")
+  expect(address).toBe("/players")
+})
+
 it("gives no place in the table to players who are not ranked", async () => {
   open("/players?view=impact&sort=BPM")
   await waitFor(() => expect(names()).toHaveLength(2))

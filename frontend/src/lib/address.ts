@@ -2,16 +2,27 @@ import { useCallback, useEffect, useRef } from "react"
 import { useSearchParams } from "react-router"
 
 /** The settings after the question mark, and a way to change some of them. Empty values are removed.
- *  The router needs a moment to pass on a change, so quick changes build on the newest one and not on what is shown. */
-export function useAddress() {
+ *  The page needs a moment to show a change, so quick changes build on the newest one and not on what is shown.
+ *  `onOutside` hears of changes made elsewhere, such as by a link or the back button. */
+export function useAddress(onOutside?: (params: URLSearchParams) => void) {
   const [params, setParams] = useSearchParams()
-  const newest = useRef(params), send = useRef(setParams)
-  useEffect(() => { newest.current = params; send.current = setParams })
+  const newest = useRef(params), send = useRef(setParams), outside = useRef(onOutside)
+  const coming = useRef<string[]>([]) // our own changes that are not shown yet, oldest first
+  useEffect(() => { send.current = setParams; outside.current = onOutside })
+  useEffect(() => {
+    const own = coming.current.indexOf(String(params))
+    coming.current = coming.current.slice(own + 1)
+    if (own >= 0 || String(params) === String(newest.current)) return // newer ones of ours may still follow
+    newest.current = params
+    coming.current = []
+    outside.current?.(params)
+  }, [params])
   const set = useCallback((changes: Record<string, string | null>) => {
     const next = new URLSearchParams(newest.current)
     for (const [k, v] of Object.entries(changes)) if (v) next.set(k, v); else next.delete(k)
     if (String(next) === String(newest.current)) return
     newest.current = next
+    coming.current.push(String(next))
     send.current(next, { replace: true })
   }, []) // always the same function, so that effects can use it without running again for every change
   return [params, set] as const

@@ -571,3 +571,11 @@ def test_one_request_sees_one_version_of_the_data(con):
 
 def test_answers_can_be_cached(con):
     assert "max-age" in TestClient(api.app).get("/api/teams").headers["Cache-Control"]
+
+
+def test_a_few_shots_are_not_the_same_as_none(con, get):
+    # Attempts per game are rounded to 0.0 after a few shots in many games.
+    save(con, "player_shot_zones", [{"PLAYER_ID": p, "PLAYER_NAME": "x", "MID_RANGE_FGA": 0.0, "MID_RANGE_FG_PCT": pct}
+                                    for p, pct in ((101, 1.0), (102, 0.0))])
+    rows = get("/players", group="shot_zones", columns="MID_RANGE_FG_PCT")["rows"]
+    assert {r["id"]: r["MID_RANGE_FG_PCT"] for r in rows if r["id"] in (101, 102)} == {101: 1.0, 102: None}

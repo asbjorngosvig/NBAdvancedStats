@@ -165,11 +165,12 @@ class Season:
         found = self.con.execute(f"SELECT * FROM {db.q(table)} WHERE SEASON = ? AND SEASON_TYPE = ? {where}",
                                  (self.season, self.season_type, *args))
         rows = [{k: v for k, v in dict(r).items() if k not in ("SEASON", "SEASON_TYPE", "SEASON_ID")} for r in found]
-        # NBA.com says 0% when no shot was taken. There is no percentage then.
+        # NBA.com says 0% when no shot was taken. There is no percentage then. Averages are rounded, so
+        # another percentage beside 0.0 attempts means that there were a few.
         for column in rows[0] if rows else ():
             if (kind := SHOTS_OF_A_KIND.fullmatch(column)) and (attempts := f"{kind[1]}{kind[2]}A") in rows[0]:
                 for r in rows:
-                    if r[attempts] == 0:
+                    if r[attempts] == 0 and r[column] == 0:
                         r[column] = None
         return rows
 
