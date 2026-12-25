@@ -38,6 +38,18 @@ test("the bar shows games with the keyboard, and gives the focus back", async ({
   await expect(day).toBeFocused()
 })
 
+test("the days in the bar only move when the chosen one is not in view", async ({ page }) => {
+  await page.goto("/standings")
+  const days = page.getByRole("region", { name: "Games by day" }).locator("[data-day]")
+  const first = () => days.first().getAttribute("data-day")
+  const before = await first()
+  await days.nth(2).click()
+  await expect(days.nth(2)).toHaveAttribute("aria-expanded", "true")
+  expect(await first()).toBe(before)
+  await page.goto("/games?day=2027-01-20")
+  await expect(days.nth(3)).toHaveAttribute("data-day", "2027-01-20")
+})
+
 test("late games have the visitor's own day", async ({ page }) => {
   await page.goto("/teams/1")
   // Games start at 0:30 to 2:30 UTC, which is the next day in Copenhagen.

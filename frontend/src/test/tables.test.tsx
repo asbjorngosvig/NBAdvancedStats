@@ -99,6 +99,7 @@ it("says so when the stats cannot be loaded, and can try again", async () => {
   expect(screen.getByText("The schedule is not available right now")).toBeTruthy()
   fake.down = false
   await userEvent.click(gamesBar().getByRole("button", { name: "Try again" }))
+  await waitFor(() => expect(document.activeElement?.getAttribute("data-day")).toBe(today)) // the button is gone
   expect(await gamesBar().findByText("No games on this day")).toBeTruthy()
   await userEvent.click(again)
   await waitFor(() => expect(names()).toHaveLength(2))

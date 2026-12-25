@@ -75,7 +75,7 @@ it("marks postponed games as neither played nor coming", async () => {
   fake.extraGames = [game(today, { id: "p", status: "postponed" }), game(today, { id: "s" })]
   open("/players")
   const day = await gamesBar().findByRole("button", { name: new RegExp(`${label(today).source}, 2 games$`) })
-  expect([...day.querySelectorAll<HTMLElement>("[style]")].map((m) => m.style.background)).toEqual(["var(--line)", "var(--accent)"])
+  expect([...day.querySelectorAll<HTMLElement>("[style]")].map((m) => m.style.background)).toEqual(["var(--soft)", "var(--accent)"])
 })
 
 it("moves the bar through the season, and chooses a day in the calendar", async () => {

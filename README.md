@@ -191,15 +191,24 @@ a calendar, and on wide screens the game being played now or next is shown to th
 ## Testing
 
 Run everything a change must pass (lint, tests and at least 90% coverage for the backend; lint,
-types, tests and build for the website):
+types, tests, coverage and build for the website; and the browser tests):
 
 ```powershell
 .venv\Scripts\python check.py
 ```
 
-`check.py backend` and `check.py website` run one half. All of it runs before every push and on
-GitHub for every branch. Tests use fake
-data and cannot reach the network.
+`check.py backend`, `check.py website` and `check.py browser` run one part. All of it runs before
+every push and on GitHub for every branch. Tests use fake data and cannot reach the network.
+
+The browser tests open the finished website in the Chrome that is installed, with a made-up league
+(`backend/tests/demo.py`). They check that every page fits screens from phone to desktop, is
+accessible in dark and light mode and gives no errors, the most important ways to use the site, and
+that it survives a "monkey" that clicks around at random. A failure leaves a recording in
+`frontend/test-results`. To look at the made-up league yourself, run `python tests/demo.py 8000` in
+`backend/` and the website as usual.
+
+GitHub also looks for weaknesses in the code and in the packages, on every change to `main` and
+every week, and suggests new versions of the packages once a month (`.github/`).
 
 Check that the downloaded data itself is complete and consistent:
 

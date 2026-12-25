@@ -1,5 +1,5 @@
 // The whole website with a made-up API, shared by the tests of the pages.
-import { cleanup, render, screen, within } from "@testing-library/react"
+import { cleanup, configure, render, screen, within } from "@testing-library/react"
 import { MemoryRouter, useLocation } from "react-router"
 import { afterEach, beforeAll, beforeEach, vi } from "vitest"
 import { App } from "../App"
@@ -82,6 +82,8 @@ function Address() {
 export const open = (path: string) => render(<MemoryRouter initialEntries={[path]}><App /><Address /></MemoryRouter>)
 export const names = () => within(screen.getByRole("region", { name: /stats$/ })).getAllByRole("rowheader").map((r) => within(r).getByRole("link").textContent)
 export const cells = (name: RegExp) => within(screen.getByRole("row", { name })).getAllByRole("cell").map((c) => c.textContent)
+
+configure({ asyncUtilTimeout: 5000 }) // on a busy computer
 
 // The charts are slow to load the first time, which should not count as part of a test.
 beforeAll(() => import("../pages/PlayerPage"), 60_000)

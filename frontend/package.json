@@ -6,9 +6,11 @@
     "dev": "vite",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
-    "lint": "oxlint --deny-warnings src",
+    "lint": "oxlint --deny-warnings src browser",
     "test": "vitest run",
-    "check": "npm run lint && npm run typecheck && npm run test && npm run build"
+    "coverage": "vitest run --coverage --coverage.thresholds.lines=90 --coverage.thresholds.branches=80",
+    "browser": "vite build && playwright test",
+    "check": "npm run lint && npm run typecheck && npm run coverage && npm run build"
   },
   "dependencies": {
     "@fontsource-variable/figtree": "6.0.0",
