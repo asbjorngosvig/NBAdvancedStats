@@ -4,6 +4,10 @@ import { TeamMark } from "../components/TeamMark"
 import { useApi, type StandingRow, type Table } from "../lib/api"
 import { format } from "../lib/format"
 
+const HEAD = [["W", "Games won"], ["L", "Games lost"], ["GB", "Games behind the first in the conference"], ["Home", "Wins and losses at home"],
+  ["Road", "Wins and losses away"], ["Last 10", "Wins and losses in the last ten games"], ["Streak", "Games won (W) or lost (L) in a row"],
+  ["NET", "Points better than opponents per 100 possessions"]]
+
 export function StandingsPage() {
   const { data, error, retry } = useApi<{ rows: StandingRow[] }>("/standings")
   const strength = useApi<Table>("/teams?columns=NETRTG")
@@ -11,7 +15,7 @@ export function StandingsPage() {
   return (
     <Page title="Standings" text="The top six in each conference go to the playoffs, and the next four to the play-in.">
       {error ? <Failed error={error} retry={retry} missing="There are no standings yet." /> : !data ? <Loading /> : (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           {["East", "West"].map((conference) => (
             <section key={conference} className="min-w-0">
               <h2 className="mb-2">{conference}ern Conference</h2>
@@ -20,8 +24,7 @@ export function StandingsPage() {
                   <thead className="text-right [&_th]:caps">
                     <tr>
                       <th scope="col" className="px-2 py-2 text-left">Team</th>
-                      {["W", "L", "GB", "Home", "Road", "Last 10", "Streak"].map((h) => <th key={h} scope="col" className="px-1 whitespace-nowrap">{h}</th>)}
-                      <th scope="col" className="px-1" title="Points better than opponents per 100 possessions">NET</th>
+                      {HEAD.map(([name, title]) => <th key={name} scope="col" title={title} className="px-1 whitespace-nowrap">{name}</th>)}
                     </tr>
                   </thead>
                   <tbody>
@@ -31,8 +34,9 @@ export function StandingsPage() {
                         <th scope="row" className="px-2 py-2 text-left font-normal">
                           <span className="flex items-center gap-2">
                             <span className="w-5 text-right text-soft">{r.conference_rank}</span>
-                            <TeamMark team={r.team} />
-                            <Link to={`/teams/${r.id}`} className="font-semibold hover:underline max-sm:hidden lg:max-xl:hidden">{r.name}</Link>
+                            <Link to={`/teams/${r.id}`} className="group flex items-center gap-2 font-semibold">
+                              <TeamMark team={r.team} /><span className="group-hover:underline max-sm:hidden">{r.name}</span>
+                            </Link>
                           </span>
                         </th>
                         <td className="px-1 font-semibold">{r.wins}</td><td className="px-1 font-semibold">{r.losses}</td>

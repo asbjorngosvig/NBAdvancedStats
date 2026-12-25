@@ -1,8 +1,8 @@
 import type { ReactNode } from "react"
 
-/** A plain table: the first column is text, the rest are numbers. */
+/** A plain table: the first column is text, the rest are numbers. Every column has a hover text, which is only empty where the name says it all. */
 export function SmallTable({ label, head, rows, tall = false }: {
-  label: string; head: (string | { name: string; title: string })[]; tall?: boolean
+  label: string; head: [name: string, title: string][]; tall?: boolean
   rows: { key: string | number; cells: ReactNode[] }[]
 }) {
   return (
@@ -10,10 +10,10 @@ export function SmallTable({ label, head, rows, tall = false }: {
       <table className="w-full border-separate border-spacing-0 whitespace-nowrap">
         <thead className={tall ? "sticky top-0 z-10 bg-surface" : ""}>
           <tr>
-            {head.map((h, i) => (
-              <th key={i} scope="col" title={typeof h === "string" ? undefined : h.title}
+            {head.map(([name, title], i) => (
+              <th key={i} scope="col" title={title || undefined}
                 className={`border-b border-line px-2 py-1.5 caps ${i ? "text-right" : "text-left"}`}>
-                {typeof h === "string" ? h : h.name}
+                {name}
               </th>
             ))}
           </tr>

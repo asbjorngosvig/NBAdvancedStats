@@ -7,6 +7,7 @@ import { TeamMark } from "../components/TeamMark"
 import { useApi, type Schedule, type Table, type Team } from "../lib/api"
 import { addDays, gameDay, showDay, showTime } from "../lib/dates"
 import { format, ordinal, type Format } from "../lib/format"
+import { titleOf } from "../lib/stats"
 import { TIER_STAT } from "../lib/tiers"
 import { Rated, TierBadge } from "../components/Tier"
 import { teamColor } from "../lib/teams"
@@ -20,7 +21,7 @@ function Roster({ id }: { id: number }) {
   if (!data?.rows.length) return null
   return (
     <Panel title="Players" className="mb-4">
-      <SmallTable label="Players" head={["Player", ...ROSTER.map(([, label]) => label)]} rows={data.rows.map((r) => ({
+      <SmallTable label="Players" head={[["Player", ""], ...ROSTER.map(([c, label]): [string, string] => [label, titleOf("players", c === "MIN_PG" ? c : c.replace("_PG", ""))])]} rows={data.rows.map((r) => ({
         key: r.id,
         cells: [<Link className="font-semibold hover:underline" to={`/players/${r.id}`}>{r.name} <span className="font-normal text-soft">{r.position}</span></Link>,
           ...ROSTER.map(([c, , as]) => c === "GP" || c === "MIN_PG" ? format(r[c], as)
@@ -37,7 +38,7 @@ function Upcoming({ id }: { id: number }) {
   if (!data?.rows.length) return null
   return (
     <Panel title="Next games">
-      <SmallTable label="Next games" head={["Day", "Opponent", "Record", "Start"]} rows={data.rows.map((g) => {
+      <SmallTable label="Next games" head={[["Day", ""], ["Opponent", "Home games are written with vs., away games with at"], ["Record", "Games the opponent has won and lost"], ["Start", "In your own time zone"]]} rows={data.rows.map((g) => {
         const home = g.home.id === id, other = home ? g.away : g.home
         return { key: g.id, cells: [showDay(g.date, { weekday: "short", month: "short", day: "numeric" }),
           <span>{home || g.neutral ? "vs." : "at"}{" "}<TeamMark className="ml-1.5" team={other.team} id={other.id} /></span>,
@@ -53,7 +54,8 @@ function Lineups({ id }: { id: number }) {
   if (!data?.rows.length) return null
   return (
     <Panel title="Most used lineups" note="Per 100 possessions">
-      <SmallTable label="Lineups" head={["Players", "MIN", "ORTG", "DRTG", "NET"]} rows={data.rows.map((r) => ({
+      <SmallTable label="Lineups" head={[["Players", ""], ["MIN", "Minutes the five have played together this season"], ["ORTG", "Points scored per 100 possessions with these five"],
+        ["DRTG", "Points allowed per 100 possessions with these five"], ["NET", "Points better than opponents per 100 possessions with these five"]]} rows={data.rows.map((r) => ({
         key: String(r.GROUP_ID),
         cells: [<span className="block max-w-[320px] font-normal whitespace-normal">{String(r.GROUP_NAME).replaceAll(" - ", ", ")}</span>,
           format(r.MIN, "whole"), format(r.OFF_RATING, "one"), format(r.DEF_RATING, "one"), <strong>{format(r.NET_RATING, "signed")}</strong>],

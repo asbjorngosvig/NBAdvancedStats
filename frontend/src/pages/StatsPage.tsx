@@ -52,11 +52,11 @@ export function StatsPage({ kind }: { kind: Kind }) {
     return all.filter((r) => words.every((w) => plain(`${r.name} ${r.team}`).includes(w)))
   }, [data, name])
   useEffect(() => setName(""), [kind])
+  // Only those who are ranked can be featured. NBA.com's detailed shooting percentages have no minimum number of shots, so they have no best.
   const first = useMemo(() => {
+    if (sorted.group !== "calculated" && sorted.format === "share") return undefined
     const stat = statName(sorted, mode), sign = sorting[0].desc ? -1 : 1
-    const all = rows.filter((r) => typeof r[stat] === "number")
-    const ranked = all.filter((r) => r.percentiles?.[stat] != null) // leaves out those with only a few shots
-    const known = ranked.length ? ranked : all
+    const known = rows.filter((r) => typeof r[stat] === "number" && r.percentiles?.[stat] != null)
     return known.length ? known.reduce((a, b) => (sign * ((b[stat] as number) - (a[stat] as number)) < 0 ? b : a)) : undefined
   }, [rows, sorted, mode, sorting[0].desc])
 
@@ -66,7 +66,7 @@ export function StatsPage({ kind }: { kind: Kind }) {
         text={season && `${season.season} ${season.season_type.toLowerCase()} after ${season.games} games. Updated ${showMoment(season.updated_at)}.`}
         feature={first && (
           <Link to={`/${kind}/${first.id}`} title={sorted.title} className="group text-right">
-            <span className="caps block">{sorting[0].desc === !sorted.low ? "Best" : "Last"} in {sorted.label}</span>
+            <span className="caps block">{sorted.plain ? (sorting[0].desc ? "Highest" : "Lowest") : sorting[0].desc === !sorted.low ? "Best in" : "Last in"} {sorted.label}</span>
             <span className="mt-1 flex items-center gap-2.5">
               <TeamMark team={first.team} />
               <span className="font-semibold group-hover:underline">{first.name}</span>
