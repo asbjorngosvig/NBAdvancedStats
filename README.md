@@ -5,8 +5,8 @@
 A free, non-commercial website for NBA team and player stats, from box scores to advanced
 metrics, updated after games.
 
-**Status:** in development. The data download and the calculated stats work; there is no
-website yet.
+**Status:** in development. The data download, the calculated stats and the API work; there
+is no website yet.
 
 > Unofficial project, not affiliated with or endorsed by the NBA. Statistics come from
 > [NBA.com](https://www.nba.com/stats).
@@ -16,7 +16,7 @@ website yet.
 - [x] Download job and local database
 - [x] Automated tests and data checks
 - [x] Calculated stats: season averages from game logs, SRS, expected wins, PER, Win Shares, BPM, VORP
-- [ ] API
+- [x] API
 - [ ] Website: team, player, leaderboard and comparison pages
 - [ ] Automatic updates after games
 - [ ] Deployment
@@ -47,7 +47,7 @@ EPM, LEBRON and DARKO belong to their creators and are not included.
 | Database | SQLite | In use |
 | Checks | pytest, coverage, Ruff, GitHub Actions | In use |
 | Calculated stats | pandas | In use |
-| API | FastAPI | Planned |
+| API | FastAPI | In use |
 | Website | React, TypeScript, Vite, TanStack Table, Recharts, Tailwind CSS | Planned |
 | Deployment | Docker Compose, cron | Planned |
 
@@ -95,6 +95,38 @@ To calculate without downloading:
 It uses the latest season in the database and every part of it, unless you pass `--season`,
 `--season-type` or `--db`.
 
+### API
+
+Start the API on http://localhost:8000. It needs a database, and only reads from it.
+
+```powershell
+.venv\Scripts\python -m uvicorn nbastats.api:app --reload
+```
+
+http://localhost:8000/api/docs shows every option and lets you try it out.
+
+| Address | Contents |
+|---|---|
+| `/api/status` | Seasons in the database, number of games, last update |
+| `/api/groups` | The groups of stats and the stats in each |
+| `/api/search?q=jokic` | Teams and players by name, accents optional |
+| `/api/teams`, `/api/players` | Everyone with their stats. Can be sorted and filtered, for tables and leaderboards |
+| `/api/compare/players?ids=1,2` | Two to ten players, or `teams`, side by side |
+| `/api/teams/{id}`, `/api/players/{id}` | Details and calculated stats |
+| `/api/players/{id}/stats/{group}` | Another group, such as `shot_zones` or `track_drives`. Also for teams |
+| `/api/players/{id}/games`, `/play-types`, `/on-off` | Game log, play types, on/off. Also for teams |
+| `/api/players/{id}/shot-defense` | How opponents shoot against a player |
+| `/api/teams/{id}/lineups` | Five-man lineups |
+
+Every address except `/api/status` takes `season` and `season_type`, by default the latest
+regular season. Stats have the same names and units as in the database.
+
+A rank of 1 is best, so for stats such as `DRTG` and `TOV` the lowest number ranks first. The
+percentile is the share of others that are worse. Players are ranked when they average at least
+10 minutes per team game, and in `FG_PCT`, `EFG_PCT`, `TS_PCT`, `FG3_PCT` and `FT_PCT` when they are also on
+pace for the NBA's minimum number of made shots: 300 field goals, 82 threes or 125 free throws
+in 82 games.
+
 ## Testing
 
 Run everything a change must pass (lint, tests, and at least 90% coverage):
@@ -125,6 +157,7 @@ failed, incomplete or outdated datasets. It exits with code 1 if the data has er
 | `backend/nbastats/db.py` | Database storage |
 | `backend/nbastats/calculate.py` | Calculates season stats and stores them |
 | `backend/nbastats/calc/` | The formulas, without database access |
+| `backend/nbastats/api.py` | The API |
 | `backend/nbastats/validate.py` | Data checks |
 | `backend/check.py` | Runs all code checks |
 | `backend/tests/` | Tests |
