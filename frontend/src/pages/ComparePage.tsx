@@ -4,7 +4,7 @@ import { Failed, Loading, PageHead, usePageTitle } from "../components/Page"
 import { Search } from "../components/Search"
 import { TeamMark } from "../components/TeamMark"
 import { TierBadge, TierLegend } from "../components/Tier"
-import { useApiAll, type Kind, type Player, type Stats, type Team } from "../lib/api"
+import { useApiEach, type Kind, type Player, type Stats, type Team } from "../lib/api"
 import { format, unit } from "../lib/format"
 import { perGame, PROFILE } from "../lib/profile"
 import type { Column } from "../lib/stats"
@@ -13,9 +13,11 @@ import { TIER_STAT, tierOf } from "../lib/tiers"
 
 const MOST = 4
 
-/** The ones with the best value, judged by what is shown so that equal numbers are equal. Nobody if they are all the same. */
+/** The ones with the best value, judged by what is shown so that equal numbers are equal. Nobody if they are all the same.
+ *  Someone with too few minutes or shots to be ranked only counts if nobody is ranked. */
 export function bestOf(stats: Stats[], c: Column): boolean[] {
-  const values = stats.map((s) => s[perGame(c)]?.value ?? null)
+  const ranked = stats.some((s) => s[perGame(c)]?.rank != null)
+  const values = stats.map((s) => (!ranked || s[perGame(c)]?.rank != null ? s[perGame(c)]?.value ?? null : null))
   const known = values.filter((v) => v !== null)
   if (known.length < 2) return values.map(() => false)
   const best = format(c.low ? Math.min(...known) : Math.max(...known), c.format)
@@ -28,10 +30,11 @@ export function ComparePage({ kind }: { kind: Kind }) {
   const one = kind === "players" ? "player" : "team"
   const [params, setParams] = useSearchParams()
   const ids = [...new Set((params.get("ids") ?? "").split(",").filter((id) => /^\d{1,12}$/.test(id)))].slice(0, MOST)
-  const setIds = (next: string[]) => setParams(next.length ? { ids: next.join(",") } : {}, { replace: true })
-  const { data, error, loading, retry } = useApiAll<Player | Team>(ids.map((id) => `/${kind}/${id}`))
+  const setIds = (next: string[]) => setParams(next.length ? { ids: [...new Set(next)].join(",") } : {}, { replace: true })
+  const { data, error, loading, retry } = useApiEach<Player | Team>(ids.map((id) => `/${kind}/${id}`))
   // While someone is added or removed, keep showing those we already have.
-  const chosen = ids.map((id) => data?.find((d) => String(d.id) === id)).filter((d) => d !== undefined)
+  const chosen = ids.map((id) => data?.find((d) => String(d?.id) === id)).filter((d) => d != null)
+  const missing = !loading && !!data && chosen.length < ids.length
   const columns = { gridTemplateColumns: `minmax(86px, 1.1fr) repeat(${chosen.length}, minmax(0, 2fr))` }
 
   return (
@@ -53,23 +56,24 @@ export function ComparePage({ kind }: { kind: Kind }) {
             <button className="control px-2.5" aria-label={`Remove ${d.name}`} onClick={() => setIds(ids.filter((id) => id !== String(d.id)))}>×</button>
           </section>
         ))}
-        {ids.length < MOST && (
+        {(ids.length < MOST || missing) && (
           <div className="flex min-h-[92px] flex-col justify-center rounded-lg border border-dashed border-line px-4 py-3">
-            <Search kind={kind} label={`Add a ${one}`} onPick={(id) => setIds([...ids, String(id)])} />
+            <Search kind={kind} label={`Add a ${one}`} onPick={(id) => setIds([...(loading ? ids : chosen.map((d) => String(d.id))), String(id)])} />
           </div>
         )}
       </div>
-      {error ? (
-        <><Failed error={error} retry={retry} missing={`One of these ${one}s has not played this season.`} />
-          <p className="text-center"><button className="control" onClick={() => setIds([])}>Start over</button></p></>
-      ) : loading && !chosen.length && ids.length ? <Loading />
+      {missing && <p role="status" className="mb-4 text-soft">Someone in this address could not be found, and is left out.</p>}
+      {error ? <Failed error={error} retry={retry} missing="" />
+      : loading && !chosen.length && ids.length ? <Loading />
         : chosen.length < 2 ? <p className="py-16 text-center text-soft">{chosen.length ? `Add another ${one} to compare with ${chosen[0].name}.` : `Add two ${one}s to start.`}</p>
         : (
           <section className="panel overflow-hidden" aria-busy={loading}>
             <div role="table" aria-label="Comparison">
               <div role="row" className="sticky top-0 z-10 grid items-center gap-x-3 border-b border-line bg-raised px-4 py-2.5 sm:gap-x-8" style={columns}>
                 <span role="columnheader" className="caps">Per game</span>
-                {chosen.map((d) => <span key={d.id} role="columnheader" className="truncate text-right font-bold">{kind === "players" ? d.name.split(" ").slice(1).join(" ") || d.name : d.name}</span>)}
+                {chosen.map((d) => <span key={d.id} role="columnheader" className="truncate text-right font-bold">
+                  {kind === "players" ? d.name.split(" ").slice(1).join(" ") || d.name : <><span className="max-sm:hidden">{d.name}</span><span className="sm:hidden">{d.team}</span></>}
+                </span>)}
               </div>
               {PROFILE[kind].map((part) => (
                 <Fragment key={part.name}>

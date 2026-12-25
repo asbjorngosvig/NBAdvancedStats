@@ -14,6 +14,11 @@ import { TeamPage } from "./pages/TeamPage"
 // Holds the chart library, which the other pages do not need.
 const PlayerPage = lazy(() => import("./pages/PlayerPage"))
 
+/** Sends a short address to the full one, with everything after the question mark. */
+function Forward({ to }: { to: string }) {
+  return <Navigate to={{ pathname: to, search: useLocation().search }} replace />
+}
+
 export function App() {
   const { pathname } = useLocation()
   useEffect(() => { window.scrollTo(0, 0) }, [pathname])
@@ -30,10 +35,10 @@ export function App() {
             <Route path="/teams" element={<StatsPage key="teams" kind="teams" />} />
             <Route path="/players/:id" element={<PlayerPage />} />
             <Route path="/teams/:id" element={<TeamPage />} />
-            <Route path="/leaders" element={<Navigate to="/leaders/players" replace />} />
+            <Route path="/leaders" element={<Forward to="/leaders/players" />} />
             <Route path="/leaders/players" element={<LeadersPage kind="players" />} />
             <Route path="/leaders/teams" element={<LeadersPage kind="teams" />} />
-            <Route path="/compare" element={<Navigate to="/compare/players" replace />} />
+            <Route path="/compare" element={<Forward to="/compare/players" />} />
             <Route path="/compare/players" element={<ComparePage key="players" kind="players" />} />
             <Route path="/compare/teams" element={<ComparePage key="teams" kind="teams" />} />
             <Route path="/standings" element={<StandingsPage />} />

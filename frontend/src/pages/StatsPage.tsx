@@ -52,13 +52,12 @@ export function StatsPage({ kind }: { kind: Kind }) {
     return all.filter((r) => words.every((w) => plain(`${r.name} ${r.team}`).includes(w)))
   }, [data, name])
   useEffect(() => setName(""), [kind])
-  // Only those who are ranked can be featured. The detailed percentages have no minimum number of shots for players, so they have no best player.
+  // Only those who are ranked can be featured, so nobody is the best with a few lucky shots.
   const first = useMemo(() => {
-    if (isPlayers && sorted.group !== "calculated" && sorted.format === "share") return undefined
     const stat = statName(sorted, mode), sign = sorting[0].desc ? -1 : 1
     const known = rows.filter((r) => typeof r[stat] === "number" && r.percentiles?.[stat] != null)
     return known.length ? known.reduce((a, b) => (sign * ((b[stat] as number) - (a[stat] as number)) < 0 ? b : a)) : undefined
-  }, [rows, isPlayers, sorted, mode, sorting[0].desc])
+  }, [rows, sorted, mode, sorting[0].desc])
 
   return (
     <>

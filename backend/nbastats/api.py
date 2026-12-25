@@ -43,6 +43,8 @@ PER = re.compile(r"_(PG|PER36|PER100)$")
 QUALIFYING_MINUTES = 10
 QUALIFYING_MADE = {"FG_PCT": ("FGM", 300), "EFG_PCT": ("FGM", 300), "TS_PCT": ("FGM", 300),
                    "FG3_PCT": ("FG3M", 82), "FT_PCT": ("FTM", 125)}
+# The NBA has no minimum for shots of one kind, such as DRIVE_FG_PCT. Here it is one attempt per team game.
+SHOTS_OF_A_KIND = re.compile(r"(.+_)E?(FG|FG3|FT)_PCT")
 
 
 @dataclass(frozen=True)
@@ -207,7 +209,7 @@ def lower_is_better(column: str) -> bool:
 
 
 class Qualified:
-    """Who counts in rankings. All teams do; players need enough minutes and made shots."""
+    """Who counts in rankings. All teams do; players need enough minutes and shots."""
 
     def __init__(self, season: Season, kind: Kind):
         self.everyone = kind is KINDS["teams"]
@@ -216,7 +218,8 @@ class Qualified:
         games = {t["TEAM_ID"]: t["GP"] for t in season.table("calc_team")}
         self.players = {p["PLAYER_ID"]: (p, games.get(p["TEAM_ID"], 0)) for p in season.table("calc_player")}
 
-    def __call__(self, id_: int, column: str | None = None) -> bool:
+    def __call__(self, id_: int, column: str | None = None, row: dict | None = None) -> bool:
+        """`row` holds the column, for percentages that need a number of attempts from the same table."""
         if self.everyone:
             return True
         if id_ not in self.players:
@@ -224,6 +227,11 @@ class Qualified:
         player, games = self.players[id_]
         if player["MIN"] < QUALIFYING_MINUTES * games:
             return False
+        if row and column and (kind := SHOTS_OF_A_KIND.fullmatch(column)):
+            attempts = row.get(f"{kind[1]}{kind[2]}A")
+            if attempts is not None:
+                # Tables with GP hold averages per game, and shot zones hold totals.
+                return attempts * (row.get("GP") or 1) >= games - 0.5  # averages are rounded
         made, minimum = QUALIFYING_MADE.get(column, (None, 0))
         return not made or player[made] * 82 >= minimum * games
 
@@ -236,14 +244,14 @@ def ranked_values(season: Season, kind: Kind, table: str) -> dict[str, list]:
     """For each stat the values that count in the ranking, from low to high."""
     def load():
         rows, qualified = season.table(table), qualifier(season, kind)
-        return {c: sorted(r[c] for r in rows if r[c] is not None and qualified(r[kind.id], c))
+        return {c: sorted(r[c] for r in rows if r[c] is not None and qualified(r[kind.id], c, r))
                 for c in season.columns(table)}
     return season.cached("field", table, load)
 
 
-def place(id_: int, column: str, value, values: list, qualified: Qualified) -> dict:
+def place(column: str, value, values: list, qualified: bool) -> dict:
     entry = {"value": value, "rank": None, "of": len(values), "percentile": None}
-    if value is not None and qualified(id_, column):
+    if value is not None and qualified:
         lower, higher = bisect_left(values, value), len(values) - bisect_right(values, value)
         better, worse = (lower, higher) if lower_is_better(column) else (higher, lower)
         entry["rank"] = better + 1
@@ -255,7 +263,7 @@ def place(id_: int, column: str, value, values: list, qualified: Qualified) -> d
 def ranked(season: Season, kind: Kind, table: str, ids: list[int]) -> dict[int, dict]:
     """For each id every stat with its rank (1 is best, ties share a rank) and percentile."""
     qualified, field = qualifier(season, kind), ranked_values(season, kind, table)
-    return {r[kind.id]: {c: place(r[kind.id], c, r[c], values, qualified) for c, values in field.items()}
+    return {r[kind.id]: {c: place(c, r[c], values, qualified(r[kind.id], c, r)) for c, values in field.items()}
             for r in season.table(table) if r[kind.id] in ids}
 
 
@@ -402,7 +410,7 @@ def table(season: CurrentSeason, kind: KindName, group: str = "calculated",
           sort: Annotated[str | None, Query(description="A stat. Default: by name")] = None,
           order: Annotated[Literal["best", "asc", "desc"],
                            Query(description="best: lowest first for DRTG and the like")] = "best",
-          qualified: Annotated[bool, Query(description="Only players with enough minutes and made shots")] = False,
+          qualified: Annotated[bool, Query(description="Only players with enough minutes and shots")] = False,
           team_id: Annotated[int | None, Query(ge=1, le=MAX_ID)] = None,
           position: Annotated[Literal["G", "F", "C"] | None, Query()] = None,
           min_games: Annotated[int, Query(ge=0, le=200)] = 0,
@@ -428,7 +436,7 @@ def table(season: CurrentSeason, kind: KindName, group: str = "calculated",
         return ((team_id is None or (b or r).get("TEAM_ID") == team_id)
                 and (position is None or position in (b.get("POSITION") or "").split("-"))
                 and (b.get("GP") or 0) >= min_games and (b.get("MIN") or 0) >= min_minutes
-                and (counts is None or counts(r[k.id], sort)))
+                and (counts is None or counts(r[k.id], sort, r)))
 
     rows = [r for r in rows if keep(r)]
     rows.sort(key=lambda r: r[k.name] or "")
@@ -440,7 +448,7 @@ def table(season: CurrentSeason, kind: KindName, group: str = "calculated",
         field, ranks_for = ranked_values(season, k, source), qualifier(season, k)
 
     def percentile_of(r):
-        return {c: place(r[k.id], c, r[c], field[c], ranks_for)["percentile"] for c in wanted}
+        return {c: place(c, r[c], field[c], ranks_for(r[k.id], c, r))["percentile"] for c in wanted}
 
     return season.answer(group=group, total=len(rows), rows=[
         {"id": r[k.id], "name": r[k.name],

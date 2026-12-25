@@ -139,7 +139,7 @@ A rank of 1 is best, so for stats such as `DRTG` and `TOV` the lowest number ran
 percentile is the share of others that are worse. Players are ranked when they average at least
 10 minutes per team game, and in `FG_PCT`, `EFG_PCT`, `TS_PCT`, `FG3_PCT` and `FT_PCT` when they are also on
 pace for the NBA's minimum number of made shots: 300 field goals, 82 threes or 125 free throws
-in 82 games.
+in 82 games. Percentages for one kind of shot, such as `DRIVE_FG_PCT`, need one attempt per team game.
 
 ### Website
 

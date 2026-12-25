@@ -61,19 +61,27 @@ export function clearAnswers() {
 export type Loaded<T> = { data?: T; error?: Error; retry: () => void }
 
 /** Loads one or more addresses together. The previous data stays while new data is loading. */
-export function useApiAll<T>(paths: string[]): Loaded<T[]> & { loading: boolean } {
+export function useApiAll<T>(paths: string[], skipMissing = false): Loaded<T[]> & { loading: boolean } {
   const key = paths.join("\n")
   const [state, setState] = useState<{ key?: string; data?: T[]; error?: Error }>({})
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     let current = true
-    Promise.all(key.split("\n").filter(Boolean).map((p) => load<T>(p))).then(
+    Promise.all(key.split("\n").filter(Boolean).map((p) => load<T>(p).catch((error) => {
+      if (skipMissing && error instanceof ApiError && [404, 422].includes(error.status)) return null as T
+      throw error
+    }))).then(
       (data) => current && setState({ key, data }),
       (error) => current && setState({ key, error }),
     )
     return () => { current = false }
-  }, [key, attempt])
+  }, [key, attempt, skipMissing])
   return { data: state.data, error: state.error, loading: state.key !== key, retry: () => setAttempt((n) => n + 1) }
+}
+
+/** Loads many of the same kind, where one that does not exist gives null instead of an error for all of them. */
+export function useApiEach<T>(paths: string[]) {
+  return useApiAll<T | null>(paths, true)
 }
 
 /** Loads one address, and forgets the old answer at once when the address changes. */
