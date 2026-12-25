@@ -41,7 +41,8 @@ def data_version(con) -> str | None:
     """Different after every save. Missing in a database that no job has opened since this was added."""
     if not con.execute("SELECT 1 FROM sqlite_master WHERE name = 'data_version'").fetchone():
         return None
-    return con.execute("SELECT id FROM data_version").fetchone()[0]
+    found = con.execute("SELECT id FROM data_version").fetchone()
+    return found and found[0]
 
 
 def new_data_version(con):

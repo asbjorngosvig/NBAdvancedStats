@@ -85,6 +85,7 @@ refreshed, so the job is safe to run often and continues where it stopped.
 | Option | Effect |
 |---|---|
 | `--force` | Refresh everything, to pick up stat corrections |
+| `--allow-fewer` | Save answers with far fewer rows than before, when the smaller number is right |
 | `--season 2025-26` | Use another season |
 | `--season-type Playoffs` | Use another part of the season (`Regular Season`, `PlayIn`, `Playoffs`) |
 | `--only shot_zones` | Only datasets whose name contains this text |
@@ -245,8 +246,9 @@ failed, incomplete or outdated datasets. It exits with code 1 if the data has er
 - `MIN` counts the minutes of all five players together (about 240 per game) in
   `team_games` and the `team_track_*` tables.
 - If a response has less than half the previous rows, it is rejected and the previous data
-  is kept. Empty responses are rejected too, except for player defensive play types, which
-  NBA.com does not always publish.
+  is kept. If the smaller number is right, `--allow-fewer` saves it. Empty responses are rejected
+  too, except for player defensive play types that never had any rows, because NBA.com does not
+  publish all of them.
 - NBA.com's season totals can disagree with its own game logs. Game logs agree with the
   standings, so `calc_team` and `calc_player` are calculated from those.
 - NBA.com's `*_RANK` columns are dropped, because ranks can be calculated. `standings`
