@@ -2,7 +2,7 @@ import type { ReactNode } from "react"
 import { Link } from "react-router"
 import type { Stat } from "../lib/api"
 import { ordinal } from "../lib/format"
-import { tierOf, tierOfRating, TIERS } from "../lib/tiers"
+import { tierOf, tierOfRating, TIERS, type Tier } from "../lib/tiers"
 
 const SIZES = { small: "h-6 w-7 text-[12px]", big: "h-14 w-14 text-[24px]" }
 
@@ -34,8 +34,7 @@ export function OverallRating({ stat }: { stat: Stat | undefined }) {
 }
 
 /** A number that stands out only if it is exceptional. With `always` it shows its tier in any case. */
-export function Rated({ percentile, always = false, children }: { percentile: number | null | undefined; always?: boolean; children: ReactNode }) {
-  const tier = tierOf(percentile)
+export function Rated({ percentile, tier = tierOf(percentile), always = false, children }: { percentile?: number | null; tier?: Tier; always?: boolean; children: ReactNode }) {
   if (!tier) return <>{children}</>
   if (always || tier.from >= 90) {
     return <span className="-mr-1.5 inline-block rounded px-1.5 py-0.5 font-semibold" style={{ background: `color-mix(in oklab, ${tier.color} 30%, transparent)` }}>{children}</span>

@@ -150,11 +150,11 @@ distance from the average is measured in standard deviations, and these are adde
 | VORP and Win Shares | 25% | Share of games won | 35% |
 | Points plus half the points from assists minus turnovers, per game | 25% | Margin in the last ten games, adjusted for opponents | 15% |
 | PER | 15% | | |
-| Net rating of the team with minus without the player | 10% | | |
+| Net rating of the team with minus without the player, pulled towards zero for players with few minutes | 10% | | |
 
 The method and weights are this project's own judgement. Changing every weight by up to half moves
 the leading players only a place or two. The API calculates the rating when it reads the data, so it
-is not in the database. Only players who play enough to be ranked get one.
+is not in the database. In the first 15 games of a season the ratings stay closer to 50. Only players who play enough to be ranked get one.
 
 ### Website
 

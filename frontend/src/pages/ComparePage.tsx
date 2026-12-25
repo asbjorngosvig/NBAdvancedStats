@@ -9,7 +9,7 @@ import { format, unit } from "../lib/format"
 import { perGame, PROFILE } from "../lib/profile"
 import type { Column } from "../lib/stats"
 import { teamColor } from "../lib/teams"
-import { RATING, tierOf } from "../lib/tiers"
+import { RATING, tierOfStat } from "../lib/tiers"
 
 const MOST = 4
 
@@ -92,7 +92,7 @@ export function ComparePage({ kind }: { kind: Kind }) {
                         <span role="rowheader" title={c.title} className="font-semibold">{c.label}</span>
                         {chosen.map((d, i) => {
                           const s = d.stats[perGame(c)]
-                          const tier = tierOf(s?.percentile)
+                          const tier = tierOfStat(c.stat, s?.value, s?.percentile)
                           return (
                             <span key={d.id} role="cell" title={s?.rank ? `${d.name}: ${s.rank} of ${s.of}` : `${d.name}: not ranked`} className="flex items-center justify-end gap-3">
                               <span aria-hidden className="h-2 flex-1 overflow-hidden rounded-full bg-raised max-sm:hidden">

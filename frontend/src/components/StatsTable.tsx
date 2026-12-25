@@ -6,7 +6,7 @@ import { Link } from "react-router"
 import type { Kind, Row } from "../lib/api"
 import { format, ordinal, unit } from "../lib/format"
 import { columnsOf, formatOf, statName, type Category, type Column, type Mode } from "../lib/stats"
-import { RATING } from "../lib/tiers"
+import { RATING, tierOfStat } from "../lib/tiers"
 import { TeamMark } from "./TeamMark"
 import { Rated, TierBadge } from "./Tier"
 
@@ -107,7 +107,7 @@ export function StatsTable({ kind, rows, category, mode, sorting, onSort, number
                   return (
                     <td key={cell.id} className={`border-b border-line px-2.5 py-2 text-right group-hover:bg-raised ${edge(c.stat)}`}
                       title={`${c.label} ${text}${text === "–" ? "" : unit(c.format)}${p == null ? (text === "–" ? "" : ", not ranked: too few minutes or shots") : `, ${ordinal(Math.round(p))} percentile`}\n${c.title}`}>
-                      {p == null ? <span className="text-soft">{text}</span> : <Rated percentile={c.plain ? null : p} always={!!cell.column.getIsSorted()}>{text}</Rated>}
+                      {p == null ? <span className="text-soft">{text}</span> : <Rated tier={c.plain ? undefined : tierOfStat(c.stat, cell.getValue(), p)} always={!!cell.column.getIsSorted()}>{text}</Rated>}
                       {numbers && <span className="block text-[11px] leading-tight text-soft">{p == null ? "–" : Math.round(p)}</span>}
                     </td>
                   )

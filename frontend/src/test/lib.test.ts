@@ -7,7 +7,7 @@ import { format, ordinal } from "../lib/format"
 import { HEADLINE, perGame, PROFILE } from "../lib/profile"
 import { CATEGORIES, columnsOf, formatOf, groupsNeeded, MODES_FOR, statName } from "../lib/stats"
 import { boardsFor, leaders } from "../lib/leaders"
-import { RATING, tierOf, tierOfRating } from "../lib/tiers"
+import { RATING, tierOf, tierOfRating, tierOfStat } from "../lib/tiers"
 import groups from "./groups.json"
 
 describe("numbers", () => {
@@ -34,6 +34,8 @@ it("puts overall ratings in tiers of their own", () => {
   expect([100, 84.5, 84.4, 75, 60, 59.4, 40, 20, 19.4, 0].map((r) => tierOfRating(r)?.name))
     .toEqual(["S+", "S+", "S", "S", "A", "B", "B", "C", "D", "D"])
   expect(tierOfRating(null)).toBeUndefined()
+  expect(tierOfStat(RATING, 91, 93)?.name).toBe("S+") // like the badge
+  expect(tierOfStat("PTS", 91, 93)?.name).toBe("S")
 })
 
 it("explains the ratings with the weights that are really used", () => {

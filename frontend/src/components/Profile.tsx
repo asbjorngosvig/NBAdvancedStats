@@ -1,7 +1,7 @@
 import type { Kind, Stats } from "../lib/api"
 import { format, ordinal, unit } from "../lib/format"
 import { HEADLINE, perGame, PROFILE } from "../lib/profile"
-import { tierOf } from "../lib/tiers"
+import { tierOfStat } from "../lib/tiers"
 import { Panel } from "./Page"
 import { TierLegend } from "./Tier"
 
@@ -40,7 +40,7 @@ export function Percentiles({ kind, stats }: { kind: Kind; stats: Stats }) {
                   <span className="relative h-2 rounded-full bg-raised" aria-hidden>
                     {p != null && <span className="grow-bar absolute inset-y-0 left-0 rounded-full" style={{
                       width: `${Math.max(p, 1.5)}%`,
-                      background: tierOf(p)!.color,
+                      background: tierOfStat(c.stat, s.value, p)!.color,
                     }} />}
                   </span>
                   <span className="text-right font-semibold tabular-nums">{format(s?.value, c.format)}{s?.value == null ? "" : unit(c.format)}</span>
