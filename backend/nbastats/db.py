@@ -52,9 +52,16 @@ def save_slice(con, table: str, columns: list[str], rows: list, season: str, sea
     return len(values)
 
 
+def mark_stale(con, datasets, season, season_type):
+    """Forget what these datasets were built from, so any later run refreshes them."""
+    with con:
+        con.executemany("UPDATE dataset_status SET games = NULL WHERE dataset=? AND season=? AND season_type=?",
+                        [(d, season, season_type) for d in datasets])
+
+
 def set_status(con, dataset, season, season_type, games=None, row_count=None, error=None):
     with con:
-        if error:  # keep the last good games/row_count so the dataset stays marked stale
+        if error:  # keep the last good row_count; a dataset with an error counts as stale
             con.execute("""INSERT INTO dataset_status (dataset, season, season_type, error) VALUES (?,?,?,?)
                 ON CONFLICT DO UPDATE SET error = excluded.error""", (dataset, season, season_type, error))
         else:

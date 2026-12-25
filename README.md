@@ -38,7 +38,12 @@ run), `--season 2025-26`, `--season-type Playoffs`, `--only shot_zones`.
 - Every table has `SEASON` and `SEASON_TYPE` columns. `dataset_status` shows when each
   dataset was last refreshed and any error.
 - Most tables are per game. `*_totals` and `*_per100_possessions` are what they say;
-  shot zones, lineups and basic clutch stats are totals.
+  shot zones, lineups and basic clutch stats are totals, and so is `MIN` in
+  `player_on_off`.
+- A response that is empty or has less than half the previous rows is rejected, and the
+  previous data is kept.
+- NBA.com's season totals can disagree with its own game logs. Game logs agree with the
+  standings, so calculate season averages from those where possible.
 - NBA.com's rank columns are dropped, because ranks can be calculated.
 
 ## Tests
