@@ -9,7 +9,7 @@ import sys
 import time
 from datetime import date
 
-from . import db
+from . import calculate, db
 from .datasets import build_catalog
 from .source import NbaSource, SourceError
 
@@ -96,6 +96,10 @@ def main(argv=None) -> int:
             failed += update(con, source, a.season, st, a.force, a.only, lambda m: print(m, flush=True))
         except SourceError as e:
             print(f"{a.season} {st}: could not read the game list: {e}", flush=True)
+            failed += 1
+        # Also after a failed download: whatever did arrive is saved and can be used.
+        if calculate.outdated(con, a.season, st) and not calculate.run(
+                con, a.season, st, lambda m: print(m, flush=True)):
             failed += 1
     return 1 if failed else 0
 

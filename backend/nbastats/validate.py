@@ -8,7 +8,7 @@ import sys
 from contextlib import closing
 from pathlib import Path
 
-from . import db
+from . import calculate, db
 from .datasets import build_catalog
 from .update import current_season
 
@@ -87,6 +87,26 @@ def validate(con, season: str, season_type: str) -> tuple[list[str], list[str]]:
     # Against NBA.com's own season tables
     log = {r["TEAM_ID"]: r for r in rows("""SELECT TEAM_ID, TEAM_NAME, SUM(WL = 'W') W, SUM(WL = 'L') L, SUM(PTS) PTS
         FROM team_games WHERE {scope} AND WL IS NOT NULL GROUP BY TEAM_ID""")}
+    s = status.get(calculate.STATUS)
+    if s is None or not {"calc_team", "calc_player"} <= tables:
+        errors.append("calculated stats: never calculated")
+    elif s["error"]:
+        errors.append(f"calculated stats: {s['error']}")
+    else:
+        if s["games"] != games:
+            errors.append(f"calculated stats: out of date ({s['games']} of {games} games)")
+        calc = {r["TEAM_ID"]: (r["W"], r["L"], r["PTS"]) for r in rows("SELECT * FROM calc_team WHERE {scope}")}
+        for team in sorted(calc.keys() | log.keys()):
+            g = log.get(team)
+            if g is None or calc.get(team) != (g["W"], g["L"], g["PTS"]):
+                errors.append(f"calc_team: team {team} does not match the game log")
+        wrong = rows("""SELECT COUNT(*) n FROM
+            (SELECT PLAYER_ID, COUNT(*) GP, SUM(PTS) PTS FROM player_games
+             WHERE {scope} AND WL IS NOT NULL GROUP BY PLAYER_ID) g
+            FULL JOIN (SELECT PLAYER_ID, GP, PTS FROM calc_player WHERE {scope}) c USING (PLAYER_ID)
+            WHERE g.GP IS NOT c.GP OR g.PTS IS NOT c.PTS""")[0]["n"]
+        if wrong:
+            errors.append(f"calc_player: {wrong} players do not match the game log")
     if "standings" in tables:
         for r in rows("SELECT * FROM standings WHERE {scope}"):
             g = log.get(r["TEAMID"])

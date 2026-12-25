@@ -1,0 +1,131 @@
+"""Calculate season stats from the downloaded game logs:  python -m nbastats.calculate
+
+Fills calc_team and calc_player. No downloads: it only reads and writes the database.
+The download job runs this by itself after new game logs.
+"""
+import argparse
+import sys
+
+import numpy as np
+import pandas as pd
+
+from . import db
+from .calc.common import BOX
+from .calc.player import calc_player
+from .calc.team import calc_team
+
+STATUS = "calculated_stats"  # the row in dataset_status
+INPUTS = ("team_games", "player_games", "players")
+
+
+def read(con, table, columns, season, season_type=None) -> pd.DataFrame:
+    where, args = "SEASON = ?", [season]
+    if season_type:
+        where, args = where + " AND SEASON_TYPE = ?", [season, season_type]
+    rows = con.execute(f"SELECT {', '.join(columns)} FROM {table} WHERE {where}", args).fetchall()
+    return pd.DataFrame([tuple(r) for r in rows], columns=columns)
+
+
+def finished(games: pd.DataFrame) -> pd.DataFrame:
+    games = games[games.WL.isin(["W", "L"])].copy()
+    numbers = ["MIN", *BOX]
+    games[numbers] = games[numbers].apply(pd.to_numeric).fillna(0)
+    return games
+
+
+def read_positions(con, season, season_type) -> pd.Series:
+    rows = read(con, "players", ["PERSON_ID", "POSITION", "SEASON_TYPE"], season)
+    # The list for this part of the season wins, another part fills the gaps.
+    rows = rows[rows.POSITION.notna()].sort_values(
+        "SEASON_TYPE", key=lambda s: s != season_type, kind="stable").drop_duplicates("PERSON_ID")
+    return rows.set_index("PERSON_ID").POSITION
+
+
+def to_rows(frame: pd.DataFrame) -> tuple[list[str], list]:
+    frame = frame.reset_index().replace([np.inf, -np.inf], np.nan).astype(object)
+    return list(frame.columns), frame.where(frame.notna(), None).to_numpy().tolist()
+
+
+def calculate(con, season, season_type, log=print) -> int:
+    """Replace the calculated stats of one part of a season. Returns the number of games used."""
+    team_games = finished(read(
+        con, "team_games", ["GAME_ID", "GAME_DATE", "TEAM_ID", "TEAM_ABBREVIATION", "TEAM_NAME",
+                            "WL", "MIN", *BOX], season, season_type))
+    if team_games.empty:
+        log(f"{season} {season_type}: no finished games")
+        return 0
+    complete = team_games.groupby("GAME_ID").TEAM_ID.transform("nunique") == 2
+    if not complete.all():
+        log(f"Skipped {team_games.GAME_ID[~complete].nunique()} games with only one team in team_games")
+        team_games = team_games[complete]
+        if team_games.empty:
+            raise ValueError("no game has both teams")
+    team = calc_team(team_games)
+
+    player_games = finished(read(
+        con, "player_games", ["GAME_ID", "GAME_DATE", "PLAYER_ID", "PLAYER_NAME", "TEAM_ID",
+                              "TEAM_ABBREVIATION", "WL", "MIN", *BOX], season, season_type))
+    # Players are measured against their team, so both must cover the same games. They can differ
+    # when one of the two downloads failed.
+    sides = player_games.groupby("GAME_ID").TEAM_ID.nunique()
+    shared = set(sides.index[sides == 2]) & set(team_games.GAME_ID)
+    if not shared:
+        raise ValueError("no finished games in player_games")
+    context = team
+    if missing := team_games.GAME_ID.nunique() - len(shared):
+        log(f"Player stats leave out {missing} games that are not in player_games")
+        context = calc_team(team_games[team_games.GAME_ID.isin(shared)])
+    player = calc_player(player_games[player_games.GAME_ID.isin(shared)], context,
+                         read_positions(con, season, season_type))
+
+    db.save_slices(con, [("calc_team", *to_rows(team), {}), ("calc_player", *to_rows(player), {})],
+                   season, season_type)
+    log(f"{season} {season_type}: calculated {len(team)} teams and {len(player)} players "
+        f"from {team_games.GAME_ID.nunique()} games")
+    return team_games.GAME_ID.nunique()
+
+
+def run(con, season, season_type, log=print) -> bool:
+    """calculate(), but a failure is logged and recorded instead of raised."""
+    try:
+        games = calculate(con, season, season_type, log)
+        if games:
+            db.set_status(con, STATUS, season, season_type, games)
+        return True
+    except Exception as e:  # the previous stats and all downloaded data stay as they are
+        log(f"{season} {season_type}: calculation FAILED: {type(e).__name__}: {e}")
+        db.set_status(con, STATUS, season, season_type, error=f"{type(e).__name__}: {e}"[:500])
+        return False
+
+
+def outdated(con, season, season_type) -> bool:
+    """True if game logs or players were downloaded after the last successful calculation."""
+    status = {r["dataset"]: r for r in con.execute(
+        "SELECT * FROM dataset_status WHERE season=? AND season_type=?", (season, season_type))}
+    last = status.get(STATUS)
+    downloaded = [status[d]["updated_at"] for d in INPUTS if d in status and status[d]["updated_at"]]
+    if not downloaded:
+        return False
+    # Times are in whole seconds, so equal can mean later.
+    return not last or bool(last["error"]) or last["updated_at"] <= max(downloaded)
+
+
+def main(argv=None) -> int:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--season", help="default: the latest season in the database")
+    p.add_argument("--season-type", action="append", help="default: every part of the season in the database")
+    p.add_argument("--db")
+    a = p.parse_args(argv)
+    con = db.connect(a.db)
+    if not con.execute("SELECT 1 FROM sqlite_master WHERE name = 'team_games'").fetchone():
+        print("No game logs in the database. Run nbastats.update first.")
+        return 1
+    season = a.season or con.execute("SELECT MAX(SEASON) FROM team_games").fetchone()[0]
+    types = a.season_type or [r[0] for r in con.execute(
+        "SELECT DISTINCT SEASON_TYPE FROM team_games WHERE SEASON = ?", (season,))]
+    results = [run(con, season, st, lambda m: print(m, flush=True)) for st in types]
+    return 0 if all(results) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

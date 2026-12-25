@@ -1,6 +1,6 @@
 import pytest
 
-from nbastats import db
+from nbastats import calculate, db
 from nbastats.datasets import build_catalog
 from nbastats.validate import BOX_SCORE, main, validate
 
@@ -28,6 +28,11 @@ def con(tmp_path):
                   [[t, t % 2, 1 - t % 2] for t in range(1, 31)], S, ST, {})
     db.save_slice(c, "team_base_totals", ["TEAM_ID", "PTS"],
                   [[t, 100 if t % 2 else 80] for t in range(1, 31)], S, ST, {})
+    db.save_slice(c, "calc_team", ["TEAM_ID", "W", "L", "PTS"],
+                  [[t, t % 2, 1 - t % 2, 100 if t % 2 else 80] for t in range(1, 31)], S, ST, {})
+    db.save_slice(c, "calc_player", ["PLAYER_ID", "GP", "PTS"],
+                  [[10 * t + i, 1, 50 if t % 2 else 40] for t in range(1, 31) for i in (0, 1)], S, ST, {})
+    db.set_status(c, calculate.STATUS, S, ST, 15)
     have = {"team_games": 30, "player_games": 60, "standings": 30, "team_base_totals": 30}
     for d in build_catalog(list(range(1, 31))):
         db.set_status(c, d.key, S, ST, 15, have.get(d.key, 0))
@@ -49,6 +54,15 @@ def test_good_data_passes(con, tmp_path):
     ("UPDATE team_games SET PTS = 101 WHERE TEAM_ID = 1", "impossible shooting"),
     ("UPDATE player_games SET GAME_ID = 77 WHERE TEAM_ID = 1", "not in team_games"),
     ("DELETE FROM team_base_totals WHERE TEAM_ID > 10", "team_base_totals: 10 rows, but 30 were downloaded"),
+    ("DELETE FROM dataset_status WHERE dataset = 'calculated_stats'", "never calculated"),
+    ("UPDATE dataset_status SET error = 'boom' WHERE dataset = 'calculated_stats'", "calculated stats: boom"),
+    ("UPDATE dataset_status SET games = 14 WHERE dataset = 'calculated_stats'", "calculated stats: out of date"),
+    ("UPDATE calc_team SET PTS = 1 WHERE TEAM_ID = 3", "calc_team: team 3"),
+    ("DELETE FROM calc_team WHERE TEAM_ID = 3", "calc_team: team 3"),
+    ("UPDATE calc_player SET GP = 2 WHERE PLAYER_ID = 10", "calc_player: 1 players"),
+    ("DELETE FROM calc_player WHERE PLAYER_ID IN (10, 11)", "calc_player: 2 players"),
+    ("INSERT INTO calc_player (SEASON, SEASON_TYPE, PLAYER_ID, GP) VALUES ('2026-27', 'Regular Season', 5, 1)",
+     "calc_player: 1 players"),
     ("UPDATE player_games SET AST = 5 WHERE PLAYER_ID = 10", "do not add up to the team in ['AST']"),
     ("DELETE FROM player_games WHERE TEAM_ID = 1", "do not add up"),
     ("UPDATE standings SET WINS = 9 WHERE TEAMID = 1", "9-0 in the standings"),
@@ -80,16 +94,28 @@ def test_live_games_are_ignored(con):
 
 def test_playoffs_need_no_standings_and_fewer_teams(con):
     with con:
-        for t in ("team_games", "player_games", "team_base_totals", "dataset_status"):
+        for t in ("team_games", "player_games", "team_base_totals", "calc_team", "calc_player", "dataset_status"):
             con.execute(f"UPDATE {t} SET SEASON_TYPE = 'Playoffs'")
         con.execute("DELETE FROM standings")
         con.execute("DELETE FROM dataset_status WHERE dataset = 'standings'")
         for t in ("team_games", "player_games", "team_base_totals"):
             con.execute(f"DELETE FROM {t} WHERE TEAM_ID > 16")
+        con.execute("DELETE FROM calc_team WHERE TEAM_ID > 16")
+        con.execute("DELETE FROM calc_player WHERE PLAYER_ID > 169")
         con.execute("UPDATE dataset_status SET games = 8")
         for t, n in (("team_games", 16), ("player_games", 32), ("team_base_totals", 16)):
             con.execute("UPDATE dataset_status SET row_count = ? WHERE dataset = ?", (n, t))
     assert validate(con, S, "Playoffs") == ([], [])
+
+
+def test_rows_are_counted_per_dataset_in_shared_tables(con):
+    a, b = [d for d in build_catalog([1]) if d.table == "team_play_types"][:2]
+    for d in (a, b):
+        db.save_slice(con, d.table, ["TEAM_ID"], [[1], [2]], S, ST, d.const)
+        db.set_status(con, d.key, S, ST, 15, 2)
+    assert validate(con, S, ST) == ([], [])
+    db.save_slice(con, b.table, ["TEAM_ID"], [[1]], S, ST, b.const)
+    assert validate(con, S, ST) == ([f"{b.key}: 1 rows, but 2 were downloaded"], [])
 
 
 def test_wrong_path_is_reported_and_creates_nothing(tmp_path, capsys):

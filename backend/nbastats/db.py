@@ -30,25 +30,34 @@ def q(name: str) -> str:
 def save_slice(con, table: str, columns: list[str], rows: list, season: str, season_type: str,
                const: dict) -> int:
     """Atomically replace one season/season_type/const slice of a table."""
+    return save_slices(con, [(table, columns, rows, const)], season, season_type)
+
+
+def save_slices(con, slices: list[tuple], season: str, season_type: str) -> int:
+    """Atomically replace several (table, columns, rows, const) slices: all of them or none."""
+    with con:
+        con.execute("BEGIN")
+        return sum(_replace_slice(con, *s, season, season_type) for s in slices)
+
+
+def _replace_slice(con, table, columns, rows, const, season, season_type) -> int:
     # Ranks are dropped: they are cheap to compute and would double the table width.
     fixed = {"SEASON": season, "SEASON_TYPE": season_type, **const}
     keep = [i for i, c in enumerate(columns) if not c.endswith("_RANK") and c not in fixed]
     names = list(fixed) + [columns[i] for i in keep]
     values = [list(fixed.values()) + [r[i] for i in keep] for r in rows]
-    with con:
-        con.execute("BEGIN")
-        have = [r["name"] for r in con.execute(f"PRAGMA table_info({q(table)})")]
-        if not have:
-            con.execute(f"CREATE TABLE {q(table)} ({', '.join(q(n) for n in names)})")
-            con.execute(f"CREATE INDEX {q('ix_' + table)} ON {q(table)} ({', '.join(q(n) for n in fixed)})")
-        for n in names:
-            if have and n not in have:
-                con.execute(f"ALTER TABLE {q(table)} ADD COLUMN {q(n)}")
-        where = " AND ".join(f"{q(n)} = ?" for n in fixed)
-        con.execute(f"DELETE FROM {q(table)} WHERE {where}", list(fixed.values()))
-        con.executemany(
-            f"INSERT INTO {q(table)} ({', '.join(q(n) for n in names)}) VALUES ({', '.join('?' * len(names))})",
-            values)
+    have = [r["name"] for r in con.execute(f"PRAGMA table_info({q(table)})")]
+    if not have:
+        con.execute(f"CREATE TABLE {q(table)} ({', '.join(q(n) for n in names)})")
+        con.execute(f"CREATE INDEX {q('ix_' + table)} ON {q(table)} ({', '.join(q(n) for n in fixed)})")
+    for n in names:
+        if have and n not in have:
+            con.execute(f"ALTER TABLE {q(table)} ADD COLUMN {q(n)}")
+    where = " AND ".join(f"{q(n)} = ?" for n in fixed)
+    con.execute(f"DELETE FROM {q(table)} WHERE {where}", list(fixed.values()))
+    con.executemany(
+        f"INSERT INTO {q(table)} ({', '.join(q(n) for n in names)}) VALUES ({', '.join('?' * len(names))})",
+        values)
     return len(values)
 
 
