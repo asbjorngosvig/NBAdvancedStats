@@ -1,17 +1,35 @@
 import type { ReactNode } from "react"
-import { tierOf, TIERS } from "../lib/tiers"
+import { Link } from "react-router"
+import type { Stat } from "../lib/api"
+import { ordinal } from "../lib/format"
+import { tierOf, tierOfRating, TIERS } from "../lib/tiers"
 
 const SIZES = { small: "h-6 w-7 text-[12px]", big: "h-14 w-14 text-[24px]" }
 
-/** The badge with the letter. Its bottom is pointed, like a pennant. */
-export function TierBadge({ percentile, why, size = "small" }: { percentile: number | null | undefined; why: string; size?: keyof typeof SIZES }) {
-  const tier = tierOf(percentile)
-  if (!tier) return <span className="text-soft" title="No tier: too few minutes">–</span>
+/** The badge with the letter, from the overall rating. Its bottom is pointed, like a pennant. */
+export function TierBadge({ rating, size = "small" }: { rating: number | null | undefined; size?: keyof typeof SIZES }) {
+  const tier = tierOfRating(rating)
+  if (!tier) return <span className="text-soft" title="No rating: too few minutes">–</span>
   return (
-    <span title={`${tier.name} tier. ${why}`} style={{ background: tier.color, color: tier.from ? "#14121f" : "var(--on-tier-d)", clipPath: "polygon(0 0, 100% 0, 100% 78%, 50% 100%, 0 78%)" }}
+    <span title={`${tier.name} tier, overall rating ${Math.round(rating!)} of 100`}
+      style={{ background: tier.color, color: tier.from ? "#14121f" : "var(--on-tier-d)", clipPath: "polygon(0 0, 100% 0, 100% 78%, 50% 100%, 0 78%)" }}
       className={`inline-flex shrink-0 items-center justify-center rounded-t-[4px] pb-0.5 leading-none font-extrabold ${SIZES[size]}`}>
       {tier.name}
     </span>
+  )
+}
+
+/** The badge and the number behind it, for the top of a page. */
+export function OverallRating({ stat }: { stat: Stat | undefined }) {
+  if (stat?.value == null) return null
+  return (
+    <Link to="/ratings" className="group flex items-center gap-3" title="Several stats combined into one number from 0 to 100, where 50 is average">
+      <TierBadge size="big" rating={stat.value} />
+      <span className="leading-tight">
+        <strong className="block text-[26px] leading-none tabular-nums">{Math.round(stat.value)}</strong>
+        <span className="text-[12px] whitespace-nowrap text-soft group-hover:underline">{stat.rank ? `Rating, ${ordinal(stat.rank)} of ${stat.of}` : "Rating"}</span>
+      </span>
+    </Link>
   )
 }
 
@@ -25,15 +43,17 @@ export function Rated({ percentile, always = false, children }: { percentile: nu
   return tier.from === 0 ? <span className="text-soft">{children}</span> : <>{children}</>
 }
 
+/** What the colours of single stats mean. */
 export function TierLegend() {
   return (
-    <ul aria-label="Tiers" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-soft">
+    <ul aria-label="Colours of the stats" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-soft">
       {TIERS.map((t, i) => (
         <li key={t.name} className="flex items-center gap-1.5">
           <span aria-hidden className="size-2.5 rounded-[3px]" style={{ background: t.color }} />
           <strong className="text-ink">{t.name}</strong> {t.from ? `top ${100 - t.from}%` : `bottom ${TIERS[i - 1].from}%`}
         </li>
       ))}
+      <li className="ml-auto"><Link to="/ratings" className="underline hover:text-ink">How badges and ratings work</Link></li>
     </ul>
   )
 }

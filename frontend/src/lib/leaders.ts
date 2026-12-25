@@ -2,12 +2,12 @@ import type { Kind, Row } from "./api"
 import { CATEGORIES, columnsOf, statName, type Column, type Mode } from "./stats"
 
 const BOARDS: Record<Kind, [string, string, string][]> = { // category, stat, title
-  players: [["overview", "PTS", "Points"], ["overview", "REB", "Rebounds"], ["overview", "AST", "Assists"],
-    ["impact", "BPM", "Box Plus/Minus"], ["impact", "VORP", "Value over replacement"], ["impact", "WS", "Win Shares"],
+  players: [["overview", "RATING", "Overall rating"], ["overview", "PTS", "Points"], ["overview", "REB", "Rebounds"], ["overview", "AST", "Assists"],
+    ["impact", "BPM", "Box Plus/Minus"], ["impact", "VORP", "Value over replacement"],
     ["shooting", "TS_PCT", "True shooting"], ["shooting", "FG3M", "Threes made"], ["shooting", "FG3_PCT", "Three-point percentage"],
     ["overview", "STL", "Steals"], ["overview", "BLK", "Blocks"], ["shooting", "FT_PCT", "Free throw percentage"]],
-  teams: [["overview", "NETRTG", "Net rating"], ["overview", "ORTG", "Offense"], ["overview", "DRTG", "Defense"],
-    ["strength", "SRS", "Simple Rating System"], ["strength", "SOS", "Hardest schedule"], ["overview", "PACE", "Fastest pace"],
+  teams: [["overview", "RATING", "Overall rating"], ["overview", "NETRTG", "Net rating"], ["overview", "ORTG", "Offense"], ["overview", "DRTG", "Defense"],
+    ["strength", "SOS", "Hardest schedule"], ["overview", "PACE", "Fastest pace"],
     ["shooting", "EFG_PCT", "Shooting"], ["shooting", "FG3M", "Threes made"], ["playmaking", "AST", "Assists"],
     ["rebounding", "OREB_PCT", "Offensive rebounding"], ["rebounding", "DREB_PCT", "Defensive rebounding"], ["factors", "TOV_PCT", "Taking care of the ball"]],
 }

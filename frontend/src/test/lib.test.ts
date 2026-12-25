@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs"
+import { PARTS } from "../pages/RatingsPage"
 import { describe, expect, it, vi } from "vitest"
 import { clearAnswers, load, type Kind } from "../lib/api"
 import { addDays, addMonths, gameDay, isDay, monthGrid, showDay } from "../lib/dates"
@@ -5,7 +7,7 @@ import { format, ordinal } from "../lib/format"
 import { HEADLINE, perGame, PROFILE } from "../lib/profile"
 import { CATEGORIES, columnsOf, formatOf, groupsNeeded, MODES_FOR, statName } from "../lib/stats"
 import { boardsFor, leaders } from "../lib/leaders"
-import { TIER_STAT, tierOf } from "../lib/tiers"
+import { RATING, tierOf, tierOfRating } from "../lib/tiers"
 import groups from "./groups.json"
 
 describe("numbers", () => {
@@ -26,6 +28,20 @@ it("puts percentiles in tiers", () => {
   expect([100, 96.5, 96.4, 90, 89.4, 70, 40, 15, 14.4, 0].map((p) => tierOf(p)?.name))
     .toEqual(["S+", "S+", "S", "S", "A", "A", "B", "C", "D", "D"])
   expect([tierOf(null), tierOf(undefined)]).toEqual([undefined, undefined])
+})
+
+it("puts overall ratings in tiers of their own", () => {
+  expect([100, 84.5, 84.4, 75, 60, 59.4, 40, 20, 19.4, 0].map((r) => tierOfRating(r)?.name))
+    .toEqual(["S+", "S+", "S", "S", "A", "B", "B", "C", "D", "D"])
+  expect(tierOfRating(null)).toBeUndefined()
+})
+
+it("explains the ratings with the weights that are really used", () => {
+  const code = readFileSync("../backend/nbastats/rating.py", "utf8")
+  const weights = (name: string) => [...code.split(`${name} = {`)[1].split("}")[0].matchAll(/"(\w+)": ([\d.]+)/g)].map((m) => [m[1], Number(m[2]) * 100] as const)
+  const real = Object.fromEntries(weights("PLAYER_WEIGHTS"))
+  expect(PARTS[0].parts.map(([w]) => w)).toEqual([real.impact, real.vorp + real.win_shares, real.creation, real.box_score, real.on_off])
+  expect(PARTS[1].parts.map(([w]) => w)).toEqual(weights("TEAM_WEIGHTS").map(([, w]) => w))
 })
 
 describe("leaders", () => {
@@ -97,7 +113,7 @@ describe.each(["players", "teams"] as Kind[])("categories for %s", (kind) => {
       expect(c.title.length, c.title).toBeLessThan(95)
       expect(c.title, c.stat).not.toMatch(/^((Offensive|Defensive) )?(Win Shares|Box Plus|Value over|Player Efficiency|Simple Rating|Assists|Steals|Blocks|Rebounds|Turnovers|Points)$/)
     }
-    expect(offered.calculated).toHaveProperty(TIER_STAT[kind].stat)
+    expect(offered.calculated).toHaveProperty(RATING)
   })
   it("show totals as whole numbers", () => {
     const [points, shooting] = ["PTS", "TS_PCT"].map((stat) => CATEGORIES[kind].flatMap(columnsOf).find((c) => c.stat === stat)!)

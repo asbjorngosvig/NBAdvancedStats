@@ -7,7 +7,7 @@ import { TeamMark } from "../components/TeamMark"
 import { TierLegend } from "../components/Tier"
 import { useApi, useApiAll, type Kind, type Season, type Table } from "../lib/api"
 import { showMoment } from "../lib/dates"
-import { TIER_STAT } from "../lib/tiers"
+import { RATING } from "../lib/tiers"
 import { format, unit } from "../lib/format"
 import { CATEGORIES, columnsOf, formatOf, groupsNeeded, MODES, MODES_FOR, statName, type Mode } from "../lib/stats"
 
@@ -38,7 +38,7 @@ export function StatsPage({ kind }: { kind: Kind }) {
   const { data, error, loading, retry } = useApiAll<Table>(
     // "calculated" comes first, because it decides who is in the table.
     Object.entries({ calculated: [], ...needed }).map(([group, columns]) => {
-      const names = group === "calculated" ? [...new Set([...columns, TIER_STAT[kind].stat])] : columns
+      const names = group === "calculated" ? [...new Set([...columns, RATING])] : columns
       return `/${kind}?group=${group}&columns=${names.join(",")}&${filters}`
     }))
   const teams = useApi<Table>(isPlayers ? "/teams?columns=W" : null)

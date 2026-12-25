@@ -6,7 +6,7 @@ import { Link } from "react-router"
 import type { Kind, Row } from "../lib/api"
 import { format, ordinal, unit } from "../lib/format"
 import { columnsOf, formatOf, statName, type Category, type Column, type Mode } from "../lib/stats"
-import { TIER_STAT } from "../lib/tiers"
+import { RATING } from "../lib/tiers"
 import { TeamMark } from "./TeamMark"
 import { Rated, TierBadge } from "./Tier"
 
@@ -60,7 +60,7 @@ export function StatsTable({ kind, rows, category, mode, sorting, onSort, number
               <th scope="col" className="sticky left-0 z-10 border-b border-line caps bg-raised px-3 py-1.5 text-left">
                 {kind === "players" ? "Player" : "Team"}
               </th>
-              <th scope="col" title={TIER_STAT[kind].why} className="caps border-b border-line px-2 text-center">Tier</th>
+              <th scope="col" title="From the overall rating, which combines several stats" className="caps border-b border-line px-2 text-center">Tier</th>
               {table.getFlatHeaders().map((h) => {
                 const c = h.column.columnDef.meta as Column
                 const direction = h.column.getIsSorted()
@@ -89,7 +89,7 @@ export function StatsTable({ kind, rows, category, mode, sorting, onSort, number
                   </span>
                 </th>
                 <td className="border-b border-line px-2 text-center group-hover:bg-raised">
-                  <TierBadge percentile={row.original.percentiles?.[TIER_STAT[kind].stat]} why={TIER_STAT[kind].why} />
+                  <TierBadge rating={number(row.original, RATING)} />
                 </td>
                 {row.getVisibleCells().map((cell) => {
                   const c = cell.column.columnDef.meta as Column

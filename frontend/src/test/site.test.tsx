@@ -20,7 +20,7 @@ const GAMES = [
 ]
 const stat = (value: number, percentile: number | null) => ({ value, rank: percentile == null ? null : 1, of: 30, percentile })
 const PLAYERS = [
-  { id: 11, name: "Ann Čapek", team_id: 1, team: "T1", position: "G", PTS_PG: 20, PTS_PER36: 21, TOV_PG: 3, PTS: 917, BPM: 5, GP: 30, FG3_PCT: 0.4, percentiles: { PTS_PG: 100, TOV_PG: 0, BPM: 98, GP: 60, FG3_PCT: 70 } },
+  { id: 11, name: "Ann Čapek", team_id: 1, team: "T1", position: "G", PTS_PG: 20, PTS_PER36: 21, TOV_PG: 3, PTS: 917, BPM: 5, RATING: 91.6, GP: 30, FG3_PCT: 0.4, percentiles: { PTS_PG: 100, TOV_PG: 0, BPM: 98, GP: 60, FG3_PCT: 70 } },
   { id: 12, name: "Bo Berg", team_id: 2, team: "T2", position: "C", PTS_PG: 30, PTS_PER36: 19, TOV_PG: 1, BPM: null, FG3_PCT: 1, percentiles: { PTS_PG: 50, TOV_PG: 100 } },
 ]
 const EXTRA = [{ id: 12, name: "Bo Berg", team_id: 2, team: "T2", PASSES_MADE: 50, percentiles: { PASSES_MADE: 90 } }] // 11 is not in it
@@ -49,7 +49,7 @@ function answer(url: string): unknown {
     case "/api/search": return { teams: [], players: PLAYERS.filter((p) => p.name.toLowerCase().includes(q.get("q")!)) }
     case "/api/players/11": return { ...PLAYERS[0], teams_this_season: ["T3", "T1"], age: 25, number: "7", height: "6-8", weight: "230",
       college: "None", country: "Denmark", qualified: true, draft: { year: 2020, round: 1, pick: 3 },
-      stats: { PTS_PG: stat(20, 97), TOV_PG: stat(3, 3), BPM: stat(5, null), FG3_PCT: stat(0.4, 70), BLK_PG: stat(1, null) } }
+      stats: { PTS_PG: stat(20, 97), TOV_PG: stat(3, 3), BPM: stat(5, null), RATING: stat(91.6, 98), FG3_PCT: stat(0.4, 70), BLK_PG: stat(1, null) } }
     case "/api/players/12": return { ...PLAYERS[1], teams_this_season: ["T2"], stats: { PTS_PG: stat(30, 99), TOV_PG: stat(1, 100), BPM: stat(5, 60), FG3_PCT: stat(0.35, 40) } }
     case "/api/players/13": return { ...PLAYERS[1], id: 13, name: "Cy Dahl", teams_this_season: ["T2"], stats: { FG3_PCT: stat(1, null), BLK_PG: stat(2, null) } }
     case "/api/teams/2": return { ...side(2), standing: null, stats: { NETRTG: stat(-3, 20) } }
@@ -130,11 +130,11 @@ it("shows the best in several parts of the game on the front page, and the stand
   expect(asked.filter((u) => u.startsWith("/api/players"))).toEqual([expect.stringContaining("qualified=true")]) // one request for all
 })
 
-it("gives a tier only to players who have a percentile, and shows whole totals", async () => {
+it("gives a tier only to players who have a rating, and shows whole totals", async () => {
   open("/players?mode=total&sort=BPM")
   await waitFor(() => expect(names()).toHaveLength(2))
   expect([cells(/Ann/)[0], cells(/Bo Berg/)[0]]).toEqual(["S+", "–"])
-  expect(cells(/Ann/)[3]).toBe("917")
+  expect(cells(/Ann/).slice(1, 5)).toEqual(["92", "30", "–", "917"])
 })
 
 it("features the best in the chosen stat, or the last when sorted the other way", async () => {
@@ -203,7 +203,7 @@ it("filters by name without accents, and shows percentiles on request", async ()
   open("/players")
   await waitFor(() => expect(names()).toHaveLength(2))
   await userEvent.click(screen.getByLabelText("Show percentiles"))
-  expect(cells(/Ann/)[3]).toBe("20.0100")
+  expect(cells(/Ann/)[4]).toBe("20.0100")
   await userEvent.type(screen.getByLabelText("Filter by name"), "capek")
   expect(names()).toEqual(["Ann Čapek"])
   await userEvent.type(screen.getByLabelText("Filter by name"), "zzz")
@@ -450,9 +450,10 @@ it("ignores nonsense, repeats, unknown players and too many in a comparison", as
   expect(screen.getByRole("region", { name: "Bo Berg" })).toBeTruthy()
 })
 
-it("opens a comparison from a player's page", async () => {
+it("opens a comparison, and the explanation of the rating, from a player's page", async () => {
   open("/players/11")
-  await screen.findByRole("heading", { name: "Ann Čapek", level: 1 })
+  const rating = await screen.findByRole("link", { name: "S+ 92 Rating, 1st of 30" })
+  expect(rating.getAttribute("href")).toBe("/ratings")
   expect(screen.getAllByRole("link", { name: "Compare" }).map((l) => l.getAttribute("href"))).toContain("/compare/players?ids=11")
 })
 

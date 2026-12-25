@@ -1,6 +1,7 @@
 {
  "teams": {
   "calculated": {
+   "RATING": false,
    "GP": false,
    "W": false,
    "L": true,
@@ -676,6 +677,7 @@
  },
  "players": {
   "calculated": {
+   "RATING": false,
    "GP": false,
    "MIN": false,
    "PTS": false,
