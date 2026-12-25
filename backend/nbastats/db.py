@@ -21,13 +21,16 @@ def connect(path: str | Path | None = None, create: bool = True) -> sqlite3.Conn
     return con
 
 
+def readonly_path() -> Path:
+    return Path(os.environ.get("NBA_DB", DEFAULT_PATH)).resolve()
+
+
 def connect_readonly() -> sqlite3.Connection:
-    """For the API: cannot change anything, and all reads see the same version of the data."""
-    path = Path(os.environ.get("NBA_DB", DEFAULT_PATH)).resolve()
+    """For the API: cannot change anything."""
+    path = readonly_path()
     # A request can move between threads, but only one uses the connection at a time.
     con = sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True, timeout=10, check_same_thread=False)
     con.row_factory = sqlite3.Row
-    con.execute("BEGIN")
     return con
 
 

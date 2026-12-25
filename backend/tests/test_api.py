@@ -1,4 +1,5 @@
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from calc_league import make_league, round_robin
@@ -81,6 +82,10 @@ def test_groups(get):
 
 
 @pytest.mark.parametrize("column, lower", [
+    *((c, True) for c in ("L", "TOV", "PF", "BLKA", "TM_TOV_PCT", "E_TOV_PCT", "TOV_PCT", "PCT_TOV", "PCT_PF",
+                          "PCT_BLKA", "DEF_RATING", "E_DEF_RATING", "ADJ_DRTG", "EXPECTED_L", "DEF_RIM_FG_PCT",
+                          "DEF_RIM_FGM", "OPP_EFG_PCT", "OPP_OREB_PCT", "POST_TOUCH_TOV_PCT", "SP_WORK_DEF_RATING")),
+    *((c, False) for c in ("W", "PFD", "PCT_PFD", "PCT_PTS_OFF_TOV", "OPP_PF", "OPP_BLKA", "DREB", "DEF_WS", "ORTG")),
     ("PTS_PG", False), ("DRTG", True), ("TOV_PER36", True), ("OPP_PTS_PG", True), ("OPP_TOV_PG", False),
     ("OPP_TOV_PCT", False), ("DRIVE_TOV", True), ("PTS_OFF_TOV", False), ("OPP_PTS_OFF_TOV", True), ("BPM", False)])
 def test_direction(column, lower):
@@ -128,11 +133,84 @@ def test_shooting_needs_enough_made_shots(get, con):
 def test_ranks_ties_and_percentiles(get):
     def deflections(player):
         return get(f"/players/{player}/stats/hustle")["stats"]["DEFLECTIONS"]
-    # Of the ranked players two share first place; 108 leads but has hardly played.
-    assert deflections(101) == deflections(103) == {"value": 3.0, "rank": 1, "of": 3, "percentile": 100.0}
+    # Of the ranked players two share first place, so one of the two others is worse. 108 has hardly played.
+    assert deflections(101) == deflections(103) == {"value": 3.0, "rank": 1, "of": 3, "percentile": 50.0}
     assert deflections(102) == {"value": 1.0, "rank": 3, "of": 3, "percentile": 0.0}
     assert deflections(108) == {"value": 9.0, "rank": None, "of": 3, "percentile": None}
     assert deflections(104)["rank"] is None
+
+
+def test_tied_for_last_is_the_bottom_percentile(get, con):
+    save(con, "player_hustle", [{"PLAYER_ID": p, "PLAYER_NAME": "x", "DEFLECTIONS": d, "PCT_TOV": t}
+                                for p, d, t in ((101, 5, 0.1), (102, 0, 0.3), (103, 0, 0.3))])
+    stats = get("/players/102/stats/hustle")["stats"]
+    assert stats["DEFLECTIONS"] == {"value": 0, "rank": 2, "of": 3, "percentile": 0.0}
+    assert stats["PCT_TOV"] == {"value": 0.3, "rank": 2, "of": 3, "percentile": 0.0}
+    assert get("/players/101/stats/hustle")["stats"]["PCT_TOV"]["percentile"] == 100.0
+
+
+def test_a_single_ranked_player_has_no_percentile(get, con):
+    save(con, "player_hustle", [{"PLAYER_ID": 101, "PLAYER_NAME": "x", "DEFLECTIONS": 5}])
+    assert get("/players/101/stats/hustle")["stats"]["DEFLECTIONS"] == {
+        "value": 5, "rank": 1, "of": 1, "percentile": None}
+
+
+def test_answers_follow_the_database(get, con, tmp_path, monkeypatch):
+    def deflections():
+        return get("/players/101/stats/hustle")["stats"]["DEFLECTIONS"]
+    assert (deflections()["value"], deflections()["rank"]) == (3.0, 1)
+    with con:
+        con.execute("UPDATE player_hustle SET DEFLECTIONS = 0 WHERE PLAYER_ID = 101")
+    assert (deflections()["value"], deflections()["rank"]) == (0, 3)
+    other = tmp_path / "other.sqlite"  # another file, such as a restored backup
+    con.execute("VACUUM INTO ?", (str(other),))
+    monkeypatch.setenv("NBA_DB", str(other))
+    with sqlite3.connect(other) as c:
+        c.execute("UPDATE player_hustle SET DEFLECTIONS = 7 WHERE PLAYER_ID = 101")
+    c.close()
+    assert deflections()["value"] == 7
+
+
+def test_tables_are_read_once_and_the_cache_is_limited(get, monkeypatch):
+    reads = []
+    original = api.Season.rows
+    monkeypatch.setattr(api.Season, "rows", lambda self, table, *a: reads.append(table) or original(self, table, *a))
+    first = get("/players", sort="PTS_PG")
+    assert get("/players", sort="PTS_PG") == first and reads.count("calc_player") == 1
+    monkeypatch.setattr(api.Cache, "SIZE", 3)
+    monkeypatch.setattr(api, "cache", api.Cache())
+    assert get("/groups") and len(api.cache.entries) <= 3
+    assert get("/players", sort="PTS_PG") == first
+
+
+def test_simultaneous_requests_while_the_data_changes(get, con):
+    def request(_):
+        rows = get("/players", columns="PTS")["rows"]
+        return len(rows), len({r["PTS"] for r in rows})
+    with con:
+        con.execute("UPDATE calc_player SET PTS = 0")
+    with ThreadPoolExecutor(8) as pool:
+        answers = pool.map(request, range(40))
+        for i in range(1, 10):
+            with con:
+                con.execute("UPDATE calc_player SET PTS = ?", (i,))
+        assert set(answers) == {(32, 1)}  # everyone, and never a mix of two versions
+    assert get("/players", columns="PTS")["rows"][0]["PTS"] == 9
+
+
+def test_missing_names(get, con):
+    with con:
+        con.execute("UPDATE players SET PLAYER_FIRST_NAME = NULL WHERE PERSON_ID = 999")
+    save(con, "player_on_off", [{"TEAM_ABBREVIATION": "T1", "VS_PLAYER_ID": 5, "VS_PLAYER_NAME": None, "GP": 1,
+                                 "MIN": 1, "OFF_RATING": 1, "DEF_RATING": 1, "NET_RATING": 0}],
+         const={"TEAM_ID": 1, "COURT_STATUS": "On"})
+    assert get("/players/999")["name"] == "Jones"
+    assert get("/teams/1/on-off")["rows"][0]["name"] == ""
+
+
+def test_games_without_calculated_stats_give_an_empty_table(get, con):
+    db.set_status(con, "team_games", S, "Playoffs", 1, 1)
+    assert get("/players", season_type="Playoffs", sort="BPM")["rows"] == []
 
 
 def test_team_page(get, con):
@@ -235,6 +313,12 @@ def test_database_problems_give_a_clean_error(monkeypatch, tmp_path, capsys):
     assert not (tmp_path / "missing.sqlite").exists()
 
 
+def test_damaged_database(monkeypatch, tmp_path):
+    (tmp_path / "bad.sqlite").write_bytes(b"this is not a database" * 100)
+    monkeypatch.setenv("NBA_DB", str(tmp_path / "bad.sqlite"))
+    assert TestClient(api.app, raise_server_exceptions=False).get("/api/teams").status_code == 503
+
+
 def test_empty_database(monkeypatch, tmp_path):
     monkeypatch.setenv("NBA_DB", str(tmp_path / "empty.sqlite"))
     db.connect().close()
@@ -251,8 +335,8 @@ def test_api_connection_cannot_write(con):
 
 
 def test_one_request_sees_one_version_of_the_data(con):
-    reader = db.connect_readonly()
-    count = "SELECT COUNT(*) FROM calc_team"
+    request = api.Database()
+    reader, count = request.con, "SELECT COUNT(*) FROM calc_team"
     assert reader.execute(count).fetchone()[0] == 4
     with con:
         con.execute("DELETE FROM calc_team")

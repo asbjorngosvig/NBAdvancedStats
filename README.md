@@ -98,6 +98,7 @@ It uses the latest season in the database and every part of it, unless you pass 
 ### API
 
 Start the API on http://localhost:8000. It needs a database, and only reads from it.
+Tables stay in memory until the database changes.
 
 ```powershell
 .venv\Scripts\python -m uvicorn nbastats.api:app --reload
