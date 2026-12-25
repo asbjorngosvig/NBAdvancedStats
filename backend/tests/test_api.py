@@ -1,5 +1,8 @@
+import os
+import shutil
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 
 import pytest
 from calc_league import make_league, round_robin
@@ -169,6 +172,68 @@ def test_answers_follow_the_database(get, con, tmp_path, monkeypatch):
         c.execute("UPDATE player_hustle SET DEFLECTIONS = 7 WHERE PLAYER_ID = 101")
     c.close()
     assert deflections()["value"] == 7
+
+
+@pytest.mark.parametrize("put", [shutil.copyfile, os.replace])
+def test_replacing_the_database_file(monkeypatch, tmp_path, put):
+    path, client = tmp_path / "live.sqlite", TestClient(api.app)
+    monkeypatch.setenv("NBA_DB", str(path))
+
+    def write(file, name):
+        con = db.connect(file)
+        save(con, "calc_team", [{"TEAM_ID": 1, "TEAM_NAME": name, "TEAM_ABBREVIATION": "T", "PTS": 1}])
+        db.set_status(con, "team_games", S, ST, 1, 1)
+        con.close()
+
+    def name():
+        return client.get("/api/teams").json()["rows"][0]["name"]
+
+    write(path, "first")
+    assert name() == "first"
+    write(path, "saved")
+    assert name() == "saved"
+    shutil.copyfile(path, tmp_path / "backup.sqlite")  # the main file alone is a complete backup
+    write(tmp_path / "new.sqlite", "other")
+    put(tmp_path / "new.sqlite", path)
+    assert name() == "other"
+    write(path, "later")
+    assert name() == "later"
+    put(tmp_path / "backup.sqlite", path)
+    assert name() == "saved"
+
+
+def test_save_between_the_version_check_and_reading(con, monkeypatch):
+    def points(season):
+        return {r["PTS"] for table in ("calc_team", "calc_player") for r in season.table(table)}
+
+    def save_first():
+        monkeypatch.undo()
+        monkeypatch.setenv("NBA_DB", path)
+        version = db.file_version()
+        with con:
+            con.execute("UPDATE calc_team SET PTS = 5")
+            con.execute("UPDATE calc_player SET PTS = 5")
+        return version
+    path = os.environ["NBA_DB"]
+    with closing(api.Database()) as before:
+        api.Season(before, S, ST).table("calc_team")  # now in the cache
+    monkeypatch.setattr(db, "file_version", save_first)
+    with closing(api.Database()) as after:
+        assert points(api.Season(after, S, ST)) == {5}  # the cached team table is not mixed in
+
+
+def test_database_that_never_stops_changing(get, monkeypatch):
+    versions = iter(range(10**6))
+    monkeypatch.setattr(db, "file_version", lambda: next(versions))
+    assert get("/players/101")["stats"]["PTS"]["rank"]
+
+
+def test_recovers_after_a_wrong_path(get, monkeypatch, tmp_path):
+    path = os.environ["NBA_DB"]
+    monkeypatch.setenv("NBA_DB", str(tmp_path))
+    get("/teams", 503)
+    monkeypatch.setenv("NBA_DB", path)
+    assert get("/teams")["total"] == 4
 
 
 def test_tables_are_read_once_and_the_cache_is_limited(get, monkeypatch):

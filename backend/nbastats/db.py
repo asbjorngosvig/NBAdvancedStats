@@ -29,9 +29,31 @@ def connect_readonly() -> sqlite3.Connection:
     """For the API: cannot change anything."""
     path = readonly_path()
     # A request can move between threads, but only one uses the connection at a time.
-    con = sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True, timeout=10, check_same_thread=False)
+    con = sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True, timeout=5, check_same_thread=False)
     con.row_factory = sqlite3.Row
     return con
+
+
+def file_version() -> tuple:
+    """Changes whenever something is saved or the database file is replaced.
+
+    Only looks at the files: a connection kept open for this would stop SQLite from tidying up its
+    -wal file, which then gets mixed up with a database put in the same place.
+    """
+    path = readonly_path()
+    stat = path.stat()
+    version = (path, stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns)
+    try:
+        wal = os.stat(f"{path}-wal")  # recent changes that are not in the main file yet
+        if wal.st_size:
+            version += (wal.st_ino, wal.st_size, wal.st_mtime_ns)
+            # File times are too coarse for quick saves. This header counts and checksums them:
+            # https://www.sqlite.org/walformat.html#the_wal_index_header
+            with open(f"{path}-shm", "rb") as index:
+                version += (index.read(48),)
+    except OSError:
+        pass  # no -wal or -shm file, which is normal
+    return version
 
 
 def now() -> str:

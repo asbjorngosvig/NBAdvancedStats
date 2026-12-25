@@ -85,24 +85,12 @@ class Cache:
 
     def __init__(self):
         self.lock, self.entries = threading.RLock(), OrderedDict()
-        self.version = self.file = self.watcher = None
-        self.opened = 0
+        self.version = None
 
-    def database_version(self) -> tuple:
-        """Changes whenever another program saves something, or puts a new file in place."""
-        with self.lock:
-            path = db.readonly_path()
-            stat = path.stat()
-            file = (path, stat.st_dev, stat.st_ino)
-            if file != self.file:
-                if self.watcher:
-                    self.watcher.close()
-                self.watcher, self.file, self.opened = db.connect_readonly(), file, self.opened + 1
-            # Only comparable within one connection, which is why the watcher stays open.
-            return self.opened, self.watcher.execute("PRAGMA data_version").fetchone()[0]
-
-    def get(self, version: tuple, key: tuple, load):
+    def get(self, version: tuple | None, key: tuple, load):
         """The lock is held while loading, so simultaneous requests do the work only once."""
+        if version is None:
+            return load()
         with self.lock:
             if version != self.version:
                 self.entries.clear()
@@ -122,18 +110,21 @@ class Database:
     """One request's view of the database. Everything it reads is from the same version."""
 
     def __init__(self):
-        while True:
-            self.version = cache.database_version()
+        for _ in range(5):
+            self.version = db.file_version()
             self.con = db.connect_readonly()
             try:
                 self.con.execute("BEGIN")
                 self.con.execute("SELECT 1 FROM sqlite_master").fetchone()  # fixes the version that is read
-                if cache.database_version() == self.version:
+                if db.file_version() == self.version:
                     return
             except BaseException:
                 self.con.close()
                 raise
             self.con.close()  # something was saved in between
+        # Saved to all the time: still one consistent version, but unknown which, so do not share it.
+        self.version, self.con = None, db.connect_readonly()
+        self.con.execute("BEGIN")
 
     def close(self):
         self.con.close()
