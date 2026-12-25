@@ -85,7 +85,7 @@ export function ComparePage({ kind }: { kind: Kind }) {
               </div>
               {[...PLAYED[kind], ...PROFILE[kind]].map((part) => (
                 <Fragment key={part.name}>
-                  <h2 className="caps px-4 pt-5 pb-1.5">{part.name}</h2>
+                  <div role="row"><div role="columnheader" aria-colspan={chosen.length + 1}><h2 className="caps px-4 pt-5 pb-1.5">{part.name}</h2></div></div>
                   {part.columns.map((c) => {
                     const best = bestOf(chosen.map((d) => d.stats), c)
                     return (

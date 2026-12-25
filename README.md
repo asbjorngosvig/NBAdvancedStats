@@ -203,8 +203,8 @@ every push and on GitHub for every branch. Tests use fake data and cannot reach 
 The browser tests open the finished website in the Chrome that is installed, with a made-up league
 (`backend/tests/demo.py`). They check that every page fits screens from phone to desktop, is
 accessible in dark and light mode and gives no errors, the most important ways to use the site, and
-that it survives a "monkey" that clicks around at random. A failure leaves a recording in
-`frontend/test-results`. To look at the made-up league yourself, run `python tests/demo.py 8000` in
+that it survives a "monkey" that clicks around at random. A failure leaves a picture in
+`frontend/test-results`, and on GitHub also a recording. To look at the made-up league yourself, run `python tests/demo.py 8000` in
 `backend/` and the website as usual.
 
 GitHub also looks for weaknesses in the code and in the packages, on every change to `main` and
@@ -239,8 +239,9 @@ failed, incomplete or outdated datasets. It exits with code 1 if the data has er
 | `frontend/src/lib/` | Loading from the API, dates, number formats, tiers, team colours |
 | `frontend/src/components/`, `frontend/src/pages/` | The parts of the site and its pages |
 | `frontend/src/test/` | Website tests. `groups.json` lists the stats the API really offers, and where low is good |
+| `frontend/browser/` | Tests of the finished website in Chrome, with the made-up league in `backend/tests/demo.py` |
 | `data/` | The database, not in git |
-| `.github/workflows/`, `.githooks/` | Automatic checks on GitHub and before pushes |
+| `.github/`, `.githooks/` | Automatic checks on GitHub and before pushes, and suggested package updates |
 | `.claude/launch.json` | Lets the Claude app start the API and the website |
 | `CLAUDE.md`, `.claude/agents/qa.md` | Workflow rules and the QA reviewer |
 

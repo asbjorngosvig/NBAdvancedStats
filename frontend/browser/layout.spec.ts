@@ -21,9 +21,10 @@ for (const path of PAGES) {
     for (const theme of ["dark", "light"]) {
       await page.evaluate((t) => localStorage.setItem("theme", t), theme)
       await ready(page, path)
-      const { violations } = await new AxeBuilder({ page })
-        // A day in the bar shows "Tue 22" and is called "Tuesday, December 22, 3 games", which says more.
-        .disableRules("label-content-name-mismatch").analyze()
+      const all = new AxeBuilder({ page })
+      // Only the colours differ in light mode. A day in the bar shows "Tue 22" and is called
+      // "Tuesday, December 22, 3 games", which says more.
+      const { violations } = await (theme === "dark" ? all.disableRules("label-content-name-mismatch") : all.withRules("color-contrast")).analyze()
       expect.soft(violations.map((v) => `${v.id}: ${v.help} ${v.nodes.slice(0, 3)
         .map((n) => `${n.target} ${n.any[0]?.message ?? ""}`).join(" | ")}`), theme).toEqual([])
     }
