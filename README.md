@@ -155,9 +155,14 @@ to the API and answer every other unknown address with `index.html`.
 
 | Address | Contents |
 |---|---|
-| `/players`, `/teams` | Tables divided into categories, coloured by percentile. The address holds the category, sorting and filters, so a view can be shared |
+| `/` | Search, the best players and teams, and the top of the standings |
+| `/players`, `/teams` | Tables divided into categories, with tiers from S+ to D. The address holds the category, sorting and filters, so a view can be shared |
 | `/players/{id}`, `/teams/{id}` | Percentiles, games, shot zones, play types, on/off, and for teams lineups and players |
 | `/standings`, `/games` | Both conferences, and a week of games |
+
+Tiers are percentiles as letters: S+ is the top 3%, S the top 10%, A the top 30%, B the top 60%,
+C the top 85% and D the rest. The badge next to a player comes from BPM, and that of a team from its
+net rating adjusted for opponents.
 
 The bar at the top shows the games of any day, with a calendar to choose it.
 
@@ -198,7 +203,7 @@ failed, incomplete or outdated datasets. It exits with code 1 if the data has er
 | `backend/check.py` | Runs all code checks, also for the website |
 | `backend/tests/` | Tests |
 | `frontend/src/lib/stats.ts` | The categories and columns of the stats tables |
-| `frontend/src/lib/` | Loading from the API, dates, number formats, team colours |
+| `frontend/src/lib/` | Loading from the API, dates, number formats, tiers, team colours |
 | `frontend/src/components/`, `frontend/src/pages/` | The parts of the site and its pages |
 | `frontend/src/test/` | Website tests. `groups.json` lists the stats the API really offers, and where low is good |
 | `data/` | The database, not in git |

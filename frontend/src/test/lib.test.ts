@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from "vitest"
 import { clearAnswers, load, type Kind } from "../lib/api"
 import { addDays, addMonths, gameDay, isDay, monthGrid, showDay } from "../lib/dates"
-import { format, ordinal, tint } from "../lib/format"
+import { format, ordinal } from "../lib/format"
 import { HEADLINE, perGame, PROFILE } from "../lib/profile"
 import { CATEGORIES, columnsOf, formatOf, groupsNeeded, MODES_FOR, statName } from "../lib/stats"
+import { TIER_STAT, tierOf } from "../lib/tiers"
 import groups from "./groups.json"
 
 describe("numbers", () => {
@@ -18,13 +19,12 @@ describe("numbers", () => {
     expect([1, 2, 3, 4, 11, 12, 13, 21, 102, 111, 113].map(ordinal))
       .toEqual(["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "102nd", "111th", "113th"])
   })
+})
 
-  it("colours strong warm, weak blue and the middle not at all", () => {
-    expect(tint(100)).toContain("--hot) 40%")
-    expect(tint(0)).toContain("--cold) 40%")
-    expect(tint(80)).toContain("--hot")
-    expect([tint(50), tint(null), tint(undefined)]).toEqual([undefined, undefined, undefined])
-  })
+it("puts percentiles in tiers", () => {
+  expect([100, 96.5, 96.4, 90, 89.4, 70, 40, 15, 14.4, 0].map((p) => tierOf(p)?.name))
+    .toEqual(["S+", "S+", "S", "S", "A", "A", "B", "C", "D", "D"])
+  expect([tierOf(null), tierOf(undefined)]).toEqual([undefined, undefined])
 })
 
 describe("days", () => {
@@ -74,6 +74,14 @@ describe.each(["players", "teams"] as Kind[])("categories for %s", (kind) => {
       else if (/PCT/.test(c.stat)) expect(["share", "fraction"], c.stat).toContain(c.format)
       else expect(c.format, c.stat).not.toBe("percent")
     }
+  })
+  it("explain every stat in a few words, not by spelling out its name", () => {
+    for (const c of CATEGORIES[kind].flatMap(columnsOf)) {
+      expect(c.title.length, c.stat).toBeGreaterThan(8)
+      expect(c.title.length, c.title).toBeLessThan(95)
+      expect(c.title, c.stat).not.toMatch(/^((Offensive|Defensive) )?(Win Shares|Box Plus|Value over|Player Efficiency|Simple Rating|Assists|Steals|Blocks|Rebounds|Turnovers|Points)$/)
+    }
+    expect(offered.calculated).toHaveProperty(TIER_STAT[kind].stat)
   })
   it("show totals as whole numbers", () => {
     const [points, shooting] = ["PTS", "TS_PCT"].map((stat) => CATEGORIES[kind].flatMap(columnsOf).find((c) => c.stat === stat)!)

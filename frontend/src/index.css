@@ -1,40 +1,62 @@
 @import "tailwindcss";
-@import "@fontsource-variable/archivo/wdth.css";
+@import "@fontsource-variable/figtree/index.css";
 
-/* Warm is strong, blue is weak. The same scale is used for every percentile on the site. */
+/* Tiers go from gold (S+) to dim (D). They are the only colours that say how good something is. */
 :root {
-  --ground: #15181d; --surface: #1c2026; --raised: #262b33; --line: #323843;
-  --ink: #eceef1; --soft: #a3abb7; --hot: #e8703a; --cold: #4a8fd8; --mid: #6d7581; --on-hot: #15181d;
+  --ground: #0d0f12; --surface: #15181d; --raised: #1d2128; --line: #272c34;
+  --ink: #eef0f4; --soft: #969eab; --accent: #a9a2ff; --on-accent: #14121f; --live: #58d08d; --bar: #6a7280;
+  --tier-sp: #f2bf49; --tier-s: #b98bf5; --tier-a: #58a9e6; --tier-b: #6f9c92; --tier-c: #757d89; --tier-d: #565d67;
+  --glow-1: #4d3fae; --glow-2: #8a5a1c; --glow: 26%;
   color-scheme: dark;
 }
 :root[data-theme="light"] {
-  --ground: #f3f4f6; --surface: #ffffff; --raised: #e9ebef; --line: #d5d9df;
-  --ink: #1a1e24; --soft: #59616d; --hot: #cf5218; --cold: #2b71bd; --mid: #9aa1ac; --on-hot: #ffffff;
+  --ground: #f2f2f6; --surface: #ffffff; --raised: #ecedf2; --line: #dcdee6;
+  --ink: #17191f; --soft: #5b6270; --accent: #5a4fd0; --on-accent: #ffffff; --live: #14804a; --bar: #9097a4;
+  --tier-sp: #c98a06; --tier-s: #a36ee8; --tier-a: #4597d6; --tier-b: #6d9d92; --tier-c: #8b929d; --tier-d: #b3b8c1;
+  --glow-1: #8f86f5; --glow-2: #f0b04a; --glow: 16%;
   color-scheme: light;
 }
 
 @theme inline {
   --color-ground: var(--ground); --color-surface: var(--surface); --color-raised: var(--raised);
   --color-line: var(--line); --color-ink: var(--ink); --color-soft: var(--soft);
-  --color-hot: var(--hot); --color-cold: var(--cold); --color-mid: var(--mid); --color-on-hot: var(--on-hot);
-  --font-sans: "Archivo Variable", system-ui, sans-serif;
+  --color-accent: var(--accent); --color-on-accent: var(--on-accent); --color-live: var(--live);
+  --color-tier-sp: var(--tier-sp);
+  --font-sans: "Figtree Variable", system-ui, sans-serif;
 }
 
 @layer base {
-  body { background: var(--ground); color: var(--ink); font-size: 14px; line-height: 1.45; }
-  h1 { font-size: 28px; line-height: 1.1; font-weight: 750; font-stretch: 115%; text-wrap: balance; }
-  h2 { font-size: 16px; font-weight: 700; font-stretch: 108%; }
+  body { background: var(--ground); color: var(--ink); font-size: 14px; line-height: 1.45; font-weight: 450; }
+  body::before { /* soft light from two sides, like the lamps of an arena */
+    content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background:
+      radial-gradient(48vw 80vh at -6% 42%, color-mix(in oklab, var(--glow-1) var(--glow), transparent), transparent),
+      radial-gradient(44vw 76vh at 106% 74%, color-mix(in oklab, var(--glow-2) var(--glow), transparent), transparent);
+  }
+  h1 { font-size: 26px; line-height: 1.15; font-weight: 750; letter-spacing: -0.015em; text-wrap: balance; }
+  h2 { font-size: 16px; font-weight: 700; letter-spacing: -0.005em; }
   button:not(:disabled), select { cursor: pointer; }
-  :focus-visible { outline: 2px solid var(--hot); outline-offset: 2px; border-radius: 3px; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
   table { font-variant-numeric: tabular-nums lining-nums; }
+  * { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 }
 
-@utility narrow { font-stretch: 82%; }
+@utility wrap { width: 100%; max-width: 1240px; margin-inline: auto; padding-inline: 16px; }
 @utility panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+@utility caps { font-size: 11.5px; font-weight: 650; letter-spacing: 0.05em; text-transform: uppercase; color: var(--soft); }
 @utility control {
-  height: 34px; padding: 0 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
-  &:hover:not(:disabled) { border-color: var(--mid); }
-  &:disabled { opacity: 0.4; }
+  height: 34px; padding: 0 12px; background: var(--raised); border: 1px solid transparent; border-radius: 6px; font-weight: 550;
+  &:hover:not(:disabled) { border-color: var(--bar); }
+}
+/* The line under the chosen tab, with a little light around it */
+@utility tab {
+  position: relative; padding: 11px 2px; font-weight: 600; white-space: nowrap; color: var(--soft);
+  &:hover { color: var(--ink); }
+  &:is([aria-selected="true"], [aria-current="page"]) { color: var(--ink); }
+  &:is([aria-selected="true"], [aria-current="page"])::after {
+    content: ""; position: absolute; inset: auto 0 0; height: 2px; border-radius: 2px; background: var(--accent);
+    box-shadow: 0 0 10px 1px color-mix(in oklab, var(--accent) 60%, transparent);
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

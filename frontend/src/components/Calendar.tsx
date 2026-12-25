@@ -25,8 +25,8 @@ export function Calendar({ day, onPick }: { day: string; onPick: (day: string) =
           <button key={d} onClick={() => onPick(d)} aria-pressed={d === day}
             aria-label={`${showDay(d, { month: "long", day: "numeric" })}, ${games[d] ?? 0} games`}
             className={`relative flex h-10 flex-col items-center justify-center rounded-md border leading-tight
-              hover:border-mid ${d === day ? "border-hot" : d === today ? "border-mid" : "border-transparent"}`}
-            style={{ background: games[d] ? `color-mix(in oklab, var(--hot) ${Math.round((games[d] / most) * 34)}%, transparent)` : undefined }}>
+              hover:border-accent ${d === day ? "border-accent" : d === today ? "border-soft" : "border-transparent"}`}
+            style={{ background: games[d] ? `color-mix(in oklab, var(--accent) ${Math.round((games[d] / most) * 38)}%, transparent)` : undefined }}>
             <span className={games[d] ? "font-semibold" : "text-soft"}>{Number(d.slice(8))}</span>
             <span className="text-[11px] text-soft">{games[d] ?? ""}</span>
           </button>

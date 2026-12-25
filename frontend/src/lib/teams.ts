@@ -6,4 +6,4 @@ const COLORS: Record<string, string> = {
   ORL: "#1587d0", PHI: "#2f77c9", PHX: "#e5622b", POR: "#e03a3e", SAC: "#7a50a8", SAS: "#9aa3aa", TOR: "#ce1141",
   UTA: "#7b5ca8", WAS: "#d5394f",
 }
-export const teamColor = (team: string | null | undefined) => COLORS[team ?? ""] ?? "var(--mid)"
+export const teamColor = (team: string | null | undefined) => COLORS[team ?? ""] ?? "var(--bar)"

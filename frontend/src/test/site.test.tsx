@@ -20,7 +20,7 @@ const GAMES = [
 ]
 const stat = (value: number, percentile: number | null) => ({ value, rank: percentile == null ? null : 1, of: 30, percentile })
 const PLAYERS = [
-  { id: 11, name: "Ann Čapek", team_id: 1, team: "T1", position: "G", PTS_PG: 20, PTS_PER36: 21, TOV_PG: 3, BPM: 5, percentiles: { PTS_PG: 100, TOV_PG: 0 } },
+  { id: 11, name: "Ann Čapek", team_id: 1, team: "T1", position: "G", PTS_PG: 20, PTS_PER36: 21, TOV_PG: 3, PTS: 917, BPM: 5, percentiles: { PTS_PG: 100, TOV_PG: 0, BPM: 98 } },
   { id: 12, name: "Bo Berg", team_id: 2, team: "T2", position: "C", PTS_PG: 30, PTS_PER36: 19, TOV_PG: 1, BPM: null, percentiles: { PTS_PG: 50, TOV_PG: 100 } },
 ]
 const EXTRA = [{ id: 12, name: "Bo Berg", team_id: 2, team: "T2", PASSES_MADE: 50, percentiles: { PASSES_MADE: 90 } }] // 11 is not in it
@@ -94,7 +94,7 @@ beforeEach(() => {
 afterEach(cleanup)
 
 it("sorts the player table, with the best first and missing values last", async () => {
-  open("/")
+  open("/players")
   await waitFor(() => expect(names()).toEqual(["Bo Berg", "Ann Čapek"])) // points
   await userEvent.click(screen.getByRole("button", { name: /^TOV/ })) // few turnovers are good
   expect(names()).toEqual(["Bo Berg", "Ann Čapek"])
@@ -107,6 +107,29 @@ it("sorts the player table, with the best first and missing values last", async 
   expect(names()).toEqual(["Ann Čapek", "Bo Berg"])
 })
 
+it("shows the best, their tier and the standings on the front page", async () => {
+  open("/")
+  expect(await screen.findByRole("link", { name: /Ann Čapek S\+ \+5\.0/ })).toBeTruthy()
+  expect(await screen.findByRole("link", { name: /1 T1 Team 1 9-6/ })).toBeTruthy()
+  await userEvent.click(screen.getByRole("tab", { name: "West" }))
+  expect(screen.getByRole("link", { name: /1 T2 Team 2 9-6/ })).toBeTruthy()
+  expect(asked.find((u) => u.startsWith("/api/players"))).toContain("qualified=true")
+})
+
+it("gives a tier only to players who have a percentile, and shows whole totals", async () => {
+  open("/players?mode=total&sort=BPM")
+  await waitFor(() => expect(names()).toHaveLength(2))
+  expect([cells(/Ann/)[0], cells(/Bo Berg/)[0]]).toEqual(["S+", "–"])
+  expect(cells(/Ann/)[3]).toBe("917")
+})
+
+it("features the best in the chosen stat, or the last when sorted the other way", async () => {
+  open("/players")
+  expect((await screen.findByRole("link", { name: /Best in PTS/ })).textContent).toContain("Bo Berg30.0")
+  await userEvent.click(screen.getByRole("button", { name: /^PTS/ }))
+  expect(screen.getByRole("link", { name: /Last in PTS/ }).textContent).toContain("Ann Čapek20.0")
+})
+
 it("lists the best defense first, although its number is the lowest", async () => {
   open("/teams?view=defense")
   await waitFor(() => expect(names()).toEqual(["Team 2", "Team 1"]))
@@ -116,7 +139,7 @@ it("opens a shared address with its category, mode, sorting and filters", async 
   open("/players?view=scoring&mode=36&sort=PTS&order=asc&position=G&all=1&team=1")
   await waitFor(() => expect(names()).toEqual(["Ann Čapek"]))
   expect(screen.getByRole("tab", { name: "Scoring" }).getAttribute("aria-selected")).toBe("true")
-  expect(cells(/Ann/)[0]).toBe("21.0")
+  expect(cells(/Ann/)[1]).toBe("21.0")
   const table = asked.find((u) => u.startsWith("/api/players?group=calculated"))!
   expect(table).toContain("PTS_PER36")
   expect(table).toContain("team_id=1&position=G")
@@ -132,15 +155,15 @@ it("ignores nonsense in the address", async () => {
 it("joins groups of stats, and keeps players who are missing from one", async () => {
   open("/players?view=playmaking&sort=PASSES_MADE")
   await waitFor(() => expect(names()).toEqual(["Bo Berg", "Ann Čapek"]))
-  const passes = screen.getAllByTitle(/^Passes made/).filter((c) => c.tagName === "TD").map((c) => c.title)
-  expect(passes).toEqual(["Passes made: 50.0, 90th percentile", "Passes made: –"])
+  const passes = screen.getAllByTitle(/Passes made to teammates/).filter((c) => c.tagName === "TD").map((c) => c.title)
+  expect(passes).toEqual(["Passes 50.0, 90th percentile\nPasses made to teammates", "Passes –\nPasses made to teammates"])
 })
 
 it("filters by name without accents, and shows percentiles on request", async () => {
   open("/players")
   await waitFor(() => expect(names()).toHaveLength(2))
   await userEvent.click(screen.getByLabelText("Show percentiles"))
-  expect(cells(/Ann/)[2]).toBe("20.0100")
+  expect(cells(/Ann/)[3]).toBe("20.0100")
   await userEvent.type(screen.getByLabelText("Filter by name"), "capek")
   expect(names()).toEqual(["Ann Čapek"])
   await userEvent.type(screen.getByLabelText("Filter by name"), "zzz")
@@ -223,12 +246,12 @@ it("shows a player", async () => {
   expect(cells(/Dec 21/).slice(0, 4)).toEqual(["T1 @ T3", "L", "30", "10"])
 })
 
-it("makes strong bars warm and weak bars blue", async () => {
+it("gives the bars the colour of their tier", async () => {
   open("/players/11")
   await screen.findByRole("heading", { name: "Ann Čapek" }, { timeout: 5000 })
   const bar = (title: RegExp) => screen.getAllByTitle(title).find((e) => e.tagName === "LI")!.querySelector<HTMLElement>(".grow-bar")!.style
-  expect([bar(/^Points:/).width, bar(/^Points:/).background]).toEqual(["97%", expect.stringContaining("--hot")])
-  expect([bar(/^Turnovers:/).width, bar(/^Turnovers:/).background]).toEqual(["3%", expect.stringContaining("--cold")])
+  expect([bar(/^Points scored/).width, bar(/^Points scored/).background]).toEqual(["97%", "var(--tier-sp)"])
+  expect([bar(/^Times the ball was lost/).width, bar(/^Times the ball was lost/).background]).toEqual(["3%", "var(--tier-d)"])
 })
 
 it.each(["/players/11", "/teams/1"])("says which parts of %s could not be loaded, and tries them again", async (path) => {

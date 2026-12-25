@@ -1,19 +1,23 @@
 import { useEffect, useMemo, useState } from "react"
-import { useSearchParams } from "react-router"
-import { Failed, Loading, usePageTitle } from "../components/Page"
+import { Link, useSearchParams } from "react-router"
+import { Failed, Loading, PageHead, usePageTitle } from "../components/Page"
 import { join, StatsTable } from "../components/StatsTable"
+import { TeamMark } from "../components/TeamMark"
+import { TierLegend } from "../components/Tier"
 import { useApi, useApiAll, type Kind, type Season, type Table } from "../lib/api"
 import { showMoment } from "../lib/dates"
-import { CATEGORIES, columnsOf, groupsNeeded, MODES, MODES_FOR, type Mode } from "../lib/stats"
+import { TIER_STAT } from "../lib/tiers"
+import { format, unit } from "../lib/format"
+import { CATEGORIES, columnsOf, formatOf, groupsNeeded, MODES, MODES_FOR, statName, type Mode } from "../lib/stats"
 
 function Choices<T extends string>({ label, options, value, onChange }: {
   label: string; options: [T, string][]; value: T; onChange: (v: T) => void
 }) {
   return (
-    <div role="group" aria-label={label} className="flex h-[34px] overflow-hidden rounded-md border border-line bg-surface">
+    <div role="group" aria-label={label} className="flex h-[34px] overflow-hidden rounded-md bg-raised p-0.5">
       {options.map(([id, name]) => (
         <button key={id} aria-pressed={id === value} onClick={() => onChange(id)}
-          className={`px-3 whitespace-nowrap -outline-offset-2 ${id === value ? "bg-raised font-semibold" : "text-soft hover:text-ink"}`}>
+          className={`rounded px-2.5 font-semibold whitespace-nowrap -outline-offset-2 ${id === value ? "bg-accent text-on-accent" : "text-soft hover:text-ink"}`}>
           {name}
         </button>
       ))}
@@ -44,10 +48,13 @@ export function StatsPage({ kind }: { kind: Kind }) {
   if (isPlayers && !everyone) filters.set("qualified", "true")
   if (/^\d+$/.test(team)) filters.set("team_id", team)
   if (/^[GFC]$/.test(position)) filters.set("position", position)
+  const needed: Record<string, string[]> = groupsNeeded(category, mode)
   const { data, error, loading, retry } = useApiAll<Table>(
     // "calculated" comes first, because it decides who is in the table.
-    Object.entries({ calculated: [] as string[], ...groupsNeeded(category, mode) })
-      .map(([group, columns]) => `/${kind}?group=${group}&columns=${columns.join(",")}&${filters}`))
+    Object.entries({ calculated: [], ...needed }).map(([group, columns]) => {
+      const names = group === "calculated" ? [...new Set([...columns, TIER_STAT[kind].stat])] : columns
+      return `/${kind}?group=${group}&columns=${names.join(",")}&${filters}`
+    }))
   const teams = useApi<Table>(isPlayers ? "/teams?columns=W" : null)
   const status = useApi<{ seasons: Season[] }>("/status")
   const season = status.data?.seasons.find((s) => s.season === data?.[0].season && s.season_type === data[0].season_type)
@@ -59,24 +66,33 @@ export function StatsPage({ kind }: { kind: Kind }) {
     return all.filter((r) => words.every((w) => plain(`${r.name} ${r.team}`).includes(w)))
   }, [data, name])
   useEffect(() => setName(""), [kind])
+  const first = useMemo(() => {
+    const stat = statName(sorted, mode), sign = sorting[0].desc ? -1 : 1
+    const known = rows.filter((r) => typeof r[stat] === "number")
+    return known.length ? known.reduce((a, b) => (sign * ((b[stat] as number) - (a[stat] as number)) < 0 ? b : a)) : undefined
+  }, [rows, sorted, mode, sorting[0].desc])
 
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
-        <h1>{isPlayers ? "Player stats" : "Team stats"}</h1>
-        {season && <p className="text-soft">
-          {season.season} {season.season_type.toLowerCase()}, {season.games} games. Updated {showMoment(season.updated_at)}
-        </p>}
-      </div>
-      <div role="tablist" aria-label="Category" className="mb-3 flex gap-5 overflow-x-auto overflow-y-hidden border-b border-line">
-        {CATEGORIES[kind].map((c) => (
-          <button key={c.id} role="tab" aria-selected={c === category} onClick={() => set({ view: c.id, sort: null, order: null })}
-            className={`border-b-2 py-2 text-[15px] font-semibold whitespace-nowrap ${c === category ? "border-hot" : "border-transparent text-soft hover:text-ink"}`}>
-            {c.name}
-          </button>
-        ))}
-      </div>
-      <div className="mb-3 flex flex-wrap items-center gap-2">
+      <PageHead title={isPlayers ? "Player stats" : "Team stats"}
+        text={season && `${season.season} ${season.season_type.toLowerCase()} after ${season.games} games. Updated ${showMoment(season.updated_at)}.`}
+        feature={first && (
+          <Link to={`/${kind}/${first.id}`} title={sorted.title} className="group text-right">
+            <span className="caps block">{sorting[0].desc === !sorted.low ? "Best" : "Last"} in {sorted.label}</span>
+            <span className="mt-1 flex items-center gap-2.5">
+              <TeamMark team={first.team} />
+              <span className="font-semibold group-hover:underline">{first.name}</span>
+              <strong className="text-[22px] leading-none tabular-nums">{format(first[statName(sorted, mode)], formatOf(sorted, mode))}{unit(sorted.format)}</strong>
+            </span>
+          </Link>
+        )}
+        tabs={<div role="tablist" aria-label="Category" className="flex gap-6">
+          {CATEGORIES[kind].map((c) => (
+            <button key={c.id} role="tab" aria-selected={c === category} className="tab" onClick={() => set({ view: c.id, sort: null, order: null })}>{c.name}</button>
+          ))}
+        </div>} />
+      <div className="panel overflow-hidden">
+      <div className="flex flex-wrap items-center gap-2 border-b border-line p-3">
         <input className="control w-44 placeholder:text-soft" type="search" value={name} onChange={(e) => setName(e.target.value)}
           placeholder={isPlayers ? "Filter by name" : "Filter by team"} aria-label={isPlayers ? "Filter by name" : "Filter by team"} />
         <Choices<Mode> label="Box score numbers" options={MODES_FOR[kind].map((m) => [m, MODES[m].label])} value={mode}
@@ -89,15 +105,14 @@ export function StatsPage({ kind }: { kind: Kind }) {
             {teams.data?.rows.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
           <label className="flex items-center gap-2 px-1" title="Regulars average at least 10 minutes per team game. Only they get percentiles.">
-            <input type="checkbox" className="size-4 accent-(--hot)" checked={!everyone} onChange={(e) => set({ all: e.target.checked ? null : "1" })} />
+            <input type="checkbox" className="size-4 accent-(--accent)" checked={!everyone} onChange={(e) => set({ all: e.target.checked ? null : "1" })} />
             Regulars only
           </label>
         </>}
         <label className="flex items-center gap-2 px-1">
-          <input type="checkbox" className="size-4 accent-(--hot)" checked={numbers} onChange={(e) => setNumbers(e.target.checked)} />
+          <input type="checkbox" className="size-4 accent-(--accent)" checked={numbers} onChange={(e) => setNumbers(e.target.checked)} />
           Show percentiles
         </label>
-        <Legend />
       </div>
       {error ? <Failed error={error} retry={retry} missing="There are no stats for this part of the season yet." />
         : !data || (loading && !rows.length && !name) ? <Loading />
@@ -105,19 +120,10 @@ export function StatsPage({ kind }: { kind: Kind }) {
             <StatsTable key={kind} kind={kind} rows={rows} category={category} mode={mode} sorting={sorting} numbers={numbers}
               onSort={([s]) => set({ sort: s.id, order: s.desc ? "desc" : "asc" })} />
           </div>}
+        <div className="border-t border-line px-4 py-3"><TierLegend /></div>
+      </div>
     </>
   )
 }
 
 const plain = (text: string) => text.toLowerCase().normalize("NFKD").replace(/đ/g, "d").replace(/[^a-z0-9 ]/g, "")
-
-function Legend() {
-  return (
-    <span className="ml-auto flex items-center gap-2 text-[13px] text-soft">
-      Weaker
-      <span aria-hidden className="h-2.5 w-28 rounded-sm" style={{ background:
-        "linear-gradient(90deg, color-mix(in oklab, var(--cold) 60%, var(--ground)), var(--raised), color-mix(in oklab, var(--hot) 60%, var(--ground)))" }} />
-      Stronger than others
-    </span>
-  )
-}

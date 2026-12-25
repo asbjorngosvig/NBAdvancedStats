@@ -1,9 +1,10 @@
 import { Link } from "react-router"
 import { useApi, type Kind, type Stats } from "../lib/api"
 import { showDay } from "../lib/dates"
-import { format, tint } from "../lib/format"
+import { format } from "../lib/format"
 import { Panel, PanelFailed } from "./Page"
 import { SmallTable } from "./SmallTable"
+import { Rated } from "./Tier"
 
 export type GameRow = { GAME_ID: string; GAME_DATE: string; MATCHUP: string; WL: string | null } & Record<string, number | string | null>
 type PlayType = { PLAY_TYPE: string; TYPE_GROUPING: string; TEAM_ID: number; TEAM_ABBREVIATION: string; PERCENTILE: number | null; POSS: number | null; POSS_PCT: number | null; PPP: number | null; EFG_PCT: number | null }
@@ -20,7 +21,7 @@ export function GameLog({ rows, kind }: { rows: GameRow[]; kind: Kind }) {
   const whole = (r: GameRow, c: string) => format(r[c], "whole")
   const shots = (r: GameRow, made: string, tried: string) => `${whole(r, made)}-${whole(r, tried)}`
   return (
-    <Panel title="Game log" className="mb-6" note={`${rows.length} games`}>
+    <Panel title="Game log" className="mt-4" note={`${rows.length} games`}>
       <SmallTable tall label="Game log" head={["Date", "Game", "", ...(kind === "players" ? ["MIN"] : []), "PTS", "REB", "AST", "STL", "BLK", "TOV", "FG", "3P", "FT", "+/−"]}
         rows={rows.map((r) => ({ key: `${r.GAME_ID}`, cells: [
           showDay(r.GAME_DATE, { month: "short", day: "numeric" }), r.MATCHUP,
@@ -41,11 +42,10 @@ export function PlayTypes({ kind, id }: { kind: Kind; id: string }) {
   const teams = new Set(rows.map((r) => r.TEAM_ID)).size
   return (
     <Panel title="Play types on offense" note="Per game">
-      <SmallTable label="Play types" head={["Play", "Share%", "Poss", { name: "PTS/poss", title: "Points per possession, coloured by percentile" }, "eFG%"]}
+      <SmallTable label="Play types" head={["Play", "Share%", "Poss", { name: "PTS/poss", title: "Points per possession" }, "eFG%"]}
         rows={rows.map((r) => ({ key: `${r.PLAY_TYPE}-${r.TEAM_ID}`,
           cells: [(TITLES[r.PLAY_TYPE] ?? r.PLAY_TYPE) + (teams > 1 ? ` (${r.TEAM_ABBREVIATION})` : ""),
-            format(r.POSS_PCT, "share"), format(r.POSS, "one"), format(r.PPP, "two"), format(r.EFG_PCT, "share")],
-          tints: [undefined, undefined, undefined, r.PERCENTILE == null ? undefined : tint(r.PERCENTILE * 100)],
+            format(r.POSS_PCT, "share"), format(r.POSS, "one"), <Rated always percentile={r.PERCENTILE == null ? null : r.PERCENTILE * 100}>{format(r.PPP, "two")}</Rated>, format(r.EFG_PCT, "share")],
         }))} />
     </Panel>
   )
@@ -62,12 +62,11 @@ export function ShotZones({ kind, id }: { kind: Kind; id: string }) {
   if (!data || !total) return null
   return (
     <Panel title="Shot zones" note="This season">
-      <SmallTable label="Shot zones" head={["Zone", "Share%", "FGM", "FGA", { name: "FG%", title: "Coloured by percentile" }]}
+      <SmallTable label="Shot zones" head={["Zone", "Share%", "FGM", "FGA", "FG%"]}
         rows={ZONES.map(([zone, name], i) => {
           const pct = data.stats[`${zone}_FG_PCT`]
-          return { key: zone, tints: [undefined, undefined, undefined, undefined, attempts[i] ? tint(pct?.percentile) : undefined],
-            cells: [name, format(attempts[i] / total, "share"), format(data.stats[`${zone}_FGM`]?.value, "whole"),
-              format(attempts[i], "whole"), attempts[i] ? format(pct?.value, "share") : "–"] }
+          return { key: zone, cells: [name, format(attempts[i] / total, "share"), format(data.stats[`${zone}_FGM`]?.value, "whole"),
+              format(attempts[i], "whole"), attempts[i] ? <Rated always percentile={pct?.percentile}>{format(pct?.value, "share")}</Rated> : "–"] }
         })} />
     </Panel>
   )

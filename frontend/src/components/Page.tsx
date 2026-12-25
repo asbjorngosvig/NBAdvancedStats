@@ -7,11 +7,26 @@ export function usePageTitle(title?: string) {
   }, [title])
 }
 
-export function Page({ title, children }: { title: string; children: ReactNode }) {
+/** The panel at the top of a page: title, a short text, something to feature on the right, and tabs along the bottom. */
+export function PageHead({ title, text, feature, tabs, edge }: {
+  title: ReactNode; text?: ReactNode; feature?: ReactNode; tabs?: ReactNode; edge?: string
+}) {
+  return (
+    <header className="panel mb-4 overflow-hidden" style={edge ? { backgroundImage: `linear-gradient(100deg, color-mix(in oklab, ${edge} 26%, transparent), transparent 46%)` } : undefined}>
+      <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 px-5 py-5 sm:px-7">
+        <div className="min-w-0 max-w-[720px] flex-1 basis-[200px]"><h1>{title}</h1>{text && <div className="mt-1.5 text-soft">{text}</div>}</div>
+        {feature}
+      </div>
+      {tabs && <div className="flex gap-6 overflow-x-auto overflow-y-hidden border-t border-line px-5 sm:px-7">{tabs}</div>}
+    </header>
+  )
+}
+
+export function Page({ title, text, children }: { title: string; text?: ReactNode; children: ReactNode }) {
   usePageTitle(title)
   return (
     <>
-      <h1 className="mb-4">{title}</h1>
+      <PageHead title={title} text={text} />
       {children}
     </>
   )
@@ -36,7 +51,7 @@ export function Failed({ error, retry, missing }: { error: Error; retry: () => v
 export function PanelFailed({ title, error, retry }: { title: string; error: Error; retry: () => void }) {
   if (isMissing(error)) return null
   return (
-    <Panel title={title} className="mb-6">
+    <Panel title={title}>
       <p role="alert" className="flex flex-wrap items-center gap-3 text-soft">
         This part could not be loaded. <button className="control text-ink" onClick={retry}>Try again</button>
       </p>

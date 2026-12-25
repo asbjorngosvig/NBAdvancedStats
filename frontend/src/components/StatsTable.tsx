@@ -4,9 +4,11 @@ import {
 import { useMemo, useState } from "react"
 import { Link } from "react-router"
 import type { Kind, Row } from "../lib/api"
-import { format, ordinal, tint, unit } from "../lib/format"
+import { format, ordinal, unit } from "../lib/format"
 import { columnsOf, formatOf, statName, type Category, type Column, type Mode } from "../lib/stats"
+import { TIER_STAT } from "../lib/tiers"
 import { TeamMark } from "./TeamMark"
+import { Rated, TierBadge } from "./Tier"
 
 const PAGE = 100
 
@@ -40,19 +42,21 @@ export function StatsTable({ kind, rows, category, mode, sorting, onSort, number
   const edge = (stat: string) => (starts.has(stat) ? "border-l border-line" : "")
   return (
     <>
-      <div className="panel max-h-[calc(100vh-120px)] min-h-[320px] overflow-auto" tabIndex={0} role="region" aria-label={`${category.name} stats`}>
+      <div className="max-h-[calc(100vh-90px)] min-h-[320px] overflow-auto" tabIndex={0} role="region" aria-label={`${category.name} stats`}>
         <table className="w-full border-separate border-spacing-0">
           <thead className="sticky top-0 z-20 bg-raised">
-            <tr className="text-[12px] text-soft">
-              <td colSpan={1} className="sticky left-0 z-10 bg-raised" />
+            <tr className="caps">
+              <td className="sticky left-0 z-10 bg-raised" />
+              <td />
               {category.sections.map((s) => (
-                <th key={s.name} scope="colgroup" colSpan={s.columns.length} className="border-l border-line px-2.5 pt-2 text-left font-medium whitespace-nowrap">{s.name}</th>
+                <th key={s.name} scope="colgroup" colSpan={s.columns.length} className="border-l border-line px-2.5 pt-2.5 text-left whitespace-nowrap">{s.name}</th>
               ))}
             </tr>
             <tr>
-              <th scope="col" className="sticky left-0 z-10 border-b border-line bg-raised px-3 py-1.5 text-left font-semibold">
+              <th scope="col" className="sticky left-0 z-10 border-b border-line caps bg-raised px-3 py-1.5 text-left">
                 {kind === "players" ? "Player" : "Team"}
               </th>
+              <th scope="col" title={TIER_STAT[kind].why} className="caps border-b border-line px-2 text-center">Tier</th>
               {table.getFlatHeaders().map((h) => {
                 const c = h.column.columnDef.meta as Column
                 const direction = h.column.getIsSorted()
@@ -60,7 +64,7 @@ export function StatsTable({ kind, rows, category, mode, sorting, onSort, number
                   <th key={h.id} scope="col" aria-sort={direction ? (direction === "asc" ? "ascending" : "descending") : undefined}
                     className={`border-b border-line p-0 ${edge(c.stat)}`}>
                     <button title={c.title} onClick={h.column.getToggleSortingHandler()}
-                      className={`flex w-full items-center justify-end gap-1 px-2.5 py-1.5 font-semibold whitespace-nowrap narrow hover:text-hot ${direction ? "text-hot" : ""}`}>
+                      className={`flex w-full items-center justify-end gap-1 px-2.5 py-2 text-[12.5px] font-semibold whitespace-nowrap hover:text-ink ${direction ? "text-accent" : "text-soft"}`}>
                       {flexRender(h.column.columnDef.header, h.getContext())}
                       <span aria-hidden className="w-2 text-[10px]">{direction ? (direction === "asc" ? "▲" : "▼") : ""}</span>
                     </button>
@@ -72,25 +76,25 @@ export function StatsTable({ kind, rows, category, mode, sorting, onSort, number
           <tbody>
             {sorted.slice(0, shown).map((row, i) => (
               <tr key={row.id} className="group">
-                <th scope="row" className="sticky left-0 z-10 border-b border-line bg-surface px-2 py-1.5 text-left font-normal sm:px-3 whitespace-nowrap group-hover:bg-raised">
+                <th scope="row" className="sticky left-0 z-10 border-b border-line bg-surface px-2 py-2 text-left font-normal sm:px-3 whitespace-nowrap group-hover:bg-raised">
                   <span className="flex items-center gap-2.5">
-                    <span className="w-6 text-right text-[12px] text-soft max-sm:hidden">{i + 1}</span>
+                    <span className="w-6 text-right text-soft tabular-nums max-sm:hidden">{i + 1}</span>
+                    <TeamMark team={row.original.team} />
                     <Link to={`/${kind}/${row.original.id}`} className="max-w-[112px] truncate font-semibold hover:underline sm:max-w-[210px]">{row.original.name}</Link>
-                    <span className="ml-auto flex items-center gap-2 pl-2 text-[12px]">
-                      {kind === "players" && <span className="text-soft max-sm:hidden">{row.original.position}</span>}
-                      <TeamMark team={row.original.team} />
-                    </span>
+                    {kind === "players" && <span className="ml-auto pl-2 text-[12px] text-soft max-sm:hidden">{row.original.position}</span>}
                   </span>
                 </th>
+                <td className="border-b border-line px-2 text-center group-hover:bg-raised">
+                  <TierBadge percentile={row.original.percentiles?.[TIER_STAT[kind].stat]} why={TIER_STAT[kind].why} />
+                </td>
                 {row.getVisibleCells().map((cell) => {
                   const c = cell.column.columnDef.meta as Column
                   const p = row.original.percentiles?.[statName(c, mode)]
                   const text = format(cell.getValue(), formatOf(c, mode))
                   return (
-                    <td key={cell.id} className={`border-b border-line px-2.5 py-1.5 text-right group-hover:bg-raised ${edge(c.stat)}`}
-                      style={{ backgroundColor: c.plain ? undefined : tint(p) }}
-                      title={`${c.title}: ${text}${text === "–" ? "" : unit(c.format)}${p == null ? "" : `, ${ordinal(Math.round(p))} percentile`}`}>
-                      {text}
+                    <td key={cell.id} className={`border-b border-line px-2.5 py-2 text-right group-hover:bg-raised ${edge(c.stat)}`}
+                      title={`${c.label} ${text}${text === "–" ? "" : unit(c.format)}${p == null ? "" : `, ${ordinal(Math.round(p))} percentile`}\n${c.title}`}>
+                      <Rated percentile={c.plain ? null : p} always={!!cell.column.getIsSorted()}>{text}</Rated>
                       {numbers && <span className="block text-[11px] leading-tight text-soft">{p == null ? "–" : Math.round(p)}</span>}
                     </td>
                   )
@@ -102,7 +106,7 @@ export function StatsTable({ kind, rows, category, mode, sorting, onSort, number
         {!rows.length && <p className="px-4 py-16 text-center text-soft">Nobody matches these filters.{kind === "players" && " Players with few minutes only show when “Regulars only” is off."}</p>}
       </div>
       {sorted.length > shown && (
-        <button className="control mx-auto mt-4 block" onClick={() => setShown(sorted.length)}>Show all {sorted.length}</button>
+        <button className="control mx-auto my-3 block" onClick={() => setShown(sorted.length)}>Show all {sorted.length}</button>
       )}
     </>
   )

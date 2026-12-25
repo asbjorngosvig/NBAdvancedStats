@@ -1,12 +1,14 @@
 import { Link, useParams } from "react-router"
-import { Failed, Loading, Panel, PanelFailed, usePageTitle } from "../components/Page"
+import { Failed, Loading, PageHead, Panel, PanelFailed, usePageTitle } from "../components/Page"
 import { Headline, ProfilePanel } from "../components/Profile"
 import { GameLog, OnOff, PlayTypes, ShotZones, type GameRow } from "../components/Sections"
 import { SmallTable } from "../components/SmallTable"
 import { TeamMark } from "../components/TeamMark"
 import { useApi, type Schedule, type Table, type Team } from "../lib/api"
 import { addDays, gameDay, showDay, showTime } from "../lib/dates"
-import { format, ordinal, tint, type Format } from "../lib/format"
+import { format, ordinal, type Format } from "../lib/format"
+import { TIER_STAT } from "../lib/tiers"
+import { Rated, TierBadge } from "../components/Tier"
 import { teamColor } from "../lib/teams"
 
 const ROSTER: [string, string, Format][] = [["GP", "GP", "whole"], ["MIN_PG", "MIN", "one"], ["PTS_PG", "PTS", "one"],
@@ -17,12 +19,12 @@ function Roster({ id }: { id: number }) {
   if (error) return <PanelFailed title="Players" error={error} retry={retry} />
   if (!data?.rows.length) return null
   return (
-    <Panel title="Players" note="Coloured by percentile in the league" className="mb-6">
+    <Panel title="Players" className="mb-4">
       <SmallTable label="Players" head={["Player", ...ROSTER.map(([, label]) => label)]} rows={data.rows.map((r) => ({
         key: r.id,
         cells: [<Link className="font-semibold hover:underline" to={`/players/${r.id}`}>{r.name} <span className="font-normal text-soft">{r.position}</span></Link>,
-          ...ROSTER.map(([c, , as]) => format(r[c], as))],
-        tints: [undefined, undefined, undefined, ...ROSTER.slice(2).map(([c]) => tint(r.percentiles?.[c]))],
+          ...ROSTER.map(([c, , as]) => c === "GP" || c === "MIN_PG" ? format(r[c], as)
+            : <Rated percentile={r.percentiles?.[c]}>{format(r[c], as)}</Rated>)],
       }))} />
     </Panel>
   )
@@ -70,25 +72,24 @@ export function TeamPage() {
   const s = team.standing
   return (
     <>
-      <header className="mb-5 border-l-4 pl-4" style={{ borderColor: teamColor(team.team) }}>
-        <h1>{team.name}</h1>
-        {s && <p className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-soft">
+      <PageHead title={team.name} edge={teamColor(team.team)}
+        feature={<TierBadge size="big" percentile={team.stats.ADJ_NETRTG?.percentile} why={TIER_STAT.teams.why} />}
+        text={s && <p className="flex flex-wrap gap-x-4 gap-y-1">
           <strong className="text-ink">{s.record}</strong>
           <span>{ordinal(s.conference_rank)} in the {s.conference}</span>
           <span>Home {s.home}</span><span>Road {s.road}</span><span>Last ten {s.last_10}</span><span>Streak {s.streak}</span>
-        </p>}
-      </header>
+        </p>} />
       <Headline kind="teams" stats={team.stats} />
       <ProfilePanel kind="teams" stats={team.stats} />
       <Roster id={team.id} />
-      <div className="gap-6 lg:columns-2 [&>*]:mb-6 [&>*]:break-inside-avoid">
+      <div className="gap-4 lg:columns-2 [&>*]:break-inside-avoid [&>*+*]:mt-4">
         <Upcoming id={team.id} />
         <Lineups id={team.id} />
         <OnOff kind="teams" id={id} />
         <PlayTypes kind="teams" id={id} />
         <ShotZones kind="teams" id={id} />
       </div>
-      {games.error && <PanelFailed title="Game log" error={games.error} retry={games.retry} />}
+      {games.error && <div className="mt-4"><PanelFailed title="Game log" error={games.error} retry={games.retry} /></div>}
       {!!games.data?.rows.length && <GameLog rows={games.data.rows} kind="teams" />}
     </>
   )
