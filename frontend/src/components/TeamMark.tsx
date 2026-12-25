@@ -1,12 +1,14 @@
 import { Link } from "react-router"
 import { teamColor } from "../lib/teams"
 
-/** A stripe in the team's colour with its abbreviation, in place of a logo. */
+/** A small tile in the team's colour with its abbreviation, in place of a logo. */
 export function TeamMark({ team, id, className = "" }: { team: string | null | undefined; id?: number | null; className?: string }) {
+  const color = teamColor(team)
   const mark = (
-    <span className={`inline-block border-l-4 pl-1.5 leading-none font-semibold narrow ${className}`} style={{ borderColor: teamColor(team) }}>
+    <span className={`inline-block w-[42px] rounded-[4px] py-1 text-center align-middle text-[12px] leading-none font-bold text-ink ${className}`}
+      style={{ background: `linear-gradient(115deg, color-mix(in oklab, ${color} 50%, var(--surface)), color-mix(in oklab, ${color} 24%, var(--surface)))` }}>
       {team ?? "TBD"}
     </span>
   )
-  return id ? <Link to={`/teams/${id}`} className="inline-block leading-none hover:underline">{mark}</Link> : mark
+  return id ? <Link to={`/teams/${id}`} className="hover:brightness-125">{mark}</Link> : mark
 }

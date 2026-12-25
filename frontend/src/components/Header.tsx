@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Link, NavLink } from "react-router"
+import { Link, NavLink, useLocation } from "react-router"
 import { Search } from "./Search"
 
 const PAGES = [["/players", "Players"], ["/teams", "Teams"], ["/standings", "Standings"], ["/games", "Games"]]
@@ -18,25 +18,30 @@ function ThemeButton() {
   )
 }
 
-export function Header() {
+/** Three steps up, drawn as a rising row of blocks. */
+export function Logo({ className = "size-6" }: { className?: string }) {
   return (
-    <header className="border-b border-line bg-surface">
-      <div className="mx-auto flex max-w-[1480px] flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2 sm:px-6">
-        <Link to="/" className="text-[17px] font-extrabold tracking-tight" style={{ fontStretch: "112%" }}>
-          NB<span className="text-hot">Advanced</span>Stats
-        </Link>
-        <nav aria-label="Main" className="order-last flex w-full gap-5 sm:order-none sm:w-auto">
-          {PAGES.map(([to, name]) => (
-            <NavLink key={to} to={to} className={({ isActive }) =>
-              `border-b-2 py-1.5 font-semibold ${isActive ? "border-hot" : "border-transparent text-soft hover:text-ink"}`}>
-              {name}
-            </NavLink>
-          ))}
-        </nav>
-        <div className="ml-auto flex min-w-0 items-center gap-2 max-sm:w-full">
-          <Search />
-          <ThemeButton />
+    <svg viewBox="0 0 24 24" aria-hidden className={className}>
+      <rect x="1" y="14" width="6.5" height="9" rx="1.5" fill="var(--ink)" />
+      <path d="M8.75 9.5A1.5 1.5 0 0 1 10.25 8h3.5a1.5 1.5 0 0 1 1.5 1.5V23h-6.5z" fill="var(--accent)" />
+      <path d="M16.5 2.5A1.5 1.5 0 0 1 18 1a5 5 0 0 1 5 5v15.500a1.500 1.500 0 0 1-1.500 1.500h-5z" fill="var(--accent)" />
+    </svg>
+  )
+}
+
+export function Header() {
+  const home = useLocation().pathname === "/"
+  return (
+    <header className="border-b border-line">
+      <div className="wrap">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-3">
+          <Link to="/" className="flex items-center gap-2 text-[17px] font-extrabold tracking-tight"><Logo />NBAdvancedStats</Link>
+          <div className={`flex-1 max-sm:order-last max-sm:basis-full ${home ? "max-sm:hidden" : ""}`}>{!home && <Search />}</div>
+          <div className="max-sm:ml-auto"><ThemeButton /></div>
         </div>
+        <nav aria-label="Main" className="flex gap-6 overflow-x-auto">
+          {PAGES.map(([to, name]) => <NavLink key={to} to={to} className="tab">{name}</NavLink>)}
+        </nav>
       </div>
     </header>
   )

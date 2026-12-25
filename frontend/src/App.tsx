@@ -1,9 +1,10 @@
 import { lazy, Suspense, useEffect } from "react"
-import { Navigate, Route, Routes, useLocation } from "react-router"
+import { Route, Routes, useLocation } from "react-router"
 import { GamesBar } from "./components/GamesBar"
 import { Header } from "./components/Header"
 import { Loading, Page } from "./components/Page"
 import { GamesPage } from "./pages/GamesPage"
+import { HomePage } from "./pages/HomePage"
 import { StandingsPage } from "./pages/StandingsPage"
 import { StatsPage } from "./pages/StatsPage"
 import { TeamPage } from "./pages/TeamPage"
@@ -19,10 +20,10 @@ export function App() {
       <a href="#main" className="sr-only focus:not-sr-only">Skip to the stats</a>
       <Header />
       <GamesBar />
-      <main id="main" className="mx-auto w-full max-w-[1480px] px-4 pt-6 pb-16 sm:px-6">
+      <main id="main" className="wrap pt-5 pb-16">
         <Suspense fallback={<Loading />}>
           <Routes>
-            <Route path="/" element={<Navigate to="/players" replace />} />
+            <Route path="/" element={<HomePage />} />
             <Route path="/players" element={<StatsPage key="players" kind="players" />} />
             <Route path="/teams" element={<StatsPage key="teams" kind="teams" />} />
             <Route path="/players/:id" element={<PlayerPage />} />
@@ -33,7 +34,7 @@ export function App() {
           </Routes>
         </Suspense>
       </main>
-      <footer className="border-t border-line px-6 py-6 text-center text-soft">
+      <footer className="px-6 py-8 text-center text-[13px] text-soft">
         Unofficial project, not affiliated with or endorsed by the NBA. Statistics come from{" "}
         <a className="underline" href="https://www.nba.com/stats">NBA.com</a>.
       </footer>

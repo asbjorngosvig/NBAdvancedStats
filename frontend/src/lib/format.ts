@@ -24,11 +24,3 @@ export function ordinal(n: number): string {
   const tail = n % 100 >= 11 && n % 100 <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10]
   return `${n}${tail ?? "th"}`
 }
-
-/** Tint for a percentile: warm above the middle, blue below, nothing around it. */
-export function tint(percentile: number | null | undefined, strength = 40): string | undefined {
-  if (percentile == null) return undefined
-  const away = Math.abs(percentile - 50) / 50
-  const amount = Math.round(away ** 1.4 * strength)
-  return amount < 2 ? undefined : `color-mix(in oklab, var(--${percentile > 50 ? "hot" : "cold"}) ${amount}%, transparent)`
-}

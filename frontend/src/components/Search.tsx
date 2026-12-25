@@ -5,7 +5,7 @@ import { TeamMark } from "./TeamMark"
 
 type Found = { id: number; name: string; team: string | null; position?: string | null }
 
-export function Search() {
+export function Search({ big = false }: { big?: boolean }) {
   const [text, setText] = useState("")
   const [query, setQuery] = useState("")
   const [open, setOpen] = useState(false)
@@ -23,7 +23,7 @@ export function Search() {
   useEffect(() => {
     const focus = (e: KeyboardEvent) => {
       const typing = e.target instanceof HTMLElement && e.target.closest("input, select, textarea")
-      if (e.key === "/" && !typing) { e.preventDefault(); input.current?.focus() }
+      if ((e.key === "/" && !typing) || (e.key === "k" && (e.ctrlKey || e.metaKey))) { e.preventDefault(); input.current?.focus() }
     }
     window.addEventListener("keydown", focus)
     return () => window.removeEventListener("keydown", focus)
@@ -38,20 +38,21 @@ export function Search() {
   }
   const shown = open && !!query && !!data
   return (
-    <div className="relative min-w-0 max-sm:flex-1" onFocus={() => setOpen(true)}
+    <div className="relative w-full min-w-0 text-left" onFocus={() => setOpen(true)}
       onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}>
       <input ref={input} type="search" role="combobox" aria-label="Search for a player or team" aria-expanded={shown}
         aria-controls="found" aria-activedescendant={shown && results[active] ? `found-${active}` : undefined}
-        placeholder="Search  /" value={text} onChange={(e) => setText(e.target.value)}
-        className="control w-full placeholder:text-soft sm:w-64"
+        placeholder="Search player or team" value={text} onChange={(e) => setText(e.target.value)}
+        className={`control w-full pr-16! placeholder:text-soft ${big ? "h-13! border-line! px-5! text-[17px]" : "h-9!"}`}
         onKeyDown={(e) => {
           if (e.key === "Enter") go(results[active]?.to)
           if (e.key === "Escape") { setText(""); input.current?.blur() }
           const step = { ArrowDown: 1, ArrowUp: -1 }[e.key]
           if (step && results.length) { e.preventDefault(); setActive((active + step + results.length) % results.length) }
         }} />
+      <kbd aria-hidden className={`pointer-events-none absolute right-3 rounded bg-ground px-1.5 py-0.5 text-[11px] text-soft max-sm:hidden ${big ? "top-4" : "top-2"}`}>Ctrl+K</kbd>
       {shown && (
-        <ul id="found" role="listbox" className="panel absolute right-0 z-40 mt-1 w-72 max-w-[calc(100vw-32px)] overflow-hidden py-1 shadow-xl">
+        <ul id="found" role="listbox" className="panel absolute inset-x-0 z-40 mt-1 overflow-hidden py-1 shadow-xl">
           {results.map((r, i) => (
             <li key={r.to} id={`found-${i}`} role="option" aria-selected={i === active} onMouseEnter={() => setActive(i)}
               onMouseDown={(e) => { e.preventDefault(); go(r.to) }}

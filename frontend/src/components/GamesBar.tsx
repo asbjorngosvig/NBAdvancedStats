@@ -29,8 +29,8 @@ function Card({ game }: { game: Game }) {
   )
   return (
     <Link to={`/games?day=${game.date}`}
-      className="flex min-w-[118px] shrink-0 flex-col gap-0.5 rounded-md border border-line bg-ground px-2.5 py-1.5 hover:border-mid">
-      <span className={`text-[12px] ${gameState(game) === "In progress" ? "font-semibold text-hot" : "text-soft"}`}>{gameState(game)}</span>
+      className="flex min-w-[112px] shrink-0 flex-col gap-1 rounded-md border border-line bg-surface px-2.5 py-1.5 hover:border-accent">
+      <span className={`text-[12px] ${gameState(game) === "In progress" ? "font-semibold text-live" : "text-soft"}`}>{gameState(game)}</span>
       {line(game.away, game.home)}
       {line(game.home, game.away)}
     </Link>
@@ -64,8 +64,8 @@ export function GamesBar() {
   }, [open])
 
   return (
-    <section aria-label="Games by day" className="border-b border-line bg-surface">
-      <div className="mx-auto flex max-w-[1480px] items-stretch gap-3 px-4 py-2 sm:px-6">
+    <section aria-label="Games by day" className="border-b border-line">
+      <div className="wrap flex items-stretch gap-3 py-2.5">
         <div ref={box} className="relative flex shrink-0 items-center gap-1">
           <button className="control px-2.5" aria-label="Previous day" onClick={() => pick(addDays(day, -1))}>‹</button>
           <button className="control h-[52px] w-[84px] px-0 leading-tight" aria-expanded={open} aria-haspopup="dialog"
@@ -83,7 +83,7 @@ export function GamesBar() {
             </div>
           )}
         </div>
-        <div className="flex min-h-[70px] min-w-0 items-stretch gap-2 overflow-x-auto" tabIndex={0} aria-label="Games">
+        <div className="flex min-h-[78px] min-w-0 items-stretch gap-2 overflow-x-auto" tabIndex={0} aria-label="Games">
           {data?.rows.map((g) => <Card key={g.id} game={g} />)}
           {data?.rows.length === 0 && <p className="self-center text-soft">No games on this day</p>}
           {error && <p className="self-center text-soft">The schedule is not available right now</p>}

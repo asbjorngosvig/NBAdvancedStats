@@ -18,7 +18,7 @@ export default function GameChart({ rows }: { rows: GameRow[] }) {
     return date ? showDay(date, { month: "short", day: "numeric" }) : ""
   }
   return (
-    <Panel title="Game by game" className="mb-6" note={
+    <Panel title="Game by game" className="mb-4" note={
       <span className="flex items-center gap-3">
         Season average {average.toFixed(1)}
         <select className="control text-ink" aria-label="Stat in the chart" value={stat} onChange={(e) => setStat(e.target.value)}>
@@ -40,7 +40,7 @@ export default function GameChart({ rows }: { rows: GameRow[] }) {
                 </div>
               ) : null
             }} />
-            <Bar dataKey="value" fill="var(--mid)" radius={[4, 4, 0, 0]} maxBarSize={24} isAnimationActive={false} />
+            <Bar dataKey="value" fill="var(--bar)" radius={[4, 4, 0, 0]} maxBarSize={24} isAnimationActive={false} />
             <ReferenceLine y={average} stroke="var(--ink)" strokeDasharray="4 4" />
           </BarChart>
         </ResponsiveContainer>
