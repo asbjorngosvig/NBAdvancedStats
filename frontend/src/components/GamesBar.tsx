@@ -59,7 +59,7 @@ function NowOrNext() {
   )
 }
 
-const MARK: Record<string, string> = { final: "var(--bar)", postponed: "var(--line)" } // others are still to be played
+const MARK: Record<string, string> = { final: "var(--bar)", postponed: "var(--soft)" } // others are still to be played
 const SIDE = 3 // days shown on each side of the middle one
 
 /** A week of days, with a mark for every game. A day unfolds its scores, and the month opens a calendar. */
@@ -134,7 +134,7 @@ export function GamesBar() {
                     {d === today ? <strong className="text-accent">Today</strong> : <>{showDay(d, { weekday: "short" })} <strong className="text-ink">{Number(d.slice(8))}</strong></>}
                   </span>
                   <span aria-hidden className="flex h-[5px] gap-px">
-                    {list.map((g) => <span key={g.id} className="w-[2px] rounded-full" style={{ background: MARK[g.status] ?? "var(--accent)" }} />)}
+                    {list.map((g) => <span key={g.id} className={`w-[2px] rounded-full ${g.status === "postponed" ? "h-[2px] self-end" : ""}`} style={{ background: MARK[g.status] ?? "var(--accent)" }} />)}
                   </span>
                 </button>
               {open === "scores" && d === day && ( // here, so that it is next in line for the keyboard
@@ -143,7 +143,7 @@ export function GamesBar() {
                     <strong>{showDay(day, { weekday: "long", month: "long", day: "numeric" })}</strong>
                     {games.length > 0 && <Link to={`/games?day=${day}`} className="text-[13px] text-soft hover:text-ink">Arenas and TV ›</Link>}
                   </p>
-                  {error ? <p className="flex items-center gap-3 px-2 pb-2 text-soft">The schedule is not available right now <button className="control" onClick={retry}>Try again</button></p>
+                  {error ? <p className="flex items-center gap-3 px-2 pb-2 text-soft">The schedule is not available right now <button className="control" onClick={() => { focusOn.current = day; retry() }}>Try again</button></p>
                     : !data ? <p className="px-2 pb-2 text-soft">Loading</p>
                     : !games.length ? <p className="px-2 pb-2 text-soft">No games on this day</p>
                     : <div className="grid max-h-[60vh] grid-cols-1 gap-x-8 overflow-y-auto md:grid-cols-2 lg:grid-cols-3">{games.map((g) => <ScoreLine key={g.id} game={g} />)}</div>}

@@ -223,6 +223,7 @@ it("says so when the stats cannot be loaded, and can try again", async () => {
   expect(screen.getByText("The schedule is not available right now")).toBeTruthy()
   down = false
   await userEvent.click(gamesBar().getByRole("button", { name: "Try again" }))
+  await waitFor(() => expect(document.activeElement?.getAttribute("data-day")).toBe(today)) // the button is gone
   expect(await gamesBar().findByText("No games on this day")).toBeTruthy()
   await userEvent.click(again)
   await waitFor(() => expect(names()).toHaveLength(2))
@@ -300,7 +301,7 @@ it("marks postponed games as neither played nor coming", async () => {
   extraGames = [game(today, { id: "p", status: "postponed" }), game(today, { id: "s" })]
   open("/players")
   const day = await gamesBar().findByRole("button", { name: new RegExp(`${label(today).source}, 2 games$`) })
-  expect([...day.querySelectorAll<HTMLElement>("[style]")].map((m) => m.style.background)).toEqual(["var(--line)", "var(--accent)"])
+  expect([...day.querySelectorAll<HTMLElement>("[style]")].map((m) => m.style.background)).toEqual(["var(--soft)", "var(--accent)"])
 })
 
 it("moves the bar through the season, and chooses a day in the calendar", async () => {
