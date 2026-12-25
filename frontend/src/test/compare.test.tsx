@@ -1,0 +1,92 @@
+import { cleanup, screen, within } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { expect, it } from "vitest"
+import { shortNames } from "../pages/ComparePage"
+import { fake, address, open } from "./site"
+
+const compared = (label: string) => within(screen.getByRole("rowheader", { name: label }).parentElement!).getAllByRole("cell").map((c) => c.textContent)
+
+it("compares players and points out the best, also when low is good", async () => {
+  open("/compare/players?ids=11,12")
+  await screen.findByRole("table", { name: "Comparison" })
+  expect(compared("PTS")).toEqual(["20.0", "30.0 best"])
+  expect(compared("TOV")).toEqual(["3.0", "1.0 best"])
+  expect(compared("BPM")).toEqual(["+5.0", "+5.0"]) // equal, so nobody is best
+  expect(compared("AST")).toEqual(["–", "–"])
+  await userEvent.click(screen.getByRole("button", { name: "Remove Ann Čapek" }))
+  expect(address).toBe("/compare/players?ids=12")
+  expect(await screen.findByText("Add another player to compare with Bo Berg.")).toBeTruthy()
+})
+
+it("adds a player to the comparison with the search, without leaving the page", async () => {
+  open("/compare")
+  expect(await screen.findByText("Add two players to start.")).toBeTruthy()
+  await userEvent.type(screen.getByRole("combobox", { name: "Add a player" }), "ann")
+  await userEvent.click(await screen.findByRole("option", { name: /Ann Čapek/ }))
+  expect(await screen.findByRole("region", { name: "Ann Čapek" })).toBeTruthy()
+  expect(address).toBe("/compare/players?ids=11")
+})
+
+it("does not call a player with too few shots the best", async () => {
+  open("/compare/players?ids=11,12,13")
+  await screen.findByRole("table", { name: "Comparison" })
+  expect(compared("3P%")).toEqual(["40.0% best", "35.0%", "100.0%"])
+  expect(compared("BLK")).toEqual(["1.0", "–", "2.0 best"]) // nobody is ranked, so the highest is
+})
+
+it("adds a player once, and leaves the shortcuts to the main search", async () => {
+  open("/compare?ids=11")
+  await screen.findByRole("region", { name: "Ann Čapek" })
+  await userEvent.keyboard("{Control>}k{/Control}")
+  expect(document.activeElement).toBe(screen.getByRole("combobox", { name: "Search for a player or team" }))
+  await userEvent.type(screen.getByRole("combobox", { name: "Add a player" }), "ann")
+  await userEvent.click(await screen.findByRole("option", { name: /Ann Čapek/ }))
+  expect(address).toBe("/compare/players?ids=11")
+})
+
+it("says so when a comparison cannot be loaded, and can try again", async () => {
+  fake.broken = /players\/12/
+  open("/compare/players?ids=11,12")
+  await screen.findByRole("alert")
+  fake.broken = /^$/
+  await userEvent.click(screen.getByRole("button", { name: "Try again" }))
+  expect(await screen.findByRole("table", { name: "Comparison" })).toBeTruthy()
+})
+
+it("compares teams", async () => {
+  open("/compare/teams?ids=1,2")
+  await screen.findByRole("table", { name: "Comparison" })
+  expect(compared("NET")).toEqual(["+4.2 best", "−3.0"])
+})
+
+it("ignores nonsense, repeats, unknown players and too many in a comparison", async () => {
+  open("/compare/players?ids=11,abc,11,,12")
+  await screen.findByRole("table", { name: "Comparison" })
+  expect(screen.getAllByRole("button", { name: /^Remove/ })).toHaveLength(2)
+  cleanup()
+  fake.asked = []
+  open("/compare/players?ids=11,12,96,97,98") // the last is one too many, and the two before it do not exist
+  expect(await screen.findByText("Someone in this address could not be found, and is left out.")).toBeTruthy()
+  expect(fake.asked.some((u) => u.endsWith("/98"))).toBe(false)
+  expect(compared("PTS")).toEqual(["20.0", "30.0 best"])
+  await userEvent.click(screen.getByRole("button", { name: "Remove Ann Čapek" }))
+  expect(screen.queryByRole("region", { name: "Ann Čapek" })).toBeNull()
+  expect(screen.getByRole("region", { name: "Bo Berg" })).toBeTruthy()
+})
+
+it("opens a comparison, and the explanation of the rating, from a player's page", async () => {
+  open("/players/11")
+  const rating = await screen.findByRole("link", { name: "S+ 92 Rating, 1st of 30" })
+  expect(rating.getAttribute("href")).toBe("/ratings")
+  expect(screen.getAllByRole("link", { name: "Compare" }).map((l) => l.getAttribute("href"))).toContain("/compare/players?ids=11")
+})
+
+it("uses whole names where several share a last name", () => {
+  expect(shortNames(["LeBron James", "Stephen Curry", "Sion James", "Nenê"])).toEqual(["LeBron James", "Curry", "Sion James", "Nenê"])
+})
+
+it("shows how much the compared have played, without calling more playing time best", async () => {
+  open("/compare/players?ids=11,12")
+  const row = (await screen.findByRole("rowheader", { name: "GP" })).closest<HTMLElement>("[role=row]")!
+  expect(within(row).getAllByRole("cell").map((c) => c.textContent)).toEqual(["30", "17"])
+})

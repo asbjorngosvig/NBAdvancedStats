@@ -1,0 +1,59 @@
+import { expect, test } from "./check"
+
+test("quick clicks keep every choice", async ({ page }) => {
+  await page.goto("/players")
+  await page.getByRole("rowheader").first().waitFor()
+  await page.evaluate(() => {
+    const click = (text: string) => [...document.querySelectorAll("button")].find((b) => b.textContent === text)!.click()
+    click("Totals")
+    click("C")
+    click("Impact")
+  })
+  await expect(page).toHaveURL(/mode=total&position=C&view=impact/)
+})
+
+test("search leads to a player, and back keeps the filter of the table", async ({ page }) => {
+  await page.goto("/players")
+  await page.getByLabel("Filter by name").fill("capek")
+  await expect(page).toHaveURL(/q=capek/)
+  await page.getByRole("link", { name: /Čapek/ }).last().click()
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Čapek")
+  await page.goBack()
+  await expect(page.getByLabel("Filter by name")).toHaveValue("capek")
+  await page.keyboard.press("Control+k")
+  await page.keyboard.type("bartolomew") // a letter is missing
+  await expect(page.getByRole("option").first()).toContainText("Bartholomew")
+  await page.keyboard.press("Enter")
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Bartholomew")
+})
+
+test("the bar shows games with the keyboard, and gives the focus back", async ({ page }) => {
+  await page.goto("/standings")
+  const day = page.getByRole("region", { name: "Games by day" }).getByRole("button", { name: /, 3 games/ }).nth(2) // near the middle, so the days stay where they are
+  await day.focus()
+  await page.keyboard.press("Enter")
+  await expect(page.getByRole("group", { name: "Scores" }).getByRole("link")).toHaveCount(4)
+  await page.keyboard.press("Tab")
+  await page.keyboard.press("Escape")
+  await expect(day).toBeFocused()
+})
+
+test("late games have the visitor's own day", async ({ page }) => {
+  await page.goto("/teams/1")
+  // Games start at 0:30 to 2:30 UTC, which is the next day in Copenhagen.
+  const { rows } = await (await page.request.get("/api/schedule?team_id=1&status=scheduled&limit=10")).json()
+  const next = rows.find((g: { start: string }) => Date.parse(g.start) > Date.now())
+  const day = new Date(next.start).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "Europe/Copenhagen" })
+  await expect(page.getByRole("region", { name: "Next games" })).toContainText(day)
+})
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 375, height: 800 }, hasTouch: true })
+
+  test("the menu and the sorted column are in view", async ({ page }) => {
+    await page.goto("/games")
+    await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Games" })).toBeInViewport({ ratio: 0.95 })
+    await page.goto("/players?view=defense&sort=DWS")
+    await expect(page.getByRole("button", { name: /^DWS/ })).toBeInViewport({ ratio: 0.95 })
+  })
+})

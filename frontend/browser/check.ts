@@ -1,0 +1,18 @@
+import { test as base, expect } from "@playwright/test"
+
+/** Every test also fails on an error in the console, a crash, or a request the API could not answer. */
+export const test = base.extend<{ noErrors: void }>({
+  noErrors: [async ({ page }, use) => {
+    const problems: string[] = []
+    page.on("pageerror", (e) => problems.push(`crash: ${e.message}`))
+    page.on("console", (m) => m.type() === "error" && problems.push(`console: ${m.text()}`))
+    page.on("response", (r) => r.status() >= 400 && problems.push(`${r.status()} ${r.url()}`))
+    await use()
+    expect(problems).toEqual([])
+  }, { auto: true }],
+})
+export { expect }
+
+export const PAGES = ["/", "/players", "/players?view=shooting&mode=total", "/teams", "/teams?view=strength", "/players/101", "/teams/1",
+  "/leaders/players", "/leaders/teams", "/compare/players?ids=101,203,305,406", "/compare/teams?ids=1,2", "/standings", "/games",
+  "/ratings", "/glossary"]

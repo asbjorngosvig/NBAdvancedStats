@@ -1,0 +1,104 @@
+// The whole website with a made-up API, shared by the tests of the pages.
+import { cleanup, render, screen, within } from "@testing-library/react"
+import { MemoryRouter, useLocation } from "react-router"
+import { afterEach, beforeAll, beforeEach, vi } from "vitest"
+import { App } from "../App"
+import { clearAnswers, type Game } from "../lib/api"
+import { addDays, gameDay } from "../lib/dates"
+
+export const today = gameDay()
+export const side = (id: number, score: number | null = null) => ({ id, team: `T${id}`, name: `Team ${id}`, score, wins: 9, losses: 6 })
+export const game = (date: string, changes: Partial<Game> = {}): Game => ({
+  id: `g-${date}`, type: "Regular Season", date, start: `${addDays(date, 1)}T00:00:00Z`, status: "scheduled", status_text: "7:00 pm ET",
+  label: null, sub_label: null, series: null, if_necessary: false, arena: "Arena", city: "City", neutral: false, national_tv: null,
+  home: side(1), away: side(2), ...changes,
+})
+export const GAMES = [
+  game(addDays(today, -1), { status: "final", status_text: "Final/OT", home: side(1, 101), away: side(2, 99) }),
+  game(addDays(today, 2)),
+]
+export const stat = (value: number, percentile: number | null) => ({ value, rank: percentile == null ? null : 1, of: 30, percentile })
+export const PLAYERS = [
+  { id: 11, name: "Ann Čapek", team_id: 1, team: "T1", position: "G", PTS_PG: 20, PTS_PER36: 21, TOV_PG: 3, PTS: 917, BPM: 5, RATING: 91.6, GP: 30, FG3_PCT: 0.4, percentiles: { PTS_PG: 100, TOV_PG: 0, BPM: 98, GP: 60, FG3_PCT: 70 } },
+  { id: 12, name: "Bo Berg", team_id: 2, team: "T2", position: "C", PTS_PG: 30, PTS_PER36: 19, TOV_PG: 1, BPM: null, FG3_PCT: 1, percentiles: { PTS_PG: 50, TOV_PG: 100 } },
+]
+const EXTRA = [{ id: 12, name: "Bo Berg", team_id: 2, team: "T2", PASSES_MADE: 50, percentiles: { PASSES_MADE: 90 } }] // 11 is not in it
+/** What the tests can change about the made-up API. */
+export const fake = {
+  asked: [] as string[], down: false, extraGames: [] as Game[],
+  broken: /^$/, // addresses that fail
+}
+
+function answer(url: string): unknown {
+  const { pathname: path, searchParams: q } = new URL(url, "http://site")
+  const season = { season: "2026-27", season_type: "Regular Season" }
+  switch (path) {
+    case "/api/schedule": {
+      const rows = [...GAMES, ...fake.extraGames].filter((g) => g.date >= q.get("start")! && g.date <= q.get("end")! && (!q.get("status") || g.status === q.get("status")))
+        .sort((a, b) => a.start!.localeCompare(b.start!))
+      return { season: "2026-27", total: rows.length, rows }
+    }
+    case "/api/status": return { seasons: [{ ...season, games: 452, updated_at: "2026-12-25T17:00:00Z" }] }
+    case "/api/players": {
+      const rows = q.get("group") && q.get("group") !== "calculated" ? EXTRA : PLAYERS
+      return { ...season, rows: rows.filter((r) => !q.get("position") || ("position" in r && r.position === q.get("position"))) }
+    }
+    case "/api/teams": if (q.get("group") === "track_defense") return { ...season, rows: [1, 2].map((id) => ({ ...side(id), DEF_RIM_FG_PCT: 0.5 + id / 10, percentiles: { DEF_RIM_FG_PCT: 100 * (2 - id) } })) }
+      return { ...season, rows: [{ ...side(1), NETRTG: 4.2, DRTG: 115, W: 9 }, { ...side(2), NETRTG: -3, DRTG: 105, W: 6 }] }
+    case "/api/standings": return { rows: ["East", "West"].map((conference, i) => ({ ...side(i + 1), conference, division: "D",
+      conference_rank: 1, record: "9-6", home: "5-2", road: "4-4", last_10: "6-4", streak: "W 2", games_back: 0 })) }
+    case "/api/search": return { teams: [], players: PLAYERS.filter((p) => p.name.toLowerCase().includes(q.get("q")!)) }
+    case "/api/players/11": return { ...PLAYERS[0], teams_this_season: ["T3", "T1"], age: 25, number: "7", height: "6-8", weight: "230",
+      college: "None", country: "Denmark", qualified: true, draft: { year: 2020, round: 1, pick: 3 },
+      stats: { GP: stat(30, 60), PTS_PG: stat(20, 97), TOV_PG: stat(3, 3), BPM: stat(5, null), RATING: stat(91.6, 98), FG3_PCT: stat(0.4, 70), BLK_PG: stat(1, null) } }
+    case "/api/players/12": return { ...PLAYERS[1], teams_this_season: ["T2"], stats: { GP: stat(17, 20), PTS_PG: stat(30, 99), TOV_PG: stat(1, 100), BPM: stat(5, 60), FG3_PCT: stat(0.35, 40) } }
+    case "/api/players/13": return { ...PLAYERS[1], id: 13, name: "Cy Dahl", teams_this_season: ["T2"], stats: { FG3_PCT: stat(1, null), BLK_PG: stat(2, null) } }
+    case "/api/teams/2": return { ...side(2), standing: null, stats: { NETRTG: stat(-3, 20) } }
+    case "/api/teams/1": return { ...side(1), standing: { conference: "East", conference_rank: 2, record: "9-6", home: "5-2", road: "4-4", last_10: "6-4", streak: "W 2" },
+      stats: { NETRTG: stat(4.2, 80) } }
+    case "/api/players/11/games": case "/api/teams/1/games": return { rows: [
+      { GAME_ID: "2", GAME_DATE: "2026-12-23", MATCHUP: "T1 vs. T2", WL: "W", PTS: 31, MIN: 30, FGM: 10, FGA: 20, PLUS_MINUS: 12 },
+      { GAME_ID: "1", GAME_DATE: "2026-12-21", MATCHUP: "T1 @ T3", WL: "L", PTS: 10, MIN: 30, FGM: 4, FGA: 20, PLUS_MINUS: -8 }] }
+    case "/api/players/11/play-types": case "/api/teams/1/play-types": return { rows: [
+      { PLAY_TYPE: "PRBallHandler", TYPE_GROUPING: "offensive", TEAM_ID: 1, PERCENTILE: 0.9, POSS: 5, POSS_PCT: 0.4, PPP: 1.02, EFG_PCT: 0.5 },
+      { PLAY_TYPE: "Postup", TYPE_GROUPING: "defensive", TEAM_ID: 1, PERCENTILE: 0.1, POSS: 5, POSS_PCT: 0.4, PPP: 0.9, EFG_PCT: 0.5 }] }
+    case "/api/players/11/on-off": case "/api/teams/1/on-off": return { rows: [{ team_id: 1, team: "T1", player_id: 11, name: "Ann Čapek",
+      on: { MIN: 500, NET_RATING: 6 }, off: null, net_difference: null }] }
+    case "/api/players/11/stats/shot_zones": case "/api/teams/1/stats/shot_zones": return { stats: {
+      RESTRICTED_AREA_FGM: stat(30, 50), RESTRICTED_AREA_FGA: stat(60, 50), RESTRICTED_AREA_FG_PCT: stat(0.5, 50),
+      MID_RANGE_FGM: stat(5, 50), MID_RANGE_FGA: stat(20, 50), MID_RANGE_FG_PCT: stat(0.25, 10) } }
+    case "/api/teams/1/lineups": return { rows: [{ GROUP_ID: "a", GROUP_NAME: "A. Čapek - B. Berg", MIN: 44, OFF_RATING: 110, DEF_RATING: 100, NET_RATING: 10 }] }
+  }
+  return undefined
+}
+
+/** The page shown now. */
+export let address = ""
+function Address() {
+  const { pathname, search } = useLocation()
+  address = pathname + search
+  return null
+}
+export const open = (path: string) => render(<MemoryRouter initialEntries={[path]}><App /><Address /></MemoryRouter>)
+export const names = () => within(screen.getByRole("region", { name: /stats$/ })).getAllByRole("rowheader").map((r) => within(r).getByRole("link").textContent)
+export const cells = (name: RegExp) => within(screen.getByRole("row", { name })).getAllByRole("cell").map((c) => c.textContent)
+
+// The charts are slow to load the first time, which should not count as part of a test.
+beforeAll(() => import("../pages/PlayerPage"), 60_000)
+
+beforeEach(() => {
+  clearAnswers()
+  Object.assign(fake, { asked: [], down: false, extraGames: [], broken: /^$/ })
+  window.scrollTo = () => {}
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
+  vi.stubGlobal("fetch", async (url: string) => {
+    fake.asked.push(url)
+    if (url.endsWith("abc")) return new Response("{}", { status: 422 })
+    const fails = fake.down || fake.broken.test(url)
+    const body = fails ? undefined : answer(url)
+    return new Response(JSON.stringify(body ?? {}), { status: fails ? 503 : body ? 200 : 404 })
+  })
+})
+afterEach(cleanup)
+export const label = (day: string) => new RegExp(new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" }))
+export const gamesBar = () => within(screen.getByRole("region", { name: "Games by day" }))

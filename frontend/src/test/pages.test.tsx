@@ -1,0 +1,133 @@
+import { screen, waitFor, within } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { expect, it } from "vitest"
+import { fake, address, open, cells } from "./site"
+
+it("shows the best in several parts of the game on the front page, and the standings", async () => {
+  open("/")
+  const scorers = (await screen.findByRole("heading", { name: /Top scorers/ })).closest("section")!
+  await waitFor(() => expect(within(scorers).getAllByRole("listitem").map((l) => l.textContent)).toEqual(["T2Bo Berg–30.0", "T1Ann ČapekS+20.0"]))
+  const cards = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent!.replace(" ›", ""))
+  expect(cards).toEqual(["Best on offense", "Best on defense", "Top scorers", "Top playmakers", "Top rebounders", "Most efficient scorers", "Best teams", "Standings"])
+  const links = ["Best on offense", "Best on defense", "Top scorers", "Top playmakers", "Top rebounders", "Most efficient scorers"]
+    .map((name) => screen.getByRole("link", { name }).getAttribute("href")!.replace("/players?", ""))
+  expect(links).toEqual(["view=impact&sort=OBPM", "view=impact&sort=DBPM", "view=overview&sort=PTS", "view=playmaking&sort=AST", "view=rebounding&sort=REB", "view=shooting&sort=TS_PCT"])
+  expect(screen.getByTitle("Points saved on defense per 100 possessions compared to an average player").textContent).toBe("DBPM")
+  expect(await screen.findByRole("link", { name: /1 T1 Team 1 9-6/ })).toBeTruthy()
+  await userEvent.click(screen.getByRole("tab", { name: "West" }))
+  expect(screen.getByRole("link", { name: /1 T2 Team 2 9-6/ })).toBeTruthy()
+  expect(fake.asked.filter((u) => u.startsWith("/api/players"))).toEqual([expect.stringContaining("qualified=true")]) // one request for all
+})
+
+it.each(["/teams/1", "/players/11", "/standings"])("explains every column of %s", async (path) => {
+  open(path)
+  await screen.findAllByRole("columnheader", { name: path === "/standings" ? "GB" : "Diff" })
+  const silent = screen.getAllByRole("columnheader").filter((h) => !h.title).map((h) => h.textContent)
+  expect([...new Set(silent)].filter((name) => !["Player", "Players", "Team", "Date", "Day"].includes(name!))).toEqual([])
+})
+
+it("finds a player with the search and the keyboard", async () => {
+  open("/standings")
+  await userEvent.keyboard("{Control>}k{/Control}")
+  expect(document.activeElement).toBe(screen.getByRole("combobox"))
+  ;(document.activeElement as HTMLElement).blur()
+  await userEvent.keyboard("/")
+  await userEvent.keyboard("ann")
+  await screen.findByRole("option", { name: /Ann Čapek/ })
+  await userEvent.keyboard("{Enter}")
+  expect(await screen.findByRole("heading", { name: "Ann Čapek", level: 1 }, { timeout: 5000 })).toBeTruthy()
+  expect(address).toBe("/players/11")
+})
+
+it("shows a player", async () => {
+  open("/players/11")
+  await screen.findByRole("heading", { name: "Ann Čapek" }, { timeout: 5000 })
+  for (const text of ["6′8″", "230 lb", "Denmark", "3rd pick in 2020", "Also played for T3 this season"]) expect(screen.getByText(text)).toBeTruthy()
+  expect(screen.getAllByText("Not ranked").length).toBeGreaterThan(0)
+  expect(await screen.findByText("Season average 20.5")).toBeTruthy()
+  await userEvent.selectOptions(screen.getByLabelText("Stat in the chart"), "PLUS_MINUS")
+  expect(screen.getByText("Season average 2.0")).toBeTruthy()
+  expect(await screen.findByText("Pick and roll, ball handler")).toBeTruthy()
+  expect(screen.queryByText("Post up")).toBeNull() // that one is on defense
+  expect(cells(/At the rim/)).toEqual(["75.0", "30", "60", "50.0"])
+  expect(cells(/Corner three/)).toEqual(["0.0", "–", "0", "–"])
+  expect(cells(/^T1 500/)).toEqual(["500", "+6.0", "–", "–"])
+  expect(cells(/Dec 21/).slice(0, 4)).toEqual(["T1 @ T3", "L", "30", "10"])
+})
+
+it("gives the bars the colour of their tier", async () => {
+  open("/players/11")
+  await screen.findByRole("heading", { name: "Ann Čapek" }, { timeout: 5000 })
+  const bar = (title: RegExp) => screen.getAllByTitle(title).find((e) => e.tagName === "LI")!.querySelector<HTMLElement>(".grow-bar")!.style
+  expect([bar(/^Points scored/).width, bar(/^Points scored/).background]).toEqual(["97%", "var(--tier-sp)"])
+  expect([bar(/^Times the ball was lost/).width, bar(/^Times the ball was lost/).background]).toEqual(["3%", "var(--tier-d)"])
+})
+
+it.each(["/players/11", "/teams/1"])("says which parts of %s could not be loaded, and tries them again", async (path) => {
+  fake.broken = /\/(games|play-types|on-off|lineups|stats\/shot_zones)|team_id=1/
+  open(path)
+  const parts = path === "/teams/1" ? 7 : 4
+  await waitFor(() => expect(screen.getAllByText(/This part could not be loaded/)).toHaveLength(parts), { timeout: 5000 })
+  fake.broken = /^$/
+  for (const button of screen.getAllByRole("button", { name: "Try again" })) await userEvent.click(button)
+  await waitFor(() => expect(screen.queryByText(/This part could not be loaded/)).toBeNull())
+  expect(screen.getByRole("region", { name: "Game log" })).toBeTruthy()
+})
+
+it("shows a team", async () => {
+  open("/teams/1")
+  await screen.findByRole("heading", { name: "Team 1" })
+  expect(screen.getByText("2nd in the East")).toBeTruthy()
+  expect(await screen.findByText("A. Čapek, B. Berg")).toBeTruthy()
+  expect(await screen.findByRole("region", { name: "Next games" })).toBeTruthy()
+  expect(await screen.findByRole("region", { name: "Players" })).toBeTruthy()
+})
+
+it("shows the leaders, with a link to the full list", async () => {
+  open("/leaders?mode=total")
+  const points = () => screen.getByRole("region", { name: "Points" }) // asked for again each time, since it is drawn anew
+  await waitFor(points)
+  expect(address).toMatch(/^\/leaders\/players/)
+  await userEvent.click(screen.getByRole("button", { name: "Per game" }))
+  await waitFor(() => expect(within(points()).getAllByRole("link")[0].textContent).toContain("Bo Berg30.0"))
+  expect(within(points()).getAllByRole("link")[1].textContent).toContain("2T1Ann Čapek20.0")
+  expect(within(points()).getByRole("link", { name: /Full list/ }).getAttribute("href")).toBe("/players?view=overview&sort=PTS")
+  expect(within(screen.getByRole("region", { name: "Blocks" })).getByText("Nobody has played enough yet.")).toBeTruthy()
+  expect(fake.asked.filter((u) => u.startsWith("/api/players")).every((u) => u.includes("qualified=true"))).toBe(true)
+  await userEvent.click(screen.getByRole("button", { name: "Guards" }))
+  await waitFor(() => expect(within(screen.getByRole("region", { name: "Points" })).getAllByRole("link")[0].textContent).toContain("Ann Čapek"))
+  expect(address).toContain("position=G")
+  expect(within(screen.getByRole("region", { name: "Points" })).getByRole("link", { name: /Full list/ }).getAttribute("href")).toBe("/players?view=overview&sort=PTS&position=G")
+})
+
+it("keeps the numbers chosen among the leaders in the link to the full list", async () => {
+  open("/leaders?mode=36")
+  const points = await screen.findByRole("region", { name: "Points" })
+  expect(within(points).getByRole("link", { name: /Full list/ }).getAttribute("href")).toBe("/players?view=overview&sort=PTS&mode=36")
+})
+
+it("shows both conferences", async () => {
+  open("/standings")
+  const east = await screen.findByRole("region", { name: "Eastern Conference standings" })
+  expect(within(east).getAllByRole("rowheader")).toHaveLength(1)
+  await waitFor(() => expect(cells(/Team 1/)).toEqual(["9", "6", ".600", "–", "5-2", "4-4", "6-4", "W 2", "+4.2"]))
+})
+
+it.each([["/players/999", "This player has not played this season."], ["/players/abc", "This player has not played this season."], ["/teams/999", "There is no team here."], ["/nope", "Page not found"]])(
+  "explains that %s does not exist", async (path, text) => {
+    open(path)
+    expect(await screen.findByText(text, {}, { timeout: 5000 })).toBeTruthy()
+  })
+
+it("remembers the theme", async () => {
+  document.documentElement.dataset.theme = "dark"
+  open("/standings")
+  await userEvent.click(screen.getByRole("button", { name: "Light theme" }))
+  expect([document.documentElement.dataset.theme, localStorage.getItem("theme")]).toEqual(["light", "light"])
+})
+
+it("shows the share of games won in the standings", async () => {
+  open("/standings")
+  const row = (await screen.findAllByRole("row", { name: /T1/ }))[0]
+  expect(within(row).getAllByRole("cell")[2].textContent).toBe(".600")
+})
