@@ -1,0 +1,161 @@
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { expect, it } from "vitest"
+import { glossary } from "../pages/GlossaryPage"
+import { fake, address, today, open, names, cells, label, gamesBar } from "./site"
+
+it("sorts the player table, with the best first and missing values last", async () => {
+  open("/players")
+  await waitFor(() => expect(names()).toEqual(["Bo Berg", "Ann Čapek"])) // points
+  await userEvent.click(screen.getByRole("button", { name: /^TOV/ })) // few turnovers are good
+  expect(names()).toEqual(["Bo Berg", "Ann Čapek"])
+  expect(address).toContain("sort=TOV&order=asc")
+  await userEvent.click(screen.getByRole("button", { name: /^TOV/ }))
+  expect(names()).toEqual(["Ann Čapek", "Bo Berg"])
+  await userEvent.click(screen.getByRole("button", { name: /^BPM/ }))
+  expect(names()).toEqual(["Ann Čapek", "Bo Berg"])
+  await userEvent.click(screen.getByRole("button", { name: /^BPM/ }))
+  expect(names()).toEqual(["Ann Čapek", "Bo Berg"])
+})
+
+it("gives a tier only to players who have a rating, and shows whole totals", async () => {
+  open("/players?mode=total&sort=BPM")
+  await waitFor(() => expect(names()).toHaveLength(2))
+  expect([cells(/Ann/)[0], cells(/Bo Berg/)[0]]).toEqual(["S+", "–"])
+  expect(cells(/Ann/).slice(1, 5)).toEqual(["92", "30", "–", "917"])
+})
+
+it("features the best in the chosen stat, or the last when sorted the other way", async () => {
+  open("/players")
+  expect((await screen.findByRole("link", { name: /Best in PTS/ })).textContent).toContain("Bo Berg30.0")
+  await userEvent.click(screen.getByRole("button", { name: /^PTS/ }))
+  expect(screen.getByRole("link", { name: /Last in PTS/ }).textContent).toContain("Ann Čapek20.0")
+  await userEvent.click(screen.getByRole("button", { name: /^TOV/ }))
+  expect(screen.getByRole("link", { name: /Best in TOV/ }).textContent).toContain("Bo Berg1.0")
+})
+
+it("puts players with too few shots last, and does not feature them", async () => {
+  open("/players?view=shooting&sort=FG3_PCT")
+  await waitFor(() => expect(names()).toEqual(["Ann Čapek", "Bo Berg"])) // Bo made 1 of 1, which is too few to be ranked
+  expect(screen.getByRole("link", { name: /Best in 3P%/ }).textContent).toContain("Ann Čapek40.0%")
+  expect(screen.getByTitle(/^3P% 100.0%, not ranked: too few minutes or shots/)).toBeTruthy()
+  await userEvent.click(screen.getByRole("button", { name: /^3P%/ })) // worst first
+  expect(names()).toEqual(["Ann Čapek", "Bo Berg"])
+  cleanup()
+  open("/players?sort=GP")
+  expect((await screen.findByRole("link", { name: /Highest GP/ })).textContent).toContain("Ann Čapek")
+})
+
+it("features a team in every percentage, since all teams take enough shots", async () => {
+  open("/teams?view=defense&sort=DEF_RIM_FG_PCT")
+  expect((await screen.findByRole("link", { name: /Best in Rim FG%/ })).textContent).toContain("Team 160.0%")
+})
+
+it("lists the best defense first, although its number is the lowest", async () => {
+  open("/teams?view=defense")
+  await waitFor(() => expect(names()).toEqual(["Team 2", "Team 1"]))
+})
+
+it("opens a shared address with its category, mode, sorting and filters", async () => {
+  open("/players?view=scoring&mode=36&sort=PTS&order=asc&position=G&all=1&team=1")
+  await waitFor(() => expect(names()).toEqual(["Ann Čapek"]))
+  expect(screen.getByRole("tab", { name: "Scoring" }).getAttribute("aria-selected")).toBe("true")
+  expect(cells(/Ann/)[1]).toBe("21.0")
+  const table = fake.asked.find((u) => u.startsWith("/api/players?group=calculated"))!
+  expect(table).toContain("PTS_PER36")
+  expect(table).toContain("team_id=1&position=G")
+  expect(table).not.toContain("qualified")
+})
+
+it("ignores nonsense in the address", async () => {
+  open("/players?view=nope&mode=nope&sort=nope&position=X&team=abc")
+  await waitFor(() => expect(names()).toHaveLength(2))
+  expect(fake.asked.some((u) => u.includes("nope") || u.includes("abc") || u.includes("position"))).toBe(false)
+})
+
+it("joins groups of stats, and keeps players who are missing from one", async () => {
+  open("/players?view=playmaking&sort=PASSES_MADE")
+  await waitFor(() => expect(names()).toEqual(["Bo Berg", "Ann Čapek"]))
+  const passes = screen.getAllByTitle(/Passes made to teammates/).filter((c) => c.tagName === "TD").map((c) => c.title)
+  expect(passes).toEqual(["Passes 50.0, 90th percentile\nPasses made to teammates", "Passes –\nPasses made to teammates"])
+})
+
+it("filters by name without accents, and shows percentiles on request", async () => {
+  open("/players")
+  await waitFor(() => expect(names()).toHaveLength(2))
+  await userEvent.click(screen.getByLabelText("Show percentiles"))
+  expect(cells(/Ann/)[4]).toBe("20.0100")
+  await userEvent.type(screen.getByLabelText("Filter by name"), "capek")
+  expect(names()).toEqual(["Ann Čapek"])
+  await userEvent.type(screen.getByLabelText("Filter by name"), "zzz")
+  expect(screen.getByText(/Nobody matches/)).toBeTruthy()
+})
+
+it("says so when the stats cannot be loaded, and can try again", async () => {
+  fake.down = true
+  open("/players")
+  const again = await screen.findByRole("button", { name: "Try again" })
+  await userEvent.click(gamesBar().getByRole("button", { name: label(today) }))
+  expect(screen.getByText("The schedule is not available right now")).toBeTruthy()
+  fake.down = false
+  await userEvent.click(gamesBar().getByRole("button", { name: "Try again" }))
+  await waitFor(() => expect(document.activeElement?.getAttribute("data-day")).toBe(today)) // the button is gone
+  expect(await gamesBar().findByText("No games on this day")).toBeTruthy()
+  await userEvent.click(again)
+  await waitFor(() => expect(names()).toHaveLength(2))
+})
+
+it("sorts the team overview by share of games won", async () => {
+  open("/teams")
+  await waitFor(() => expect(names()).toHaveLength(2))
+  expect(screen.getByRole("columnheader", { name: /^W%/ }).getAttribute("aria-sort")).toBe("descending")
+})
+
+it("keeps both choices when two are made right after each other", async () => {
+  open("/players")
+  await screen.findByRole("link", { name: "Ann Čapek" })
+  act(() => {
+    fireEvent.click(screen.getByRole("button", { name: "Totals" }))
+    fireEvent.click(within(screen.getByRole("group", { name: "Position" })).getByRole("button", { name: "C" }))
+    fireEvent.click(screen.getByRole("tab", { name: "Impact" }))
+  })
+  await waitFor(() => expect(address).toBe("/players?mode=total&position=C&view=impact"))
+})
+
+it("filters by the full team name, keeps the filter in the address, and finds nobody for only signs", async () => {
+  open("/players?q=team+2")
+  await waitFor(() => expect(names()).toEqual(["Bo Berg"]))
+  const filter = screen.getByLabelText("Filter by name")
+  await userEvent.clear(filter)
+  expect(names()).toHaveLength(2)
+  await userEvent.type(filter, "🏀")
+  expect(screen.getByText(/Nobody matches/).textContent).toContain("Regulars only")
+  await waitFor(() => expect(address).toBe(`/players?q=${encodeURIComponent("🏀")}`))
+  await userEvent.click(screen.getByLabelText("Regulars only"))
+  expect(screen.getByText(/Nobody matches/).textContent).not.toContain("Regulars only") // it is already off
+})
+
+it("empties the name filter when the menu is used", async () => {
+  open("/players?q=berg&mode=36")
+  await waitFor(() => expect(names()).toEqual(["Bo Berg"]))
+  await userEvent.click(within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", { name: "Players" }))
+  await waitFor(() => expect(names()).toHaveLength(2))
+  expect(screen.getByLabelText<HTMLInputElement>("Filter by name").value).toBe("")
+  expect(address).toBe("/players")
+})
+
+it("gives no place in the table to players who are not ranked", async () => {
+  open("/players?view=impact&sort=BPM")
+  await waitFor(() => expect(names()).toHaveLength(2))
+  expect(screen.getAllByRole("rowheader").map((h) => h.textContent!.charAt(0))).toEqual(["1", "–"])
+})
+
+it("explains every stat of the tables, and finds one", async () => {
+  open("/glossary")
+  const all = (await screen.findAllByRole("term")).length
+  expect(all).toBe(glossary("players").concat(glossary("teams")).flatMap((c) => c.stats).length)
+  await userEvent.type(screen.getByLabelText("Find a stat"), "vorp")
+  expect(screen.getAllByRole("term").map((t) => t.textContent)).toEqual(["VORP"])
+  await userEvent.type(screen.getByLabelText("Find a stat"), "x")
+  expect(screen.getByText(/No stat matches/)).toBeTruthy()
+})

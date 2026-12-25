@@ -1,0 +1,18 @@
+# Suggests new versions once a month, as one pull request for each part. Security fixes come at once.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /backend
+    schedule: { interval: monthly }
+    groups: { backend: { patterns: ["*"] } }
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule: { interval: monthly }
+    groups: { website: { patterns: ["*"] } }
+    ignore:
+      - dependency-name: jsdom # newer ones need a newer Node than 22.14
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups: { actions: { patterns: ["*"] } }

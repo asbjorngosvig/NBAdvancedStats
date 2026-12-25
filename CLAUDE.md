@@ -26,8 +26,9 @@ Every task, however small:
 - Tests use fake data and temporary databases, never NBA.com or `data/nba.sqlite`.
 - New data or tables get checks in `nbastats/validate.py`. Run
   `python -m nbastats.validate` after changes to downloading or calculating.
-- `check.py` covers the backend and the website (lint, types, tests, build). New parts of the
-  project add their checks to it and to CI in the same change.
+- `check.py` covers the backend, the website (lint, types, tests, build) and the finished site in a
+  real browser. New pages are added to `PAGES` in `frontend/browser/check.ts`. New parts of the
+  project add their checks to `check.py` and to CI in the same change.
 
 Never force-push or commit straight to `main`.
 

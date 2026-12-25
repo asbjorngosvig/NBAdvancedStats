@@ -9,3 +9,6 @@ data/
 .claude/worktrees/
 .coverage
 .ruff_cache/
+test-results/
+playwright-report/
+coverage/

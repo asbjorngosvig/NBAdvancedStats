@@ -13,7 +13,7 @@ import pytest
 from calc_league import make_league, round_robin
 from fastapi.testclient import TestClient
 
-from nbastats import api, calculate, db
+from nbastats import api, calculate, db, nicknames
 
 S, ST = "2026-27", "Regular Season"
 
@@ -80,7 +80,11 @@ def test_status(get, con):
 
 
 @pytest.mark.parametrize("q, expected", [("jokic", [101]), ("Jokić", [101]), ("DONCIC lu", [102]), ("oneale", [201]),
-                                         ("okic", []), ("%", []), ("nikola doncic", []), ("rookie", [999])])
+                                         ("okic", [101]), ("kic", []), ("%", []), ("nikola doncic", []),
+                                         ("rookie", [999]),
+                                         ("joker", [101]), ("doncich", [102]), ("jokci", [101]),
+                                         ("donk", []), ("luka doncich", [102]),
+                                         ("doncich nikola", []), ("nikola jokc", [101])])
 def test_search(get, q, expected):
     assert [p["id"] for p in get("/search", q=q)["players"]] == expected
 
@@ -88,6 +92,20 @@ def test_search(get, q, expected):
 def test_search_puts_the_most_used_players_first_and_finds_teams(get):
     assert [p["id"] for p in get("/search", q="p 1", limit=3)["players"]] == [105, 103, 104]
     assert [t["id"] for t in get("/search", q="team 2")["teams"]] == [2]
+
+
+def test_search_knows_nicknames_of_teams(get, con):
+    edit(con, "UPDATE calc_team SET TEAM_ABBREVIATION = 'PHI' WHERE TEAM_ID = 3")
+    assert [t["id"] for t in get("/search", q="Sixers")["teams"]] == [3]
+
+
+def test_nicknames_are_written_like_searches():
+    for kind in (nicknames.TEAMS, nicknames.PLAYERS):
+        assert all(api.plain(words) == words for words in kind.values())
+    assert all(api.plain(name) == name for name in nicknames.PLAYERS)
+    assert set(nicknames.TEAMS) <= {  # a wrong abbreviation would never be found
+        "ATL", "BOS", "BKN", "CHA", "CHI", "CLE", "DAL", "DEN", "DET", "GSW", "HOU", "IND", "LAC", "LAL", "MEM", "MIA",
+        "MIL", "MIN", "NOP", "NYK", "OKC", "ORL", "PHI", "PHX", "POR", "SAC", "SAS", "TOR", "UTA", "WAS"}
 
 
 def test_groups(get):

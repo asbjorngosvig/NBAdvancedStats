@@ -6,9 +6,11 @@
     "dev": "vite",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
-    "lint": "oxlint --deny-warnings src",
+    "lint": "oxlint --deny-warnings src browser",
     "test": "vitest run",
-    "check": "npm run lint && npm run typecheck && npm run test && npm run build"
+    "coverage": "vitest run --coverage --coverage.thresholds.lines=90 --coverage.thresholds.branches=80",
+    "browser": "vite build && playwright test",
+    "check": "npm run lint && npm run typecheck && npm run coverage && npm run build"
   },
   "dependencies": {
     "@fontsource-variable/figtree": "6.0.0",
@@ -19,6 +21,8 @@
     "recharts": "3.11.3"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.1",
     "@tailwindcss/vite": "4.3.5",
     "@testing-library/react": "16.3.3",
     "@testing-library/user-event": "14.6.15",
@@ -26,6 +30,7 @@
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.4.0",
+    "@vitest/coverage-v8": "5.1.2",
     "jsdom": "26.1.0",
     "oxlint": "1.99.0",
     "tailwindcss": "4.3.5",

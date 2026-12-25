@@ -177,6 +177,7 @@ to the API and answer every other unknown address with `index.html`.
 | `/players/{id}`, `/teams/{id}` | Percentiles, games, shot zones, play types, on/off, and for teams lineups and players |
 | `/leaders/players`, `/leaders/teams` | The five best in twelve stats |
 | `/compare/players?ids=1,2`, `/compare/teams?ids=1,2` | Up to four side by side, with the best number in each row marked |
+| `/glossary` | Every stat in plain words |
 | `/ratings` | How the overall rating and the tiers work |
 | `/standings`, `/games` | Both conferences, and a week of games |
 
@@ -191,15 +192,24 @@ a calendar, and on wide screens the game being played now or next is shown to th
 ## Testing
 
 Run everything a change must pass (lint, tests and at least 90% coverage for the backend; lint,
-types, tests and build for the website):
+types, tests, coverage and build for the website; and the browser tests):
 
 ```powershell
 .venv\Scripts\python check.py
 ```
 
-`check.py backend` and `check.py website` run one half. All of it runs before every push and on
-GitHub for every branch. Tests use fake
-data and cannot reach the network.
+`check.py backend`, `check.py website` and `check.py browser` run one part. All of it runs before
+every push and on GitHub for every branch. Tests use fake data and cannot reach the network.
+
+The browser tests open the finished website in the Chrome that is installed, with a made-up league
+(`backend/tests/demo.py`). They check that every page fits screens from phone to desktop, is
+accessible in dark and light mode and gives no errors, the most important ways to use the site, and
+that it survives a "monkey" that clicks around at random. A failure leaves a picture in
+`frontend/test-results`, and on GitHub also a recording. To look at the made-up league yourself, run `python tests/demo.py 8000` in
+`backend/` and the website as usual.
+
+GitHub also looks for weaknesses in the code and in the packages, on every change to `main` and
+every week, and suggests new versions of the packages once a month (`.github/`).
 
 Check that the downloaded data itself is complete and consistent:
 
@@ -221,6 +231,7 @@ failed, incomplete or outdated datasets. It exits with code 1 if the data has er
 | `backend/nbastats/calculate.py` | Calculates season stats and stores them |
 | `backend/nbastats/calc/` | The formulas, without database access |
 | `backend/nbastats/api.py` | The API |
+| `backend/nbastats/nicknames.py` | Nicknames of teams and players, for the search |
 | `backend/nbastats/rating.py` | The overall rating of players and teams |
 | `backend/nbastats/validate.py` | Data checks |
 | `backend/check.py` | Runs all code checks, also for the website |
@@ -229,8 +240,9 @@ failed, incomplete or outdated datasets. It exits with code 1 if the data has er
 | `frontend/src/lib/` | Loading from the API, dates, number formats, tiers, team colours |
 | `frontend/src/components/`, `frontend/src/pages/` | The parts of the site and its pages |
 | `frontend/src/test/` | Website tests. `groups.json` lists the stats the API really offers, and where low is good |
+| `frontend/browser/` | Tests of the finished website in Chrome, with the made-up league in `backend/tests/demo.py` |
 | `data/` | The database, not in git |
-| `.github/workflows/`, `.githooks/` | Automatic checks on GitHub and before pushes |
+| `.github/`, `.githooks/` | Automatic checks on GitHub and before pushes, and suggested package updates |
 | `.claude/launch.json` | Lets the Claude app start the API and the website |
 | `CLAUDE.md`, `.claude/agents/` | Workflow rules, the QA reviewer, and the monkey tester who tries to break the website |
 

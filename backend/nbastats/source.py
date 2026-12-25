@@ -66,6 +66,8 @@ def parse_schedule(payload: dict) -> Table:
             rows.append(parse_game(g))
     if games and not rows:
         raise SourceError("no game in the schedule could be read")
+    if len(rows) < len(games):
+        print(f"schedule: left out {len(games) - len(rows)} games without a number or date", flush=True)
     return Table(list(rows[0]) if rows else [], [list(r.values()) for r in rows])
 
 

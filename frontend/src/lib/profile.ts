@@ -32,4 +32,9 @@ export const PROFILE: Record<Kind, { name: string; columns: Column[] }[]> = {
     { name: "Box score", columns: pick("teams", "shooting", ["FG3M", "FG3_PCT", "AST", "REB", "STL", "BLK"]) },
   ],
 }
+/** For comparisons: how much someone has played says how much to trust the rest. */
+export const PLAYED: Record<Kind, { name: string; columns: Column[] }[]> = {
+  players: [{ name: "Playing time", columns: pick("players", "overview", ["GP", "MIN_PG"]) }],
+  teams: [{ name: "Record", columns: pick("teams", "overview", ["W", "L"]) }],
+}
 export const perGame = (c: Column) => statName(c, "game")

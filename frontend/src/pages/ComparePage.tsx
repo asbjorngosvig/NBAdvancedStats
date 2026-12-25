@@ -6,7 +6,7 @@ import { TeamMark } from "../components/TeamMark"
 import { TierBadge, TierLegend } from "../components/Tier"
 import { useApiEach, type Kind, type Player, type Stats, type Team } from "../lib/api"
 import { format, unit } from "../lib/format"
-import { perGame, PROFILE } from "../lib/profile"
+import { perGame, PLAYED, PROFILE } from "../lib/profile"
 import type { Column } from "../lib/stats"
 import { teamColor } from "../lib/teams"
 import { RATING, tierOfStat } from "../lib/tiers"
@@ -22,6 +22,7 @@ export function shortNames(names: string[]): string[] {
 /** The ones with the best value, judged by what is shown so that equal numbers are equal. Nobody if they are all the same.
  *  Someone with too few minutes or shots to be ranked only counts if nobody is ranked. */
 export function bestOf(stats: Stats[], c: Column): boolean[] {
+  if (c.plain) return stats.map(() => false) // more is not better
   const ranked = stats.some((s) => s[perGame(c)]?.rank != null)
   const values = stats.map((s) => (!ranked || s[perGame(c)]?.rank != null ? s[perGame(c)]?.value ?? null : null))
   const known = values.filter((v) => v !== null)
@@ -82,9 +83,9 @@ export function ComparePage({ kind }: { kind: Kind }) {
                   {kind === "players" ? short[i] : <><span className="max-sm:hidden">{d.name}</span><span className="sm:hidden">{d.team}</span></>}
                 </span>)}
               </div>
-              {PROFILE[kind].map((part) => (
+              {[...PLAYED[kind], ...PROFILE[kind]].map((part) => (
                 <Fragment key={part.name}>
-                  <h2 className="caps px-4 pt-5 pb-1.5">{part.name}</h2>
+                  <div role="row"><div role="columnheader" aria-colspan={chosen.length + 1}><h2 className="caps px-4 pt-5 pb-1.5">{part.name}</h2></div></div>
                   {part.columns.map((c) => {
                     const best = bestOf(chosen.map((d) => d.stats), c)
                     return (
@@ -92,7 +93,7 @@ export function ComparePage({ kind }: { kind: Kind }) {
                         <span role="rowheader" title={c.title} className="font-semibold">{c.label}</span>
                         {chosen.map((d, i) => {
                           const s = d.stats[perGame(c)]
-                          const tier = tierOfStat(c.stat, s?.value, s?.percentile)
+                          const tier = c.plain ? undefined : tierOfStat(c.stat, s?.value, s?.percentile)
                           return (
                             <span key={d.id} role="cell" title={s?.rank ? `${d.name}: ${s.rank} of ${s.of}` : `${d.name}: not ranked`} className="flex items-center justify-end gap-3">
                               <span aria-hidden className="h-2 flex-1 overflow-hidden rounded-full bg-raised max-sm:hidden">

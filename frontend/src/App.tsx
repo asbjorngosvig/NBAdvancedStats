@@ -1,9 +1,10 @@
 import { lazy, Suspense, useEffect } from "react"
-import { Navigate, Route, Routes, useLocation } from "react-router"
+import { Link, Navigate, Route, Routes, useLocation } from "react-router"
 import { GamesBar } from "./components/GamesBar"
 import { Header } from "./components/Header"
 import { Loading, Page } from "./components/Page"
 import { GamesPage } from "./pages/GamesPage"
+import { GlossaryPage } from "./pages/GlossaryPage"
 import { HomePage } from "./pages/HomePage"
 import { ComparePage } from "./pages/ComparePage"
 import { LeadersPage } from "./pages/LeadersPage"
@@ -43,6 +44,7 @@ export function App() {
             <Route path="/compare/players" element={<ComparePage key="players" kind="players" />} />
             <Route path="/compare/teams" element={<ComparePage key="teams" kind="teams" />} />
             <Route path="/standings" element={<StandingsPage />} />
+            <Route path="/glossary" element={<GlossaryPage />} />
             <Route path="/ratings" element={<RatingsPage />} />
             <Route path="/games" element={<GamesPage />} />
             <Route path="*" element={<Page title="Page not found">Use the menu or the search to find your way.</Page>} />
@@ -50,6 +52,10 @@ export function App() {
         </Suspense>
       </main>
       <footer className="px-6 py-8 text-center text-[13px] text-soft">
+        <p className="mb-2 flex justify-center gap-5">
+          <Link to="/glossary" className="underline hover:text-ink">What the stats mean</Link>
+          <Link to="/ratings" className="underline hover:text-ink">How the ratings work</Link>
+        </p>
         Unofficial project, not affiliated with or endorsed by the NBA. Statistics come from{" "}
         <a className="underline" href="https://www.nba.com/stats">NBA.com</a>.
       </footer>

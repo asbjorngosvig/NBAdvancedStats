@@ -12,6 +12,7 @@ from collections import OrderedDict
 from contextlib import closing
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
+from difflib import SequenceMatcher
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
@@ -19,7 +20,7 @@ from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
-from . import db, rating
+from . import db, nicknames, rating
 from .datasets import SCHEDULE, WHOLE_SEASON, build_catalog
 
 SeasonType = Literal["Regular Season", "PlayIn", "Playoffs"]
@@ -334,20 +335,36 @@ def plain(text: str) -> str:
 @app.get("/api/search")
 def search(season: CurrentSeason, q: Annotated[str, Query(min_length=1, max_length=50)],
            limit: Annotated[int, Query(ge=1, le=50)] = 10):
-    """Teams and players by the start of any part of their name, the most used players first."""
-    words = plain(q).split()
+    """Teams and players by the start of any part of their name or nickname, the most used players first.
+    If nobody matches, small typing mistakes are forgiven."""
+    found = find(season, plain(q).split(), str.startswith)
+    if not any(found):
+        found = find(season, plain(q).split(), similar)
+    teams, players = found
+    return season.answer(teams=teams[:limit], players=players[:limit])
+
+
+def similar(part: str, word: str) -> bool:
+    """The start of a name, or one or two wrong letters in a word long enough to still be recognised."""
+    if part.startswith(word):
+        return True
+    return min(len(part), len(word)) >= 4 and SequenceMatcher(None, part[:len(word) + 1], word).ratio() >= 0.8
+
+
+def find(season: Season, words: list[str], same) -> tuple[list[dict], list[dict]]:
 
     def matches(*names):
         parts = plain(" ".join(n for n in names if n)).split()
-        return bool(words) and all(any(p.startswith(w) for p in parts) for w in words)
+        return bool(words) and all(any(same(p, w) for p in parts) for w in words)
 
     minutes = {p["PLAYER_ID"]: p["MIN"] for p in season.table("calc_player")}
     players = [{"id": p["PERSON_ID"], "name": full_name(p), "team": p["TEAM_ABBREVIATION"], "position": p["POSITION"]}
-               for p in season.table("players") if matches(full_name(p))]
+               for p in season.table("players") if matches(full_name(p), nicknames.PLAYERS.get(plain(full_name(p))))]
     players.sort(key=lambda p: (-minutes.get(p["id"], 0), p["name"]))
     teams = [{"id": t["TEAM_ID"], "name": t["TEAM_NAME"], "team": t["TEAM_ABBREVIATION"]}
-             for t in season.table("calc_team") if matches(t["TEAM_NAME"], t["TEAM_ABBREVIATION"])]
-    return season.answer(teams=teams[:limit], players=players[:limit])
+             for t in season.table("calc_team")
+             if matches(t["TEAM_NAME"], t["TEAM_ABBREVIATION"], nicknames.TEAMS.get(t["TEAM_ABBREVIATION"]))]
+    return teams, players
 
 
 def parse_ids(ids: str) -> list[int]:

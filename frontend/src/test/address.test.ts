@@ -49,3 +49,16 @@ it("can go back and forth between two choices", () => {
   set({ view: "impact" })
   expect(router.sent.at(-1)).toBe("mode=total&view=impact")
 })
+
+it("follows a link back to an address that was chosen here before", () => {
+  const { set, show, outside } = page()
+  set({ mode: "total" })
+  show("mode=total")
+  set({ mode: null })
+  show("")
+  expect(outside).not.toHaveBeenCalled()
+  show("mode=total") // a link this time
+  expect(outside).toHaveBeenCalledOnce()
+  set({ position: "C" })
+  expect(router.sent.at(-1)).toBe("mode=total&position=C")
+})

@@ -37,7 +37,7 @@ export function OverallRating({ stat }: { stat: Stat | undefined }) {
 export function Rated({ percentile, tier = tierOf(percentile), always = false, children }: { percentile?: number | null; tier?: Tier; always?: boolean; children: ReactNode }) {
   if (!tier) return <>{children}</>
   if (always || tier.from >= 90) {
-    return <span className="-mr-1.5 inline-block rounded px-1.5 py-0.5 font-semibold" style={{ background: `color-mix(in oklab, ${tier.color} 30%, transparent)` }}>{children}</span>
+    return <span className="-mr-1.5 inline-block rounded px-1.5 py-0.5 max-sm:-mr-1 max-sm:px-1 font-semibold" style={{ background: `color-mix(in oklab, ${tier.color} 30%, transparent)` }}>{children}</span>
   }
   return tier.from === 0 ? <span className="text-soft">{children}</span> : <>{children}</>
 }
@@ -52,7 +52,7 @@ export function TierLegend() {
           <strong className="text-ink">{t.name}</strong> {t.from ? `top ${100 - t.from}%` : `bottom ${TIERS[i - 1].from}%`}
         </li>
       ))}
-      <li className="ml-auto"><Link to="/ratings" className="underline hover:text-ink">How badges and ratings work</Link></li>
+      <li className="ml-auto flex gap-4"><Link to="/glossary" className="underline hover:text-ink">What the stats mean</Link><Link to="/ratings" className="underline hover:text-ink">How badges and ratings work</Link></li>
     </ul>
   )
 }
