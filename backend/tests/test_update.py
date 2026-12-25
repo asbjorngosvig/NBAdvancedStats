@@ -105,3 +105,53 @@ def test_lineups_are_requested_per_team():
     lineups = [d for d in build_catalog([1, 2]) if d.table.startswith("lineups_")]
     assert {(d.table, d.params["team_id_nullable"], d.const["TEAM_ID"]) for d in lineups} == {
         (t, i, i) for t in ("lineups_base", "lineups_advanced") for i in (1, 2)}
+
+
+def test_interrupted_force_is_continued_by_a_normal_run(con):
+    src = FakeSource()
+    run(con, src)
+    src.fail = {"LeagueDashTeamStats"}
+    assert run(con, src, force=True) > 50
+    src.fail, src.calls = set(), []
+    assert run(con, src) == 0
+    assert len(src.calls) == 1 + len(build_catalog([1, 2])) - 4  # the 4 before the outage are done
+
+
+def test_standings_only_in_regular_season(con):
+    src = FakeSource()
+    assert update(con, src, S, "Playoffs", log=lambda m: None) == 0
+    assert "LeagueStandingsV3" not in src.calls
+
+
+def test_malformed_dataset_does_not_stop_the_others(con):
+    class Odd(FakeSource):
+        def fetch(self, endpoint, *a, **k):
+            t = super().fetch(endpoint, *a, **k)
+            return Table(["TEAM_ID", "X", "X"], [[1, 2, 3]]) if endpoint == "PlayerIndex" else t
+    assert run(con, Odd()) == 1
+    assert con.execute("SELECT error FROM dataset_status WHERE dataset='players'").fetchone()[0]
+    assert con.execute("SELECT COUNT(*) FROM player_on_off").fetchone()[0] == 8
+
+
+def test_partial_response_keeps_old_data(con):
+    src = FakeSource(games=10)
+    run(con, src)
+    src.fetch, full = lambda e, p, s, st, rs=None: (
+        Table(["GAME_ID", "TEAM_ID", "WL"], [["g0", 1, "W"]]) if p.get("player_or_team_abbreviation") == "P"
+        else full(e, p, s, st, rs)), src.fetch
+    assert run(con, src, force=True) == 1
+    assert con.execute("SELECT COUNT(*) FROM player_games").fetchone()[0] == 21
+
+
+def test_allowed_empty_response_clears_old_rows(con):
+    src = FakeSource()
+    run(con, src)
+    full = src.fetch
+
+    def fetch(e, p, *a):
+        t = full(e, p, *a)
+        gone = p.get("player_or_team_abbreviation") == "P" and p.get("type_grouping_nullable") == "defensive"
+        return Table(t.columns, []) if gone else t
+    src.fetch = fetch
+    assert run(con, src, force=True) == 0
+    assert con.execute("SELECT COUNT(*) FROM player_play_types WHERE TYPE_GROUPING='defensive'").fetchone()[0] == 0

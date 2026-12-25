@@ -16,6 +16,18 @@ from .source import NbaSource, SourceError
 MAX_CONSECUTIVE_FAILURES = 3
 
 
+class BadData(Exception):
+    """NBA.com answered, but the answer should not replace what we have."""
+
+
+def check_rows(dataset, rows, previous):
+    if not rows and not dataset.allow_empty:
+        raise BadData("empty response, kept the previous data")
+    # Within a season tables only grow, so a sudden drop means a partial response.
+    if rows and previous and previous >= 10 and len(rows) < previous / 2:
+        raise BadData(f"only {len(rows)} rows, had {previous}, kept the previous data")
+
+
 def current_season(today: date | None = None) -> str:
     today = today or date.today()
     start = today.year if today.month >= 10 else today.year - 1
@@ -36,29 +48,34 @@ def update(con, source, season, season_type, force=False, only=None, log=print) 
     if not finals:
         log(f"{season} {season_type}: no finished games")
         return 0
-    done = {r["dataset"]: r["games"] for r in con.execute(
-        "SELECT dataset, games FROM dataset_status WHERE season=? AND season_type=? AND error IS NULL",
-        (season, season_type))}
+    status = {r["dataset"]: r for r in con.execute(
+        "SELECT * FROM dataset_status WHERE season=? AND season_type=?", (season, season_type))}
+
+    def fresh(key):
+        s = status.get(key)
+        return s and not s["error"] and s["games"] == len(finals)
+
     todo = [d for d in build_catalog(teams)
-            if (force or done.get(d.key) != len(finals)) and (not only or only in d.key)]
+            if (force or not fresh(d.key)) and (not only or only in d.key)
+            and (not d.season_types or season_type in d.season_types)]
+    db.mark_stale(con, [d.key for d in todo], season, season_type)
     log(f"{season} {season_type}: {len(finals)} finished games, {len(todo)} datasets to refresh")
     failed = streak = 0
     for i, d in enumerate(todo, 1):
         started = time.time()
         try:
             t = source.fetch(d.endpoint, d.params, season, season_type, d.result_set)
-            if not t.rows and not d.allow_empty:
-                raise SourceError("empty response, kept the previous data")
-            n = db.save_slice(con, d.table, t.columns, t.rows, season, season_type, d.const) if t.rows else 0
+            check_rows(d, t.rows, status[d.key]["row_count"] if d.key in status else None)
+            n = db.save_slice(con, d.table, t.columns, t.rows, season, season_type, d.const)
             db.set_status(con, d.key, season, season_type, len(finals), n)
             streak = 0
             log(f"[{i}/{len(todo)}] {d.key}: {n} rows ({time.time() - started:.1f}s)")
-        except SourceError as e:
+        except Exception as e:  # one bad dataset must not stop the others
             failed += 1
-            db.set_status(con, d.key, season, season_type, error=str(e)[:500])
+            db.set_status(con, d.key, season, season_type, error=f"{type(e).__name__}: {e}"[:500])
             log(f"[{i}/{len(todo)}] {d.key}: FAILED {str(e)[:200]}")
-            # An empty table is a data gap; repeated network errors mean we should back off.
-            streak = streak if "empty response" in str(e) else streak + 1
+            # Only failed requests mean we should back off; odd data is a problem of its own.
+            streak = streak + 1 if isinstance(e, SourceError) else 0
             if streak >= MAX_CONSECUTIVE_FAILURES:
                 log("Stopping: NBA.com is not responding. The next run continues from here.")
                 return failed + len(todo) - i

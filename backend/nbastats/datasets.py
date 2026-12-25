@@ -15,6 +15,7 @@ class Dataset:
     const: dict = field(default_factory=dict)
     result_set: str | None = None  # default: the first result set
     allow_empty: bool = False
+    season_types: tuple[str, ...] | None = None  # default: all
 
 
 MEASURES = {
@@ -41,7 +42,7 @@ def slug(text: str) -> str:
 
 def build_catalog(team_ids: list[int]) -> list[Dataset]:
     d = [
-        Dataset("standings", "standings", "LeagueStandingsV3"),
+        Dataset("standings", "standings", "LeagueStandingsV3", season_types=("Regular Season",)),
         Dataset("players", "players", "PlayerIndex"),
         Dataset("team_games", "team_games", "LeagueGameLog", {"player_or_team_abbreviation": "T"}),
         Dataset("player_games", "player_games", "LeagueGameLog", {"player_or_team_abbreviation": "P"}),
