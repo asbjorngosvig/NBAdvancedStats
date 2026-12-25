@@ -6,3 +6,6 @@ dist/
 data/
 .env
 .claude/settings.local.json
+.claude/worktrees/
+.coverage
+.ruff_cache/

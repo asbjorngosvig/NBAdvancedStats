@@ -1,0 +1,45 @@
+import sqlite3
+
+import pytest
+
+from nbastats import db
+
+S, ST = "2026-27", "Regular Season"
+
+
+@pytest.fixture
+def con(tmp_path):
+    c = db.connect(tmp_path / "sub" / "t.sqlite")
+    yield c
+    c.close()
+
+
+def test_saving_a_slice_leaves_the_others_alone(con):
+    db.save_slice(con, "x", ["ID"], [[1], [2]], S, ST, {"SIDE": "a"})
+    db.save_slice(con, "x", ["ID"], [[3]], S, ST, {"SIDE": "b"})
+    db.save_slice(con, "x", ["ID"], [[4]], "2025-26", ST, {"SIDE": "a"})
+    db.save_slice(con, "x", ["ID"], [[5]], S, ST, {"SIDE": "a"})
+    assert sorted(r["ID"] for r in con.execute("SELECT ID FROM x")) == [3, 4, 5]
+
+
+def test_failed_save_changes_nothing(con):
+    db.save_slice(con, "x", ["ID"], [[1]], S, ST, {})
+    with pytest.raises(sqlite3.Error):
+        db.save_slice(con, "x", ["ID", "NEW"], [[2, 3], [4, object()]], S, ST, {})
+    assert [tuple(r) for r in con.execute("SELECT * FROM x")] == [(S, ST, 1)]
+
+
+def test_error_keeps_row_count_and_success_clears_error(con):
+    db.set_status(con, "d", S, ST, 5, 100)
+    db.set_status(con, "d", S, ST, error="timeout")
+    r = con.execute("SELECT * FROM dataset_status").fetchone()
+    assert (r["row_count"], r["error"]) == (100, "timeout")
+    db.set_status(con, "d", S, ST, 6, 110)
+    r = con.execute("SELECT * FROM dataset_status").fetchone()
+    assert (r["games"], r["row_count"], r["error"]) == (6, 110, None)
+
+
+def test_path_from_environment(monkeypatch, tmp_path):
+    monkeypatch.setenv("NBA_DB", str(tmp_path / "env.sqlite"))
+    db.connect().close()
+    assert (tmp_path / "env.sqlite").exists()

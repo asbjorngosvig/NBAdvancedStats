@@ -21,7 +21,9 @@ trusting its description.
 
 1. Read the task description you were given, then `git diff main...HEAD`.
 2. Check that it does what the task asked, with nothing important missing.
-3. Run the full test suite, and lint/type-check/build where the project has them.
+3. Run `python check.py` in `backend/`, and `python -m nbastats.validate` when data code
+   changed. Check that new behaviour has meaningful tests: break the code in a scratch copy
+   and see that a test fails. Weakened checks or skipped tests are a blocker.
 4. Try the changed behaviour yourself, including likely failures: empty or partial data,
    repeated runs, network errors, bad input.
 5. For statistics, recompute a few values independently from raw data and compare.

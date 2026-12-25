@@ -1,0 +1,59 @@
+from datetime import date
+
+import pytest
+
+from nbastats import db, update
+from nbastats.source import SourceError, Table
+
+
+class Source:
+    seasons, error, finished = [], None, True
+
+    def fetch(self, endpoint, params, season, season_type, result_set=None):
+        if self.error:
+            raise self.error
+        if endpoint == "LeagueGameLog":
+            self.seasons.append((season, season_type))
+            return Table(["GAME_ID", "TEAM_ID", "WL"], [["g", 1, "W" if self.finished else None]])
+        return Table(["TEAM_ID", "PTS"], [[1, 10]])
+
+
+@pytest.fixture
+def run(monkeypatch, tmp_path):
+    Source.seasons, Source.error, Source.finished = [], None, True
+    monkeypatch.setattr(update, "NbaSource", Source)
+    return lambda *args: update.main(["--db", str(tmp_path / "t.sqlite"), "--season", "2026-27", *args])
+
+
+def test_no_finished_games_is_not_an_error(run, capsys):
+    Source.finished = False
+    assert run("--season-type", "PlayIn") == 0
+    assert "no finished games" in capsys.readouterr().out
+
+
+def test_only_filters_datasets(run, tmp_path):
+    assert run("--season-type", "Playoffs", "--only", "team_hustle") == 0
+    con = db.connect(tmp_path / "t.sqlite")
+    assert [r["dataset"] for r in con.execute("SELECT dataset FROM dataset_status")] == ["team_hustle"]
+
+
+def test_several_season_types(run):
+    run("--season-type", "PlayIn", "--season-type", "Playoffs", "--only", "team_hustle")
+    assert Source.seasons == [("2026-27", "PlayIn"), ("2026-27", "Playoffs")]
+
+
+def test_unreachable_source_gives_exit_code_1(run, capsys):
+    Source.error = SourceError("timeout")
+    assert run("--season-type", "Playoffs") == 1
+    assert "could not read the game list" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("day, count", [(date(2026, 12, 25), 1), (date(2027, 4, 1), 3), (date(2027, 6, 30), 3),
+                                        (date(2027, 7, 1), 1)])
+def test_season_types_follow_the_calendar(day, count):
+    assert len(update.default_season_types(day)) == count
+
+
+@pytest.mark.parametrize("day, season", [(date(2026, 9, 30), "2025-26"), (date(2026, 10, 1), "2026-27")])
+def test_season_changes_in_october(day, season):
+    assert update.current_season(day) == season
