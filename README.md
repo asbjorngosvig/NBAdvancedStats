@@ -18,7 +18,8 @@ version of the website work. It is not online yet.
 - [x] Calculated stats: season averages from game logs, SRS, expected wins, PER, Win Shares, BPM, VORP
 - [x] API
 - [x] Website, first version: sortable stats tables, games calendar, standings, team and player pages, search
-- [ ] Website: comparison and leaderboard pages, earlier seasons and playoffs
+- [x] Website: leaderboards, and comparison of players or teams
+- [ ] Website: earlier seasons and playoffs
 - [ ] Automatic updates after games
 - [ ] Deployment
 
@@ -158,6 +159,8 @@ to the API and answer every other unknown address with `index.html`.
 | `/` | Search, the best players and teams, and the top of the standings |
 | `/players`, `/teams` | Tables divided into categories, with tiers from S+ to D. The address holds the category, sorting and filters, so a view can be shared |
 | `/players/{id}`, `/teams/{id}` | Percentiles, games, shot zones, play types, on/off, and for teams lineups and players |
+| `/leaders/players`, `/leaders/teams` | The five best in twelve stats |
+| `/compare/players?ids=1,2`, `/compare/teams?ids=1,2` | Up to four side by side, with the best number in each row marked |
 | `/standings`, `/games` | Both conferences, and a week of games |
 
 Tiers are percentiles as letters: S+ is the top 3%, S the top 10%, A the top 30%, B the top 60%,

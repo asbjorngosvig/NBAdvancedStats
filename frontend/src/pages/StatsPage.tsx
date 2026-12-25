@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { Link, useSearchParams } from "react-router"
+import { Choices } from "../components/Choices"
 import { Failed, Loading, PageHead, usePageTitle } from "../components/Page"
 import { join, StatsTable } from "../components/StatsTable"
 import { TeamMark } from "../components/TeamMark"
@@ -9,21 +10,6 @@ import { showMoment } from "../lib/dates"
 import { TIER_STAT } from "../lib/tiers"
 import { format, unit } from "../lib/format"
 import { CATEGORIES, columnsOf, formatOf, groupsNeeded, MODES, MODES_FOR, statName, type Mode } from "../lib/stats"
-
-function Choices<T extends string>({ label, options, value, onChange }: {
-  label: string; options: [T, string][]; value: T; onChange: (v: T) => void
-}) {
-  return (
-    <div role="group" aria-label={label} className="flex h-[34px] overflow-hidden rounded-md bg-raised p-0.5">
-      {options.map(([id, name]) => (
-        <button key={id} aria-pressed={id === value} onClick={() => onChange(id)}
-          className={`rounded px-2.5 font-semibold whitespace-nowrap -outline-offset-2 ${id === value ? "bg-accent text-on-accent" : "text-soft hover:text-ink"}`}>
-          {name}
-        </button>
-      ))}
-    </div>
-  )
-}
 
 export function StatsPage({ kind }: { kind: Kind }) {
   const isPlayers = kind === "players"
@@ -68,7 +54,9 @@ export function StatsPage({ kind }: { kind: Kind }) {
   useEffect(() => setName(""), [kind])
   const first = useMemo(() => {
     const stat = statName(sorted, mode), sign = sorting[0].desc ? -1 : 1
-    const known = rows.filter((r) => typeof r[stat] === "number")
+    const all = rows.filter((r) => typeof r[stat] === "number")
+    const ranked = all.filter((r) => r.percentiles?.[stat] != null) // leaves out those with only a few shots
+    const known = ranked.length ? ranked : all
     return known.length ? known.reduce((a, b) => (sign * ((b[stat] as number) - (a[stat] as number)) < 0 ? b : a)) : undefined
   }, [rows, sorted, mode, sorting[0].desc])
 

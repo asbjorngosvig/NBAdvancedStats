@@ -1,7 +1,7 @@
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { MemoryRouter, useLocation } from "react-router"
-import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest"
 import { App } from "../App"
 import { gameState } from "../components/GamesBar"
 import { clearAnswers, type Game } from "../lib/api"
@@ -48,6 +48,8 @@ function answer(url: string): unknown {
     case "/api/players/11": return { ...PLAYERS[0], teams_this_season: ["T3", "T1"], age: 25, number: "7", height: "6-8", weight: "230",
       college: "None", country: "Denmark", qualified: true, draft: { year: 2020, round: 1, pick: 3 },
       stats: { PTS_PG: stat(20, 97), TOV_PG: stat(3, 3), BPM: stat(5, null) } }
+    case "/api/players/12": return { ...PLAYERS[1], teams_this_season: ["T2"], stats: { PTS_PG: stat(30, 99), TOV_PG: stat(1, 100), BPM: stat(5, 60) } }
+    case "/api/teams/2": return { ...side(2), standing: null, stats: { NETRTG: stat(-3, 20) } }
     case "/api/teams/1": return { ...side(1), standing: { conference: "East", conference_rank: 2, record: "9-6", home: "5-2", road: "4-4", last_10: "6-4", streak: "W 2" },
       stats: { NETRTG: stat(4.2, 80) } }
     case "/api/players/11/games": case "/api/teams/1/games": return { rows: [
@@ -75,6 +77,9 @@ function Address() {
 const open = (path: string) => render(<MemoryRouter initialEntries={[path]}><App /><Address /></MemoryRouter>)
 const names = () => within(screen.getByRole("region", { name: /stats$/ })).getAllByRole("rowheader").map((r) => within(r).getByRole("link").textContent)
 const cells = (name: RegExp) => within(screen.getByRole("row", { name })).getAllByRole("cell").map((c) => c.textContent)
+
+// The charts are slow to load the first time, which should not count as part of a test.
+beforeAll(() => import("../pages/PlayerPage"), 60_000)
 
 beforeEach(() => {
   clearAnswers()
@@ -272,6 +277,81 @@ it("shows a team", async () => {
   expect(await screen.findByText("A. Čapek, B. Berg")).toBeTruthy()
   expect(await screen.findByRole("region", { name: "Next games" })).toBeTruthy()
   expect(await screen.findByRole("region", { name: "Players" })).toBeTruthy()
+})
+
+it("shows the leaders, with a link to the full list", async () => {
+  open("/leaders?mode=total")
+  const points = await screen.findByRole("region", { name: "Points" })
+  expect(address).toMatch(/^\/leaders\/players/)
+  await userEvent.click(screen.getByRole("button", { name: "Per game" }))
+  await waitFor(() => expect(within(points).getAllByRole("link")[0].textContent).toContain("Bo Berg30.0"))
+  expect(within(points).getAllByRole("link")[1].textContent).toContain("2T1Ann Čapek20.0")
+  expect(within(points).getByRole("link", { name: /Full list/ }).getAttribute("href")).toBe("/players?view=overview&sort=PTS")
+  expect(within(screen.getByRole("region", { name: "Blocks" })).getByText("Nobody has played enough yet.")).toBeTruthy()
+  expect(asked.filter((u) => u.startsWith("/api/players")).every((u) => u.includes("qualified=true"))).toBe(true)
+  await userEvent.click(screen.getByRole("button", { name: "Guards" }))
+  await waitFor(() => expect(within(screen.getByRole("region", { name: "Points" })).getAllByRole("link")[0].textContent).toContain("Ann Čapek"))
+  expect(address).toContain("position=G")
+})
+
+it("keeps the numbers chosen among the leaders in the link to the full list", async () => {
+  open("/leaders/players?mode=36")
+  const points = await screen.findByRole("region", { name: "Points" })
+  expect(within(points).getByRole("link", { name: /Full list/ }).getAttribute("href")).toBe("/players?view=overview&sort=PTS&mode=36")
+})
+
+const compared = (label: string) => within(screen.getByRole("rowheader", { name: label }).parentElement!).getAllByRole("cell").map((c) => c.textContent)
+
+it("compares players and points out the best, also when low is good", async () => {
+  open("/compare/players?ids=11,12")
+  await screen.findByRole("table", { name: "Comparison" })
+  expect(compared("PTS")).toEqual(["20.0", "30.0 best"])
+  expect(compared("TOV")).toEqual(["3.0", "1.0 best"])
+  expect(compared("BPM")).toEqual(["+5.0", "+5.0"]) // equal, so nobody is best
+  expect(compared("AST")).toEqual(["–", "–"])
+  await userEvent.click(screen.getByRole("button", { name: "Remove Ann Čapek" }))
+  expect(address).toBe("/compare/players?ids=12")
+  expect(await screen.findByText("Add another player to compare with Bo Berg.")).toBeTruthy()
+})
+
+it("adds a player to the comparison with the search, without leaving the page", async () => {
+  open("/compare")
+  expect(await screen.findByText("Add two players to start.")).toBeTruthy()
+  await userEvent.type(screen.getByRole("combobox", { name: "Add a player" }), "ann")
+  await userEvent.click(await screen.findByRole("option", { name: /Ann Čapek/ }))
+  expect(await screen.findByRole("region", { name: "Ann Čapek" })).toBeTruthy()
+  expect(address).toBe("/compare/players?ids=11")
+})
+
+it("compares teams", async () => {
+  open("/compare/teams?ids=1,2")
+  await screen.findByRole("table", { name: "Comparison" })
+  expect(compared("NET")).toEqual(["+4.2 best", "−3.0"])
+})
+
+it("ignores nonsense, repeats and too many in a comparison, and can start over", async () => {
+  open("/compare/players?ids=11,abc,11,,12")
+  await screen.findByRole("table", { name: "Comparison" })
+  expect(screen.getAllByRole("button", { name: /^Remove/ })).toHaveLength(2)
+  cleanup()
+  asked = []
+  open("/compare/players?ids=11,12,96,97,98") // the last is one too many, and the two before it do not exist
+  expect(await screen.findByText("One of these players has not played this season.")).toBeTruthy()
+  expect(asked.some((u) => u.endsWith("/98"))).toBe(false)
+  await userEvent.click(screen.getByRole("button", { name: "Start over" }))
+  expect(address).toBe("/compare/players")
+})
+
+it("opens a comparison from a player's page", async () => {
+  open("/players/11")
+  await screen.findByRole("heading", { name: "Ann Čapek", level: 1 })
+  expect(screen.getAllByRole("link", { name: "Compare" }).map((l) => l.getAttribute("href"))).toContain("/compare/players?ids=11")
+})
+
+it("sorts the team overview by share of games won", async () => {
+  open("/teams")
+  await waitFor(() => expect(names()).toHaveLength(2))
+  expect(screen.getByRole("columnheader", { name: /^W%/ }).getAttribute("aria-sort")).toBe("descending")
 })
 
 it("shows both conferences", async () => {
