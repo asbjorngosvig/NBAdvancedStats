@@ -195,6 +195,9 @@ export const CATEGORIES: Record<Kind, Category[]> = {
 /** The name of a column in the API, which depends on the mode for box score stats. */
 export const statName = (c: Column, mode: Mode) => (c.scaled ? c.stat + MODES[mode].suffix : c.stat)
 
+/** Totals are whole numbers, averages are not. */
+export const formatOf = (c: Column, mode: Mode): Format => (c.scaled && mode === "total" ? "whole" : c.format)
+
 export const columnsOf = (category: Category) => category.sections.flatMap((s) => s.columns)
 
 /** Each group is one request, with only the columns that are needed. */

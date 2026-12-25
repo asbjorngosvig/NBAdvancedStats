@@ -1,5 +1,5 @@
 import { Link, useParams } from "react-router"
-import { Failed, Loading, Panel, usePageTitle } from "../components/Page"
+import { Failed, Loading, Panel, PanelFailed, usePageTitle } from "../components/Page"
 import { Headline, ProfilePanel } from "../components/Profile"
 import { GameLog, OnOff, PlayTypes, ShotZones, type GameRow } from "../components/Sections"
 import { SmallTable } from "../components/SmallTable"
@@ -13,7 +13,8 @@ const ROSTER: [string, string, Format][] = [["GP", "GP", "whole"], ["MIN_PG", "M
   ["REB_PG", "REB", "one"], ["AST_PG", "AST", "one"], ["TS_PCT", "TS%", "share"], ["USG_PCT", "USG%", "percent"], ["BPM", "BPM", "signed"], ["VORP", "VORP", "one"]]
 
 function Roster({ id }: { id: number }) {
-  const { data } = useApi<Table>(`/players?team_id=${id}&columns=${ROSTER.map(([c]) => c)}&sort=MIN_PG&percentiles=true`)
+  const { data, error, retry } = useApi<Table>(`/players?team_id=${id}&columns=${ROSTER.map(([c]) => c)}&sort=MIN_PG&percentiles=true`)
+  if (error) return <PanelFailed title="Players" error={error} retry={retry} />
   if (!data?.rows.length) return null
   return (
     <Panel title="Players" note="Coloured by percentile in the league" className="mb-6">
@@ -29,7 +30,8 @@ function Roster({ id }: { id: number }) {
 
 function Upcoming({ id }: { id: number }) {
   const today = gameDay()
-  const { data } = useApi<Schedule>(`/schedule?team_id=${id}&start=${today}&end=${addDays(today, 60)}&status=scheduled&limit=6`)
+  const { data, error, retry } = useApi<Schedule>(`/schedule?team_id=${id}&start=${today}&end=${addDays(today, 60)}&status=scheduled&limit=6`)
+  if (error) return <PanelFailed title="Next games" error={error} retry={retry} />
   if (!data?.rows.length) return null
   return (
     <Panel title="Next games">
@@ -44,7 +46,8 @@ function Upcoming({ id }: { id: number }) {
 }
 
 function Lineups({ id }: { id: number }) {
-  const { data } = useApi<{ rows: Record<string, string | number>[] }>(`/teams/${id}/lineups?min_minutes=20&limit=8`)
+  const { data, error, retry } = useApi<{ rows: Record<string, string | number>[] }>(`/teams/${id}/lineups?min_minutes=20&limit=8`)
+  if (error) return <PanelFailed title="Most used lineups" error={error} retry={retry} />
   if (!data?.rows.length) return null
   return (
     <Panel title="Most used lineups" note="Per 100 possessions">
@@ -85,6 +88,7 @@ export function TeamPage() {
         <PlayTypes kind="teams" id={id} />
         <ShotZones kind="teams" id={id} />
       </div>
+      {games.error && <PanelFailed title="Game log" error={games.error} retry={games.retry} />}
       {!!games.data?.rows.length && <GameLog rows={games.data.rows} kind="teams" />}
     </>
   )

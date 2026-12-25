@@ -3,7 +3,7 @@ import { clearAnswers, load, type Kind } from "../lib/api"
 import { addDays, addMonths, gameDay, isDay, monthGrid, showDay } from "../lib/dates"
 import { format, ordinal, tint } from "../lib/format"
 import { HEADLINE, perGame, PROFILE } from "../lib/profile"
-import { CATEGORIES, columnsOf, groupsNeeded, MODES_FOR, statName } from "../lib/stats"
+import { CATEGORIES, columnsOf, formatOf, groupsNeeded, MODES_FOR, statName } from "../lib/stats"
 import groups from "./groups.json"
 
 describe("numbers", () => {
@@ -47,7 +47,7 @@ describe("days", () => {
     expect(monthGrid("2027-02-10")).toHaveLength(28) // the 1st is a Monday
   })
   it("only accepts real days", () => {
-    expect(["2026-12-25", "2026-02-30", "2026-13-01", "25-12-2026", "", null].map(isDay)).toEqual([true, false, false, false, false, false])
+    expect(["2026-12-25", "2026-02-30", "2026-13-01", "25-12-2026", "9999-12-31", "0001-01-01", "", null].map(isDay)).toEqual([true, false, false, false, false, false, false, false])
   })
   it("shows the day itself in every time zone", () => {
     expect(showDay("2026-12-25", { weekday: "short", month: "short", day: "numeric" })).toBe("Fri, Dec 25")
@@ -55,14 +55,29 @@ describe("days", () => {
 })
 
 describe.each(["players", "teams"] as Kind[])("categories for %s", (kind) => {
-  const offered = groups[kind] as Record<string, string[]>
+  const offered = groups[kind] as Record<string, Record<string, boolean>>
   it("only use stats that the API has, in every mode", () => {
     const missing = CATEGORIES[kind].flatMap((c) => MODES_FOR[kind].flatMap((mode) =>
       Object.entries(groupsNeeded(c, mode)).flatMap(([group, stats]) =>
-        stats.filter((s) => !offered[group]?.includes(s)).map((s) => `${group}.${s}`))))
+        stats.filter((s) => !(s in (offered[group] ?? {}))).map((s) => `${group}.${s}`))))
     expect(missing).toEqual([])
     const shown = [...HEADLINE[kind], ...PROFILE[kind].flatMap((p) => p.columns)].map(perGame)
-    expect(shown.filter((s) => !offered.calculated.includes(s))).toEqual([])
+    expect(shown.filter((s) => !(s in offered.calculated))).toEqual([])
+  })
+  it("agree with the API on where a low number is good", () => {
+    for (const c of CATEGORIES[kind].flatMap(columnsOf)) expect(!!c.low, c.stat).toBe(offered[c.group][statName(c, "game")])
+  })
+  it("use the right unit: some calculated percentages are 0-100, all others are fractions", () => {
+    const outOf100 = /^(OPP_)?(USG|AST|TOV|OREB|DREB|REB|STL|BLK)_PCT$/
+    for (const c of CATEGORIES[kind].flatMap(columnsOf)) {
+      if (c.group === "calculated" && outOf100.test(c.stat)) expect(c.format, c.stat).toBe("percent")
+      else if (/PCT/.test(c.stat)) expect(["share", "fraction"], c.stat).toContain(c.format)
+      else expect(c.format, c.stat).not.toBe("percent")
+    }
+  })
+  it("show totals as whole numbers", () => {
+    const [points, shooting] = ["PTS", "TS_PCT"].map((stat) => CATEGORIES[kind].flatMap(columnsOf).find((c) => c.stat === stat)!)
+    expect([formatOf(points, "total"), formatOf(points, "game"), formatOf(shooting, "total")]).toEqual(["whole", "one", "share"])
   })
   it("have no stat twice, and sort by a column they show", () => {
     for (const c of CATEGORIES[kind]) {

@@ -5,7 +5,7 @@ import { useMemo, useState } from "react"
 import { Link } from "react-router"
 import type { Kind, Row } from "../lib/api"
 import { format, ordinal, tint, unit } from "../lib/format"
-import { columnsOf, statName, type Category, type Column, type Mode } from "../lib/stats"
+import { columnsOf, formatOf, statName, type Category, type Column, type Mode } from "../lib/stats"
 import { TeamMark } from "./TeamMark"
 
 const PAGE = 100
@@ -85,7 +85,7 @@ export function StatsTable({ kind, rows, category, mode, sorting, onSort, number
                 {row.getVisibleCells().map((cell) => {
                   const c = cell.column.columnDef.meta as Column
                   const p = row.original.percentiles?.[statName(c, mode)]
-                  const text = format(cell.getValue(), c.format)
+                  const text = format(cell.getValue(), formatOf(c, mode))
                   return (
                     <td key={cell.id} className={`border-b border-line px-2.5 py-1.5 text-right group-hover:bg-raised ${edge(c.stat)}`}
                       style={{ backgroundColor: c.plain ? undefined : tint(p) }}

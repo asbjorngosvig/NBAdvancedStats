@@ -48,7 +48,8 @@ def con(tmp_path, monkeypatch):
          "JERSEY_NUMBER": "15", "HEIGHT": "6-11", "WEIGHT": "284", "COLLEGE": None, "COUNTRY": "Serbia",
          "DRAFT_YEAR": 2014, "DRAFT_ROUND": 2, "DRAFT_NUMBER": 41} for i in [*positions.index, 999]])
     save(con, "standings", [{"TEAMID": t, "CONFERENCE": "West", "DIVISION": "Pacific", "PLAYOFFRANK": 4 - t,
-                             "WINS": 9, "LOSSES": 6, "RECORD": "9-6", "HOME": "5-2", "ROAD": "4-4", "L10": "6-4", "STRCURRENTSTREAK": "W 2",
+                             "WINS": 9, "LOSSES": 6, "RECORD": "9-6",
+                             "HOME": "5-2", "ROAD": "4-4", "L10": "6-4", "STRCURRENTSTREAK": "W 2",
                              "CONFERENCEGAMESBACK": 1.5}
                             for t in (1, 2, 3)])
     save(con, "player_hustle", [{"PLAYER_ID": p, "PLAYER_NAME": f"P{p}", "TEAM_ID": 1, "DEFLECTIONS": d, "NOTE": "x"}

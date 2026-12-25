@@ -68,8 +68,8 @@ npm ci
 cd ..\backend
 ```
 
-`requirements.txt` alone is enough to run the project without the tests. The last command
-runs all checks before every push.
+`requirements.txt` alone is enough to run the project without the tests. The
+`git config` line runs all checks before every push.
 
 Download the current season. The first run makes about 200 requests with a pause before
 each one, so expect it to take several minutes:
@@ -200,7 +200,7 @@ failed, incomplete or outdated datasets. It exits with code 1 if the data has er
 | `frontend/src/lib/stats.ts` | The categories and columns of the stats tables |
 | `frontend/src/lib/` | Loading from the API, dates, number formats, team colours |
 | `frontend/src/components/`, `frontend/src/pages/` | The parts of the site and its pages |
-| `frontend/src/test/` | Website tests. `groups.json` lists the stats the API really offers |
+| `frontend/src/test/` | Website tests. `groups.json` lists the stats the API really offers, and where low is good |
 | `data/` | The database, not in git |
 | `.github/workflows/`, `.githooks/` | Automatic checks on GitHub and before pushes |
 | `.claude/launch.json` | Lets the Claude app start the API and the website |

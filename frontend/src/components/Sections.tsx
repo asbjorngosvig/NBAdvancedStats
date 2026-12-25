@@ -2,7 +2,7 @@ import { Link } from "react-router"
 import { useApi, type Kind, type Stats } from "../lib/api"
 import { showDay } from "../lib/dates"
 import { format, tint } from "../lib/format"
-import { Panel } from "./Page"
+import { Panel, PanelFailed } from "./Page"
 import { SmallTable } from "./SmallTable"
 
 export type GameRow = { GAME_ID: string; GAME_DATE: string; MATCHUP: string; WL: string | null } & Record<string, number | string | null>
@@ -34,7 +34,8 @@ export function GameLog({ rows, kind }: { rows: GameRow[]; kind: Kind }) {
 }
 
 export function PlayTypes({ kind, id }: { kind: Kind; id: string }) {
-  const { data } = useApi<{ rows: PlayType[] }>(`/${kind}/${id}/play-types`)
+  const { data, error, retry } = useApi<{ rows: PlayType[] }>(`/${kind}/${id}/play-types`)
+  if (error) return <PanelFailed title="Play types on offense" error={error} retry={retry} />
   const rows = data?.rows.filter((r) => r.TYPE_GROUPING === "offensive").sort((a, b) => (b.POSS ?? 0) - (a.POSS ?? 0)) ?? []
   if (!rows.length) return null
   const teams = new Set(rows.map((r) => r.TEAM_ID)).size
@@ -54,7 +55,8 @@ const ZONES = [["RESTRICTED_AREA", "At the rim"], ["IN_THE_PAINT_NON_RA", "Paint
   ["CORNER_3", "Corner three"], ["ABOVE_THE_BREAK_3", "Other threes"]]
 
 export function ShotZones({ kind, id }: { kind: Kind; id: string }) {
-  const { data } = useApi<{ stats: Stats }>(`/${kind}/${id}/stats/shot_zones`)
+  const { data, error, retry } = useApi<{ stats: Stats }>(`/${kind}/${id}/stats/shot_zones`)
+  if (error) return <PanelFailed title="Shot zones" error={error} retry={retry} />
   const attempts = ZONES.map(([zone]) => data?.stats[`${zone}_FGA`]?.value ?? 0)
   const total = attempts.reduce((a, b) => a + b, 0)
   if (!data || !total) return null
@@ -72,7 +74,8 @@ export function ShotZones({ kind, id }: { kind: Kind; id: string }) {
 }
 
 export function OnOff({ kind, id }: { kind: Kind; id: string }) {
-  const { data } = useApi<{ rows: OnOff[] }>(`/${kind}/${id}/on-off`)
+  const { data, error, retry } = useApi<{ rows: OnOff[] }>(`/${kind}/${id}/on-off`)
+  if (error) return <PanelFailed title="With and without" error={error} retry={retry} />
   const rows = [...(data?.rows ?? [])].sort((a, b) => (b.net_difference ?? -999) - (a.net_difference ?? -999))
   if (!rows.length) return null
   return (

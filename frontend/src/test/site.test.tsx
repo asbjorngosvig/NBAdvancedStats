@@ -26,6 +26,7 @@ const PLAYERS = [
 const EXTRA = [{ id: 12, name: "Bo Berg", team_id: 2, team: "T2", PASSES_MADE: 50, percentiles: { PASSES_MADE: 90 } }] // 11 is not in it
 let asked: string[] = []
 let down = false
+let broken = /^$/ // addresses that fail
 
 function answer(url: string): unknown {
   const { pathname: path, searchParams: q } = new URL(url, "http://site")
@@ -40,7 +41,7 @@ function answer(url: string): unknown {
       const rows = q.get("group") && q.get("group") !== "calculated" ? EXTRA : PLAYERS
       return { ...season, rows: rows.filter((r) => !q.get("position") || ("position" in r && r.position === q.get("position"))) }
     }
-    case "/api/teams": return { ...season, rows: [{ ...side(1), NETRTG: 4.2, W: 9 }, { ...side(2), NETRTG: -3, W: 6 }] }
+    case "/api/teams": return { ...season, rows: [{ ...side(1), NETRTG: 4.2, DRTG: 115, W: 9 }, { ...side(2), NETRTG: -3, DRTG: 105, W: 6 }] }
     case "/api/standings": return { rows: ["East", "West"].map((conference, i) => ({ ...side(i + 1), conference, division: "D",
       conference_rank: 1, record: "9-6", home: "5-2", road: "4-4", last_10: "6-4", streak: "W 2", games_back: 0 })) }
     case "/api/search": return { teams: [], players: PLAYERS.filter((p) => p.name.toLowerCase().includes(q.get("q")!)) }
@@ -79,12 +80,15 @@ beforeEach(() => {
   clearAnswers()
   asked = []
   down = false
+  broken = /^$/
   window.scrollTo = () => {}
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
   vi.stubGlobal("fetch", async (url: string) => {
     asked.push(url)
-    const body = down ? undefined : answer(url)
-    return new Response(JSON.stringify(body ?? {}), { status: down ? 503 : body ? 200 : 404 })
+    if (url.endsWith("abc")) return new Response("{}", { status: 422 })
+    const fails = down || broken.test(url)
+    const body = fails ? undefined : answer(url)
+    return new Response(JSON.stringify(body ?? {}), { status: fails ? 503 : body ? 200 : 404 })
   })
 })
 afterEach(cleanup)
@@ -101,6 +105,11 @@ it("sorts the player table, with the best first and missing values last", async 
   expect(names()).toEqual(["Ann Čapek", "Bo Berg"])
   await userEvent.click(screen.getByRole("button", { name: /^BPM/ }))
   expect(names()).toEqual(["Ann Čapek", "Bo Berg"])
+})
+
+it("lists the best defense first, although its number is the lowest", async () => {
+  open("/teams?view=defense")
+  await waitFor(() => expect(names()).toEqual(["Team 2", "Team 1"]))
 })
 
 it("opens a shared address with its category, mode, sorting and filters", async () => {
@@ -214,6 +223,25 @@ it("shows a player", async () => {
   expect(cells(/Dec 21/).slice(0, 4)).toEqual(["T1 @ T3", "L", "30", "10"])
 })
 
+it("makes strong bars warm and weak bars blue", async () => {
+  open("/players/11")
+  await screen.findByRole("heading", { name: "Ann Čapek" }, { timeout: 5000 })
+  const bar = (title: RegExp) => screen.getAllByTitle(title).find((e) => e.tagName === "LI")!.querySelector<HTMLElement>(".grow-bar")!.style
+  expect([bar(/^Points:/).width, bar(/^Points:/).background]).toEqual(["97%", expect.stringContaining("--hot")])
+  expect([bar(/^Turnovers:/).width, bar(/^Turnovers:/).background]).toEqual(["3%", expect.stringContaining("--cold")])
+})
+
+it.each(["/players/11", "/teams/1"])("says which parts of %s could not be loaded, and tries them again", async (path) => {
+  broken = /\/(games|play-types|on-off|lineups|stats\/shot_zones)|team_id=1/
+  open(path)
+  const parts = path === "/teams/1" ? 7 : 4
+  await waitFor(() => expect(screen.getAllByText(/This part could not be loaded/)).toHaveLength(parts), { timeout: 5000 })
+  broken = /^$/
+  for (const button of screen.getAllByRole("button", { name: "Try again" })) await userEvent.click(button)
+  await waitFor(() => expect(screen.queryByText(/This part could not be loaded/)).toBeNull())
+  expect(screen.getByRole("region", { name: "Game log" })).toBeTruthy()
+})
+
 it("shows a team", async () => {
   open("/teams/1")
   await screen.findByRole("heading", { name: "Team 1" })
@@ -230,7 +258,7 @@ it("shows both conferences", async () => {
   await waitFor(() => expect(cells(/Team 1/)).toEqual(["9", "6", "–", "5-2", "4-4", "6-4", "W 2", "+4.2"]))
 })
 
-it.each([["/players/999", "This player has not played this season."], ["/teams/999", "There is no team here."], ["/nope", "Page not found"]])(
+it.each([["/players/999", "This player has not played this season."], ["/players/abc", "This player has not played this season."], ["/teams/999", "There is no team here."], ["/nope", "Page not found"]])(
   "explains that %s does not exist", async (path, text) => {
     open(path)
     expect(await screen.findByText(text, {}, { timeout: 5000 })).toBeTruthy()

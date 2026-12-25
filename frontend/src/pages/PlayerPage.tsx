@@ -1,6 +1,6 @@
 import { useParams } from "react-router"
 import GameChart from "../components/GameChart"
-import { Failed, Loading, usePageTitle } from "../components/Page"
+import { Failed, Loading, PanelFailed, usePageTitle } from "../components/Page"
 import { Headline, ProfilePanel } from "../components/Profile"
 import { GameLog, OnOff, PlayTypes, ShotZones, type GameRow } from "../components/Sections"
 import { TeamMark } from "../components/TeamMark"
@@ -38,6 +38,7 @@ export default function PlayerPage() {
       <Headline kind="players" stats={player.stats} />
       <ProfilePanel kind="players" stats={player.stats}
         note={player.qualified ? undefined : "Percentiles need at least 10 minutes per team game."} />
+      {games.error && <PanelFailed title="Games" error={games.error} retry={games.retry} />}
       {!!games.data?.rows.length && <GameChart rows={games.data.rows} />}
       <div className="gap-6 lg:columns-2 [&>*]:mb-6 [&>*]:break-inside-avoid">
         <ShotZones kind="players" id={id} />

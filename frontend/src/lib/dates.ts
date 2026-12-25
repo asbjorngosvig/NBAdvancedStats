@@ -8,7 +8,8 @@ const utc = (day: string) => new Date(`${day}T00:00:00Z`)
 const text = (d: Date) => d.toISOString().slice(0, 10)
 
 export const isDay = (day: string | null): day is string =>
-  !!day && /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(utc(day).getTime()) && text(utc(day)) === day
+  !!day && /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(utc(day).getTime()) && text(utc(day)) === day &&
+  day > "1946" && day < "2100"
 
 export function addDays(day: string, n: number): string {
   const d = utc(day)
