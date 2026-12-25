@@ -39,6 +39,29 @@ def test_error_keeps_row_count_and_success_clears_error(con):
     assert (r["games"], r["row_count"], r["error"]) == (6, 110, None)
 
 
+@pytest.mark.parametrize("write", [
+    lambda con: db.save_slice(con, "x", ["ID"], [[1]], S, ST, {}),
+    lambda con: db.save_slices(con, [("x", ["ID"], [[1]], {}), ("y", ["ID"], [[1]], {})], S, ST),
+    lambda con: db.set_status(con, "d", S, ST, 1, 1),
+    lambda con: db.set_status(con, "d", S, ST, error="timeout"),
+    lambda con: db.mark_stale(con, ["d"], S, ST)])
+def test_every_save_changes_the_data_version(con, write):
+    versions = [db.data_version(con)]
+    for _ in range(2):
+        write(con)
+        versions.append(db.data_version(con))
+    assert len(set(versions)) == 3 and all(versions)
+
+
+def test_data_version_stays_the_same_without_a_save(con, tmp_path):
+    before = db.data_version(con)
+    with pytest.raises(sqlite3.Error):
+        db.save_slice(con, "x", ["ID"], [[object()]], S, ST, {})
+    again = db.connect(tmp_path / "sub" / "t.sqlite")
+    assert db.data_version(con) == db.data_version(again) == before
+    again.close()
+
+
 def test_missing_file_is_only_created_when_allowed(monkeypatch, tmp_path):
     monkeypatch.setenv("NBA_DB", str(tmp_path / "typo.sqlite"))
     with pytest.raises(FileNotFoundError, match="typo.sqlite does not exist"):

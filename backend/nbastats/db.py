@@ -17,8 +17,36 @@ def connect(path: str | Path | None = None, create: bool = True) -> sqlite3.Conn
     con.execute("""CREATE TABLE IF NOT EXISTS dataset_status (
         dataset TEXT, season TEXT, season_type TEXT, games INTEGER, row_count INTEGER,
         updated_at TEXT, error TEXT, PRIMARY KEY (dataset, season, season_type))""")
+    con.execute("CREATE TABLE IF NOT EXISTS data_version (id TEXT NOT NULL)")
+    if not con.execute("SELECT 1 FROM data_version").fetchone():
+        con.execute("INSERT INTO data_version VALUES (hex(randomblob(16)))")
     con.commit()
     return con
+
+
+def connect_readonly() -> sqlite3.Connection:
+    """For the API: cannot change anything.
+
+    The API must not open the database's files in any other way. On Linux, closing them again would
+    drop SQLite's own locks, and requests could crash or read half of a save.
+    """
+    path = Path(os.environ.get("NBA_DB", DEFAULT_PATH)).resolve()
+    # A request can move between threads, but only one uses the connection at a time.
+    con = sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True, timeout=5, check_same_thread=False)
+    con.row_factory = sqlite3.Row
+    return con
+
+
+def data_version(con) -> str | None:
+    """Different after every save. Missing in a database that no job has opened since this was added."""
+    if not con.execute("SELECT 1 FROM sqlite_master WHERE name = 'data_version'").fetchone():
+        return None
+    return con.execute("SELECT id FROM data_version").fetchone()[0]
+
+
+def new_data_version(con):
+    """Every save must do this in its own transaction, because the API keeps data in memory until then."""
+    con.execute("UPDATE data_version SET id = hex(randomblob(16))")
 
 
 def now() -> str:
@@ -39,6 +67,7 @@ def save_slices(con, slices: list[tuple], season: str, season_type: str) -> int:
     """Atomically replace several (table, columns, rows, const) slices: all of them or none."""
     with con:
         con.execute("BEGIN")
+        new_data_version(con)
         return sum(_replace_slice(con, *s, season, season_type) for s in slices)
 
 
@@ -66,12 +95,14 @@ def _replace_slice(con, table, columns, rows, const, season, season_type) -> int
 def mark_stale(con, datasets, season, season_type):
     """Forget what these datasets were built from, so any later run refreshes them."""
     with con:
+        new_data_version(con)
         con.executemany("UPDATE dataset_status SET games = NULL WHERE dataset=? AND season=? AND season_type=?",
                         [(d, season, season_type) for d in datasets])
 
 
 def set_status(con, dataset, season, season_type, games=None, row_count=None, error=None):
     with con:
+        new_data_version(con)
         if error:  # keep the last good row_count; a dataset with an error counts as stale
             con.execute("""INSERT INTO dataset_status (dataset, season, season_type, error) VALUES (?,?,?,?)
                 ON CONFLICT DO UPDATE SET error = excluded.error""", (dataset, season, season_type, error))

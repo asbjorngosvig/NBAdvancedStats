@@ -103,11 +103,11 @@ def outdated(con, season, season_type) -> bool:
     status = {r["dataset"]: r for r in con.execute(
         "SELECT * FROM dataset_status WHERE season=? AND season_type=?", (season, season_type))}
     last = status.get(STATUS)
-    downloaded = [status[d]["updated_at"] for d in INPUTS if d in status and status[d]["updated_at"]]
-    if len(downloaded) < len(INPUTS):
+    downloaded = {d: status[d]["updated_at"] for d in INPUTS if d in status and status[d]["updated_at"]}
+    if not {"team_games", "player_games"} <= downloaded.keys():
         return False  # nothing to calculate from yet
     # Times are in whole seconds, so equal can mean later.
-    return not last or bool(last["error"]) or last["updated_at"] <= max(downloaded)
+    return not last or bool(last["error"]) or last["updated_at"] <= max(downloaded.values())
 
 
 def main(argv=None) -> int:
