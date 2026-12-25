@@ -159,3 +159,12 @@ it("explains every stat of the tables, and finds one", async () => {
   await userEvent.type(screen.getByLabelText("Find a stat"), "x")
   expect(screen.getByText(/No stat matches/)).toBeTruthy()
 })
+
+it("finds nicknames and typing mistakes in the name filter too", async () => {
+  open("/players")
+  await waitFor(() => expect(names()).toHaveLength(2))
+  await userEvent.type(screen.getByLabelText("Filter by name"), "annie")
+  await waitFor(() => expect(names()).toEqual(["Ann Čapek"]))
+  await userEvent.type(screen.getByLabelText("Filter by name"), "zz")
+  expect(await screen.findByText(/Nobody matches/)).toBeTruthy()
+})

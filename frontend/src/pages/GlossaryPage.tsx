@@ -2,9 +2,15 @@ import { useState } from "react"
 import { Link } from "react-router"
 import { Page } from "../components/Page"
 import type { Kind } from "../lib/api"
+import { FULL_NAMES, OTHER_STATS } from "../lib/names"
 import { CATEGORIES } from "../lib/stats"
 
-const normal = (text: string) => text.toLowerCase().trim()
+const words = (text: string) => text.toLowerCase().split(/[\s,.()-]+/).filter(Boolean)
+/** Every word has to start a word of the stat. "Steals" also finds "steal". */
+export function describes(text: string, ...stat: (string | undefined)[]): boolean {
+  const known = words(stat.join(" "))
+  return words(text).every((w) => known.some((k) => k.startsWith(w) || (w.length > 3 && w.endsWith("s") && k.startsWith(w.slice(0, -1)))))
+}
 
 /** Every stat of the tables with its meaning, for those who cannot hover, such as on a phone. */
 export function glossary(kind: Kind) {
@@ -19,14 +25,15 @@ export function GlossaryPage() {
   const [text, setText] = useState("")
   const parts = (["players", "teams"] as const).map((kind) => ({
     kind, categories: glossary(kind).map((c) => ({
-      ...c, stats: c.stats.filter((s) => normal(`${s.label} ${s.title}`).includes(normal(text))),
+      ...c, stats: c.stats.filter((s) => describes(text, s.label, FULL_NAMES[s.stat], s.title)),
     })).filter((c) => c.stats.length),
   }))
+  const others = OTHER_STATS.filter((s) => describes(text, s.label, s.name, s.title))
   return (
     <Page title="What the stats mean" text={<>Every stat on the site in plain words. How several of them become one rating is explained <Link to="/ratings" className="underline hover:text-ink">here</Link>.</>}>
       <input className="control mb-4 w-full max-w-[340px] placeholder:text-soft" type="search" value={text} onChange={(e) => setText(e.target.value)}
         placeholder="Find a stat, such as VORP or steals" aria-label="Find a stat" />
-      {parts.every((p) => !p.categories.length) && <p className="py-10 text-center text-soft">No stat matches “{text}”.</p>}
+      {!others.length && parts.every((p) => !p.categories.length) && <p className="py-10 text-center text-soft">No stat matches “{text}”.</p>}
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
         {parts.filter((p) => p.categories.length).map(({ kind, categories }) => (
           <section key={kind} className="panel p-5">
@@ -36,16 +43,27 @@ export function GlossaryPage() {
                 <h3 className="caps pt-5 pb-1">{c.name}</h3>
                 <dl>
                   {c.stats.map((s) => (
-                    <div key={s.stat} className="grid grid-cols-[96px_1fr] gap-3 border-t border-line py-2">
-                      <dt className="font-semibold">{s.label}</dt><dd className="text-soft">{s.title}{s.low && ". Low is good"}</dd>
-                    </div>
+                    <Entry key={s.stat} label={s.label} name={FULL_NAMES[s.stat]} title={`${s.title}${s.low ? ". Low is good" : ""}`} />
                   ))}
                 </dl>
               </section>
             ))}
           </section>
         ))}
+        {others.length > 0 && (
+          <section className="panel p-5">
+            <h2>Other tables</h2>
+            <dl className="mt-3">{others.map((s) => <Entry key={s.label} {...s} />)}</dl>
+          </section>
+        )}
       </div>
     </Page>
   )
 }
+
+const Entry = ({ label, name, title }: { label: string; name?: string; title: string }) => (
+  <div className="grid grid-cols-[96px_1fr] gap-3 border-t border-line py-2">
+    <dt className="font-semibold">{label}</dt>
+    <dd className="text-soft">{name && name !== title && <span className="block text-ink">{name}</span>}{title}</dd>
+  </div>
+)

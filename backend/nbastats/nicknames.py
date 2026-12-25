@@ -9,10 +9,12 @@ TEAMS = {
 }
 
 PLAYERS = {
-    "victor wembanyama": "wemby", "shai gilgeous alexander": "sga", "chris paul": "cp3", "kevin durant": "kd",
-    "lebron james": "lbj bron", "stephen curry": "steph", "giannis antetokounmpo": "greek freak",
+    "luka doncic": "luca", "trae young": "tray",
+    "victor wembanyama": "wemby", "shai gilgeous alexander": "sga shay", "chris paul": "cp3", "kevin durant": "kd",
+    "lebron james": "lbj bron king", "stephen curry": "steph", "giannis antetokounmpo": "greek freak",
     "karl anthony towns": "kat", "anthony davis": "ad", "anthony edwards": "ant", "kawhi leonard": "klaw",
     "kristaps porzingis": "kp", "kentavious caldwell pope": "kcp", "michael porter jr": "mpj",
     "gary trent jr": "gtj", "jaren jackson jr": "jjj", "paul george": "pg13", "russell westbrook": "russ",
-    "nikola jokic": "joker", "damian lillard": "dame", "tyrese haliburton": "hali", "nickeil alexander walker": "naw",
+    "nikola jokic": "joker yokich yokic", "damian lillard": "dame", "tyrese haliburton": "hali",
+    "nickeil alexander walker": "naw",
 }

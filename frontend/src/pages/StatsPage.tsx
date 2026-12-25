@@ -47,9 +47,8 @@ export function StatsPage({ kind }: { kind: Kind }) {
   const status = useApi<{ seasons: Season[] }>("/status")
   const season = status.data?.seasons.find((s) => s.season === data?.[0].season && s.season_type === data[0].season_type)
 
-  const rows = useMemo(() => {
-    if (!data) return []
-    const all = join(data[0].rows, data.slice(1).map((t) => t.rows))
+  const all = useMemo(() => (data ? join(data[0].rows, data.slice(1).map((t) => t.rows)) : []), [data])
+  const exact = useMemo(() => {
     const words = plain(name).split(" ").filter(Boolean)
     if (name.trim() && !words.length) return [] // only signs that no name has
     const teamNames = new Map(teams.data?.rows.map((t) => [t.id, t.name]))
@@ -57,7 +56,14 @@ export function StatsPage({ kind }: { kind: Kind }) {
       const text = plain(`${r.name} ${r.team} ${teamNames.get(r.team_id as number) ?? ""}`)
       return words.every((w) => text.includes(w))
     })
-  }, [data, name, teams.data])
+  }, [all, name, teams.data])
+  // The search also knows nicknames and forgives typing mistakes. Ask it only when the typing has stopped.
+  const asked = name.trim(), guess = useApi<Record<Kind, { id: number }[]>>(
+    data && plain(asked) && !exact.length && params.get("q") === asked ? `/search?q=${encodeURIComponent(asked.slice(0, 50))}&limit=20` : null)
+  const rows = useMemo(() => {
+    const ids = guess.data?.[kind].map((g) => g.id)
+    return ids ? all.filter((r) => ids.includes(r.id)) : exact
+  }, [all, exact, guess.data, kind])
   // Only those who are ranked can be featured, so nobody is the best with a few lucky shots.
   const first = useMemo(() => {
     const stat = statName(sorted, mode), sign = sorting[0].desc ? -1 : 1

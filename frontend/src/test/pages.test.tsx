@@ -42,7 +42,7 @@ it("finds a player with the search and the keyboard", async () => {
 it("shows a player", async () => {
   open("/players/11")
   await screen.findByRole("heading", { name: "Ann Čapek" }, { timeout: 5000 })
-  for (const text of ["6′8″", "230 lb", "Denmark", "3rd pick in 2020", "Also played for T3 this season"]) expect(screen.getByText(text)).toBeTruthy()
+  for (const text of ["6′8″", "230 lb", "Denmark", "3rd pick in 2020", "Also played for T3 this season", /^30 games, /]) expect(screen.getByText(text)).toBeTruthy()
   expect(screen.getAllByText("Not ranked").length).toBeGreaterThan(0)
   expect(await screen.findByText("Season average 20.5")).toBeTruthy()
   await userEvent.selectOptions(screen.getByLabelText("Stat in the chart"), "PLUS_MINUS")
@@ -130,4 +130,33 @@ it("shows the share of games won in the standings", async () => {
   open("/standings")
   const row = (await screen.findAllByRole("row", { name: /T1/ }))[0]
   expect(within(row).getAllByRole("cell")[2].textContent).toBe(".600")
+})
+
+it("opens what is searched for when Enter is pressed before the answer is there", async () => {
+  open("/standings")
+  await userEvent.type(screen.getByRole("combobox"), "ann{Enter}")
+  await waitFor(() => expect(address).toBe("/players/11"))
+})
+
+it("does not open anything when the text was changed after Enter", async () => {
+  open("/standings")
+  await userEvent.type(screen.getByRole("combobox"), "ann{Enter}x")
+  expect(await screen.findByText(/called “annx”/)).toBeTruthy()
+  expect(address).toBe("/standings")
+})
+
+it.each(["steals", "Win Shares", "usage", "true shooting", "tier", "net rating", "blocks", "PPP", "games behind", "+/−"])("finds %s in the glossary", async (text) => {
+  open("/glossary")
+  await userEvent.type(screen.getByLabelText("Find a stat"), text)
+  expect(screen.queryByText(/No stat matches/)).toBeNull()
+  expect(screen.getAllByRole("term").length).toBeLessThan(30)
+})
+
+it("shows the plain stat when its everyday name is searched for, and which way is good", async () => {
+  open("/glossary")
+  await userEvent.type(screen.getByLabelText("Find a stat"), "STEALS")
+  expect(screen.getAllByRole("term").map((t) => t.textContent)).toContain("STL")
+  await userEvent.clear(screen.getByLabelText("Find a stat"))
+  await userEvent.type(screen.getByLabelText("Find a stat"), "turnovers per")
+  expect(screen.getAllByText(/Low is good/).length).toBeGreaterThan(0)
 })

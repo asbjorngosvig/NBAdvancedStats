@@ -6,8 +6,8 @@ import { TeamMark } from "./TeamMark"
 type Found = { id: number; name: string; team: string | null; position?: string | null }
 
 /** Goes to the page of what is found, or with `onPick` hands it over instead. `kind` limits it to players or teams. */
-export function Search({ big = false, kind, label = "Search for a player or team", onPick }: {
-  big?: boolean; kind?: Kind; label?: string; onPick?: (id: number) => void
+export function Search({ big = false, kind, label = "Search for a player or team", onPick, exclude = [] }: {
+  big?: boolean; kind?: Kind; label?: string; onPick?: (id: number) => void; exclude?: number[]
 }) {
   const list = useId()
   const [text, setText] = useState("")
@@ -15,10 +15,11 @@ export function Search({ big = false, kind, label = "Search for a player or team
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
   const input = useRef<HTMLInputElement>(null)
+  const hurried = useRef(false) // Enter was pressed before the answer was there
   const navigate = useNavigate()
   const { data } = useApi<{ players: Found[]; teams: Found[] }>(query ? `/search?q=${encodeURIComponent(query)}&limit=6` : null)
   const results = data ? [...(kind === "players" ? [] : data.teams.map((t) => ({ ...t, to: `/teams/${t.id}` }))),
-    ...(kind === "teams" ? [] : data.players.map((p) => ({ ...p, to: `/players/${p.id}` })))] : []
+    ...(kind === "teams" ? [] : data.players.map((p) => ({ ...p, to: `/players/${p.id}` })))].filter((r) => !exclude.includes(r.id)) : []
 
   useEffect(() => {
     const timer = setTimeout(() => { setQuery(text.trim().slice(0, 50)); setActive(0) }, 150)
@@ -41,17 +42,27 @@ export function Search({ big = false, kind, label = "Search for a player or team
     setQuery("")
     input.current?.blur()
   }
+  const wanted = text.trim().slice(0, 50), ready = !!data && query === wanted
+  const enter = () => {
+    if (ready) go(results[active])
+    else if (wanted) { hurried.current = true; setQuery(wanted); setActive(0) }
+  }
+  useEffect(() => {
+    if (!hurried.current || !ready) return
+    hurried.current = false
+    go(results[0])
+  })
   const shown = open && !!query && !!data
   return (
     <div className="relative w-full min-w-0 text-left" onFocus={() => setOpen(true)}
       onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}>
       <input ref={input} type="search" role="combobox" aria-label={label} aria-expanded={shown}
         aria-controls={list} aria-activedescendant={shown && results[active] ? `${list}-${active}` : undefined}
-        placeholder={onPick ? label : "Search player or team"} value={text} onChange={(e) => setText(e.target.value)}
+        placeholder={onPick ? label : "Search player or team"} value={text} onChange={(e) => { hurried.current = false; setText(e.target.value) }}
         className={`control w-full ${onPick ? "" : "pr-16!"} placeholder:text-soft ${big ? "h-13! border-line! px-5! text-[17px]" : "h-9!"}`}
         onKeyDown={(e) => {
-          if (e.key === "Enter") go(results[active])
-          if (e.key === "Escape") { setText(""); input.current?.blur() }
+          if (e.key === "Enter") enter()
+          if (e.key === "Escape") { hurried.current = false; setText(""); input.current?.blur() }
           const step = { ArrowDown: 1, ArrowUp: -1 }[e.key]
           if (step && results.length) { e.preventDefault(); setActive((active + step + results.length) % results.length) }
         }} />
