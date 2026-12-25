@@ -37,7 +37,11 @@ export function StatsTable({ kind, rows, category, mode, sorting, onSort, number
     onSortingChange: (next) => onSort(typeof next === "function" ? next(sorting) : next),
     getCoreRowModel: getCoreRowModel(), getSortedRowModel: getSortedRowModel(), getRowId: (r) => String(r.id),
   })
-  const sorted = table.getRowModel().rows
+  // Those with too few minutes or shots to be ranked come after the others, whichever way the table is sorted.
+  const by = columnsOf(category).find((c) => c.stat === sorting[0]?.id)
+  const ranked = (r: Row) => !by || r.percentiles?.[statName(by, mode)] != null
+  const all = table.getRowModel().rows
+  const sorted = [...all.filter((r) => ranked(r.original)), ...all.filter((r) => !ranked(r.original))]
   const starts = new Set(category.sections.map((s) => s.columns[0].stat))
   const edge = (stat: string) => (starts.has(stat) ? "border-l border-line" : "")
   return (
@@ -93,8 +97,8 @@ export function StatsTable({ kind, rows, category, mode, sorting, onSort, number
                   const text = format(cell.getValue(), formatOf(c, mode))
                   return (
                     <td key={cell.id} className={`border-b border-line px-2.5 py-2 text-right group-hover:bg-raised ${edge(c.stat)}`}
-                      title={`${c.label} ${text}${text === "–" ? "" : unit(c.format)}${p == null ? "" : `, ${ordinal(Math.round(p))} percentile`}\n${c.title}`}>
-                      <Rated percentile={c.plain ? null : p} always={!!cell.column.getIsSorted()}>{text}</Rated>
+                      title={`${c.label} ${text}${text === "–" ? "" : unit(c.format)}${p == null ? (text === "–" ? "" : ", not ranked: too few minutes or shots") : `, ${ordinal(Math.round(p))} percentile`}\n${c.title}`}>
+                      {p == null ? <span className="text-soft">{text}</span> : <Rated percentile={c.plain ? null : p} always={!!cell.column.getIsSorted()}>{text}</Rated>}
                       {numbers && <span className="block text-[11px] leading-tight text-soft">{p == null ? "–" : Math.round(p)}</span>}
                     </td>
                   )

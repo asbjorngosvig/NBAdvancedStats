@@ -23,7 +23,7 @@ const PLAYERS = [
   { id: 11, name: "Ann Čapek", team_id: 1, team: "T1", position: "G", PTS_PG: 20, PTS_PER36: 21, TOV_PG: 3, PTS: 917, BPM: 5, GP: 30, FG3_PCT: 0.4, percentiles: { PTS_PG: 100, TOV_PG: 0, BPM: 98, GP: 60, FG3_PCT: 70 } },
   { id: 12, name: "Bo Berg", team_id: 2, team: "T2", position: "C", PTS_PG: 30, PTS_PER36: 19, TOV_PG: 1, BPM: null, FG3_PCT: 1, percentiles: { PTS_PG: 50, TOV_PG: 100 } },
 ]
-const EXTRA = [{ id: 12, name: "Bo Berg", team_id: 2, team: "T2", PASSES_MADE: 50, CATCH_SHOOT_EFG_PCT: 1, percentiles: { PASSES_MADE: 90, CATCH_SHOOT_EFG_PCT: 100 } }] // 11 is not in it
+const EXTRA = [{ id: 12, name: "Bo Berg", team_id: 2, team: "T2", PASSES_MADE: 50, percentiles: { PASSES_MADE: 90 } }] // 11 is not in it
 let asked: string[] = []
 let down = false
 let broken = /^$/ // addresses that fail
@@ -48,8 +48,9 @@ function answer(url: string): unknown {
     case "/api/search": return { teams: [], players: PLAYERS.filter((p) => p.name.toLowerCase().includes(q.get("q")!)) }
     case "/api/players/11": return { ...PLAYERS[0], teams_this_season: ["T3", "T1"], age: 25, number: "7", height: "6-8", weight: "230",
       college: "None", country: "Denmark", qualified: true, draft: { year: 2020, round: 1, pick: 3 },
-      stats: { PTS_PG: stat(20, 97), TOV_PG: stat(3, 3), BPM: stat(5, null) } }
-    case "/api/players/12": return { ...PLAYERS[1], teams_this_season: ["T2"], stats: { PTS_PG: stat(30, 99), TOV_PG: stat(1, 100), BPM: stat(5, 60) } }
+      stats: { PTS_PG: stat(20, 97), TOV_PG: stat(3, 3), BPM: stat(5, null), FG3_PCT: stat(0.4, 70), BLK_PG: stat(1, null) } }
+    case "/api/players/12": return { ...PLAYERS[1], teams_this_season: ["T2"], stats: { PTS_PG: stat(30, 99), TOV_PG: stat(1, 100), BPM: stat(5, 60), FG3_PCT: stat(0.35, 40) } }
+    case "/api/players/13": return { ...PLAYERS[1], id: 13, name: "Cy Dahl", teams_this_season: ["T2"], stats: { FG3_PCT: stat(1, null), BLK_PG: stat(2, null) } }
     case "/api/teams/2": return { ...side(2), standing: null, stats: { NETRTG: stat(-3, 20) } }
     case "/api/teams/1": return { ...side(1), standing: { conference: "East", conference_rank: 2, record: "9-6", home: "5-2", road: "4-4", last_10: "6-4", streak: "W 2" },
       stats: { NETRTG: stat(4.2, 80) } }
@@ -138,13 +139,13 @@ it("features the best in the chosen stat, or the last when sorted the other way"
   expect(screen.getByRole("link", { name: /Best in TOV/ }).textContent).toContain("Bo Berg1.0")
 })
 
-it("does not feature a player who is not ranked, or a stat without a best", async () => {
+it("puts players with too few shots last, and does not feature them", async () => {
   open("/players?view=shooting&sort=FG3_PCT")
-  await waitFor(() => expect(names()).toEqual(["Bo Berg", "Ann Čapek"])) // Bo made 1 of 1, which is too few to be ranked
+  await waitFor(() => expect(names()).toEqual(["Ann Čapek", "Bo Berg"])) // Bo made 1 of 1, which is too few to be ranked
   expect(screen.getByRole("link", { name: /Best in 3P%/ }).textContent).toContain("Ann Čapek40.0%")
-  await userEvent.click(screen.getByRole("button", { name: /^C&S eFG%/ }))
-  expect(cells(/Bo Berg/).join()).toContain("100.0")
-  expect(screen.queryByRole("link", { name: /Best in/ })).toBeNull()
+  expect(screen.getByTitle(/^3P% 100.0%, not ranked: too few minutes or shots/)).toBeTruthy()
+  await userEvent.click(screen.getByRole("button", { name: /^3P%/ })) // worst first
+  expect(names()).toEqual(["Ann Čapek", "Bo Berg"])
   cleanup()
   open("/players?sort=GP")
   expect((await screen.findByRole("link", { name: /Highest GP/ })).textContent).toContain("Ann Čapek")
@@ -311,21 +312,23 @@ it("shows a team", async () => {
 
 it("shows the leaders, with a link to the full list", async () => {
   open("/leaders?mode=total")
-  const points = await screen.findByRole("region", { name: "Points" })
+  const points = () => screen.getByRole("region", { name: "Points" }) // asked for again each time, since it is drawn anew
+  await waitFor(points)
   expect(address).toMatch(/^\/leaders\/players/)
   await userEvent.click(screen.getByRole("button", { name: "Per game" }))
-  await waitFor(() => expect(within(points).getAllByRole("link")[0].textContent).toContain("Bo Berg30.0"))
-  expect(within(points).getAllByRole("link")[1].textContent).toContain("2T1Ann Čapek20.0")
-  expect(within(points).getByRole("link", { name: /Full list/ }).getAttribute("href")).toBe("/players?view=overview&sort=PTS")
+  await waitFor(() => expect(within(points()).getAllByRole("link")[0].textContent).toContain("Bo Berg30.0"))
+  expect(within(points()).getAllByRole("link")[1].textContent).toContain("2T1Ann Čapek20.0")
+  expect(within(points()).getByRole("link", { name: /Full list/ }).getAttribute("href")).toBe("/players?view=overview&sort=PTS")
   expect(within(screen.getByRole("region", { name: "Blocks" })).getByText("Nobody has played enough yet.")).toBeTruthy()
   expect(asked.filter((u) => u.startsWith("/api/players")).every((u) => u.includes("qualified=true"))).toBe(true)
   await userEvent.click(screen.getByRole("button", { name: "Guards" }))
   await waitFor(() => expect(within(screen.getByRole("region", { name: "Points" })).getAllByRole("link")[0].textContent).toContain("Ann Čapek"))
   expect(address).toContain("position=G")
+  expect(within(screen.getByRole("region", { name: "Points" })).getByRole("link", { name: /Full list/ }).getAttribute("href")).toBe("/players?view=overview&sort=PTS&position=G")
 })
 
 it("keeps the numbers chosen among the leaders in the link to the full list", async () => {
-  open("/leaders/players?mode=36")
+  open("/leaders?mode=36")
   const points = await screen.findByRole("region", { name: "Points" })
   expect(within(points).getByRole("link", { name: /Full list/ }).getAttribute("href")).toBe("/players?view=overview&sort=PTS&mode=36")
 })
@@ -353,23 +356,51 @@ it("adds a player to the comparison with the search, without leaving the page", 
   expect(address).toBe("/compare/players?ids=11")
 })
 
+it("does not call a player with too few shots the best", async () => {
+  open("/compare/players?ids=11,12,13")
+  await screen.findByRole("table", { name: "Comparison" })
+  expect(compared("3P%")).toEqual(["40.0% best", "35.0%", "100.0%"])
+  expect(compared("BLK")).toEqual(["1.0", "–", "2.0 best"]) // nobody is ranked, so the highest is
+})
+
+it("adds a player once, and leaves the shortcuts to the main search", async () => {
+  open("/compare?ids=11")
+  await screen.findByRole("region", { name: "Ann Čapek" })
+  await userEvent.keyboard("{Control>}k{/Control}")
+  expect(document.activeElement).toBe(screen.getByRole("combobox", { name: "Search for a player or team" }))
+  await userEvent.type(screen.getByRole("combobox", { name: "Add a player" }), "ann")
+  await userEvent.click(await screen.findByRole("option", { name: /Ann Čapek/ }))
+  expect(address).toBe("/compare/players?ids=11")
+})
+
+it("says so when a comparison cannot be loaded, and can try again", async () => {
+  broken = /players\/12/
+  open("/compare/players?ids=11,12")
+  await screen.findByRole("alert")
+  broken = /^$/
+  await userEvent.click(screen.getByRole("button", { name: "Try again" }))
+  expect(await screen.findByRole("table", { name: "Comparison" })).toBeTruthy()
+})
+
 it("compares teams", async () => {
   open("/compare/teams?ids=1,2")
   await screen.findByRole("table", { name: "Comparison" })
   expect(compared("NET")).toEqual(["+4.2 best", "−3.0"])
 })
 
-it("ignores nonsense, repeats and too many in a comparison, and can start over", async () => {
+it("ignores nonsense, repeats, unknown players and too many in a comparison", async () => {
   open("/compare/players?ids=11,abc,11,,12")
   await screen.findByRole("table", { name: "Comparison" })
   expect(screen.getAllByRole("button", { name: /^Remove/ })).toHaveLength(2)
   cleanup()
   asked = []
   open("/compare/players?ids=11,12,96,97,98") // the last is one too many, and the two before it do not exist
-  expect(await screen.findByText("One of these players has not played this season.")).toBeTruthy()
+  expect(await screen.findByText("Someone in this address could not be found, and is left out.")).toBeTruthy()
   expect(asked.some((u) => u.endsWith("/98"))).toBe(false)
-  await userEvent.click(screen.getByRole("button", { name: "Start over" }))
-  expect(address).toBe("/compare/players")
+  expect(compared("PTS")).toEqual(["20.0", "30.0 best"])
+  await userEvent.click(screen.getByRole("button", { name: "Remove Ann Čapek" }))
+  expect(screen.queryByRole("region", { name: "Ann Čapek" })).toBeNull()
+  expect(screen.getByRole("region", { name: "Bo Berg" })).toBeTruthy()
 })
 
 it("opens a comparison from a player's page", async () => {

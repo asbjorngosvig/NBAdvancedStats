@@ -8,11 +8,11 @@ import { boardsFor, leaders, type Board } from "../lib/leaders"
 import { formatOf, MODES, MODES_FOR, statName, type Mode } from "../lib/stats"
 import { teamColor } from "../lib/teams"
 
-function BoardCard({ kind, board, rows, mode }: { kind: Kind; board: Board; rows: Row[]; mode: Mode }) {
+function BoardCard({ kind, board, rows, mode, position }: { kind: Kind; board: Board; rows: Row[]; mode: Mode; position: string }) {
   const { column } = board
   const top = leaders(rows, column, mode, 5)
   const show = (value: number) => format(value, formatOf(column, mode)) + unit(column.format)
-  const all = new URLSearchParams({ view: board.category, sort: column.stat, ...(mode === "game" ? {} : { mode }) })
+  const all = new URLSearchParams({ view: board.category, sort: column.stat, ...(mode === "game" ? {} : { mode }), ...(position && { position }) })
   return (
     <section className="panel flex min-w-0 flex-col overflow-hidden" aria-label={board.title}>
       {top.slice(0, 1).map(({ row, value }) => (
@@ -73,7 +73,7 @@ export function LeadersPage({ kind }: { kind: Kind }) {
       </div>
       {error ? <Failed error={error} retry={retry} missing="There are no stats for this part of the season yet." /> : !data ? <Loading /> : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {boards.map((b) => <BoardCard key={b.title} kind={kind} board={b} rows={data.rows} mode={mode} />)}
+          {boards.map((b) => <BoardCard key={b.title} kind={kind} board={b} rows={data.rows} mode={mode} position={kind === "players" ? position : ""} />)}
         </div>
       )}
     </>

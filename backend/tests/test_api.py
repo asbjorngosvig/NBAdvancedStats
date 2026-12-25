@@ -208,6 +208,23 @@ def test_shooting_needs_enough_made_shots(get, con):
     assert stats["FG3_PCT"]["rank"] is None and stats["FG3_PCT"]["value"] and stats["PTS_PG"]["rank"]
 
 
+def test_shots_of_one_kind_need_one_attempt_per_team_game(get, con):
+    # 15 games. Tracking tables hold averages per game, shot zones hold totals.
+    save(con, "player_track_drives", [
+        {"PLAYER_ID": p, "PLAYER_NAME": "x", "GP": gp, "DRIVES": 2, "DRIVE_FGA": a, "DRIVE_FG_PCT": pct}
+        for p, gp, a, pct in ((101, 10, 1.4, 1.0), (102, 10, 1.5, 0.5), (103, 15, 1.0, 0.4))])
+    save(con, "player_shot_zones", [
+        {"PLAYER_ID": p, "PLAYER_NAME": "x", "MID_RANGE_FGA": a, "MID_RANGE_FG_PCT": pct}
+        for p, a, pct in ((101, 14, 1.0), (102, 15, 0.5), (103, None, None))])
+    rows = get("/players", group="track_drives", sort="DRIVE_FG_PCT", qualified=True, percentiles=True)["rows"]
+    assert [(r["id"], r["percentiles"]["DRIVE_FG_PCT"]) for r in rows] == [(102, 100.0), (103, 0.0)]
+    drives = get("/players/101/stats/track_drives")["stats"]
+    assert drives["DRIVE_FG_PCT"] == {"value": 1.0, "rank": None, "of": 2, "percentile": None}
+    assert drives["DRIVES"]["rank"] == 1  # only the percentage needs shots
+    assert get("/players/101/stats/shot_zones")["stats"]["MID_RANGE_FG_PCT"]["rank"] is None
+    assert get("/players/102/stats/shot_zones")["stats"]["MID_RANGE_FG_PCT"]["rank"] == 1
+
+
 def test_ranks_ties_and_percentiles(get):
     def deflections(player):
         return get(f"/players/{player}/stats/hustle")["stats"]["DEFLECTIONS"]
