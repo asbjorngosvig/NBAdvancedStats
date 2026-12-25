@@ -2,6 +2,7 @@
 
 Interactive documentation is at /api/docs. Stats keep their database column names.
 """
+import os
 import re
 import sqlite3
 import threading
@@ -71,7 +72,6 @@ async def cache_header(request: Request, call_next):
 
 
 @app.exception_handler(sqlite3.DatabaseError)
-@app.exception_handler(FileNotFoundError)
 def database_unavailable(request: Request, error: Exception):
     print(f"{request.url.path}: {error}", flush=True)
     return JSONResponse({"detail": "The database is not available right now"}, 503)
@@ -80,7 +80,7 @@ def database_unavailable(request: Request, error: Exception):
 # --- Reading ---
 
 class Cache:
-    """Keeps recently used tables in memory until anything in the database changes."""
+    """Keeps recently used tables in memory until anything is saved in the database."""
     SIZE = 200
 
     def __init__(self):
@@ -110,21 +110,14 @@ class Database:
     """One request's view of the database. Everything it reads is from the same version."""
 
     def __init__(self):
-        for _ in range(5):
-            self.version = db.file_version()
-            self.con = db.connect_readonly()
-            try:
-                self.con.execute("BEGIN")
-                self.con.execute("SELECT 1 FROM sqlite_master").fetchone()  # fixes the version that is read
-                if db.file_version() == self.version:
-                    return
-            except BaseException:
-                self.con.close()
-                raise
-            self.con.close()  # something was saved in between
-        # Saved to all the time: still one consistent version, but unknown which, so do not share it.
-        self.version, self.con = None, db.connect_readonly()
-        self.con.execute("BEGIN")
+        self.con = db.connect_readonly()
+        try:
+            self.con.execute("BEGIN")  # from the first read on, later saves are not visible
+            version = db.data_version(self.con)
+        except BaseException:
+            self.con.close()
+            raise
+        self.version = version and (os.environ.get("NBA_DB"), version)
 
     def close(self):
         self.con.close()

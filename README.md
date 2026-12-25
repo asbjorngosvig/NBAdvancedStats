@@ -98,7 +98,8 @@ It uses the latest season in the database and every part of it, unless you pass 
 ### API
 
 Start the API on http://localhost:8000. It needs a database, and only reads from it.
-Tables stay in memory until the database changes.
+Tables stay in memory until a job saves something, so edits made by hand only show after a
+restart.
 
 ```powershell
 .venv\Scripts\python -m uvicorn nbastats.api:app --reload
@@ -118,6 +119,9 @@ http://localhost:8000/api/docs shows every option and lets you try it out.
 | `/api/players/{id}/games`, `/play-types`, `/on-off` | Game log, play types, on/off. Also for teams |
 | `/api/players/{id}/shot-defense` | How opponents shoot against a player |
 | `/api/teams/{id}/lineups` | Five-man lineups |
+
+To put another database in place, such as a backup, first stop the API and all jobs. Then delete
+`nba.sqlite-wal` and `nba.sqlite-shm` if they exist, or SQLite may mix them with the new file.
 
 Every address except `/api/status` takes `season` and `season_type`, by default the latest
 regular season. Stats have the same names and units as in the database.

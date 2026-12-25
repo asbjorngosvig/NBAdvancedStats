@@ -1,8 +1,12 @@
 import os
 import shutil
 import sqlite3
+import subprocess
+import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
+from pathlib import Path
 
 import pytest
 from calc_league import make_league, round_robin
@@ -15,6 +19,14 @@ S, ST = "2026-27", "Regular Season"
 
 def save(con, table, rows, season=S, const=None):
     db.save_slice(con, table, list(rows[0]), [list(r.values()) for r in rows], season, ST, const or {})
+
+
+def edit(con, *statements):
+    """Change data by hand, and announce it like every save does."""
+    with con:
+        for sql in statements:
+            con.execute(sql)
+        db.new_data_version(con)
 
 
 @pytest.fixture
@@ -124,9 +136,8 @@ def test_filters(get):
 
 def test_shooting_needs_enough_made_shots(get, con):
     # 15 games: 82 threes in 82 games is one per game.
-    with con:
-        con.execute("UPDATE calc_player SET FG3M = 14 WHERE PLAYER_ID = 101")
-        con.execute("UPDATE calc_player SET FG3M = 15 WHERE PLAYER_ID = 102")
+    edit(con, "UPDATE calc_player SET FG3M = 14 WHERE PLAYER_ID = 101",
+         "UPDATE calc_player SET FG3M = 15 WHERE PLAYER_ID = 102")
     ids = [r["id"] for r in get("/players", sort="FG3_PCT", qualified=True)["rows"]]
     assert 101 not in ids and 102 in ids
     stats = get("/players/101")["stats"]
@@ -162,8 +173,7 @@ def test_answers_follow_the_database(get, con, tmp_path, monkeypatch):
     def deflections():
         return get("/players/101/stats/hustle")["stats"]["DEFLECTIONS"]
     assert (deflections()["value"], deflections()["rank"]) == (3.0, 1)
-    with con:
-        con.execute("UPDATE player_hustle SET DEFLECTIONS = 0 WHERE PLAYER_ID = 101")
+    edit(con, "UPDATE player_hustle SET DEFLECTIONS = 0 WHERE PLAYER_ID = 101")
     assert (deflections()["value"], deflections()["rank"]) == (0, 3)
     other = tmp_path / "other.sqlite"  # another file, such as a restored backup
     con.execute("VACUUM INTO ?", (str(other),))
@@ -202,30 +212,60 @@ def test_replacing_the_database_file(monkeypatch, tmp_path, put):
     assert name() == "saved"
 
 
-def test_save_between_the_version_check_and_reading(con, monkeypatch):
-    def points(season):
-        return {r["PTS"] for table in ("calc_team", "calc_player") for r in season.table(table)}
-
-    def save_first():
-        monkeypatch.undo()
-        monkeypatch.setenv("NBA_DB", path)
-        version = db.file_version()
-        with con:
-            con.execute("UPDATE calc_team SET PTS = 5")
-            con.execute("UPDATE calc_player SET PTS = 5")
-        return version
-    path = os.environ["NBA_DB"]
+def test_a_request_keeps_its_version_when_something_is_saved(con):
+    def points(season, *tables):
+        return {r["PTS"] for table in tables for r in season.table(table)}
+    edit(con, "UPDATE calc_team SET PTS = 1", "UPDATE calc_player SET PTS = 1")
     with closing(api.Database()) as before:
-        api.Season(before, S, ST).table("calc_team")  # now in the cache
-    monkeypatch.setattr(db, "file_version", save_first)
-    with closing(api.Database()) as after:
-        assert points(api.Season(after, S, ST)) == {5}  # the cached team table is not mixed in
+        old = api.Season(before, S, ST)
+        assert points(old, "calc_team") == {1}
+        edit(con, "UPDATE calc_team SET PTS = 2", "UPDATE calc_player SET PTS = 2")
+        with closing(api.Database()) as after:
+            new = api.Season(after, S, ST)
+            assert points(new, "calc_player") == {2}
+            assert points(old, "calc_team", "calc_player") == {1}
+            assert points(new, "calc_team", "calc_player") == {2}
 
 
-def test_database_that_never_stops_changing(get, monkeypatch):
-    versions = iter(range(10**6))
-    monkeypatch.setattr(db, "file_version", lambda: next(versions))
-    assert get("/players/101")["stats"]["PTS"]["rank"]
+WRITER = """
+import sys, time
+from nbastats import db
+for i in range(1, 80):
+    con = db.connect()
+    db.save_slice(con, "numbers", ["N"], [[i]] * 2000, "2026-27", "Regular Season", {})
+    con.close()
+    time.sleep(0.01)
+"""
+
+
+def test_requests_while_another_program_saves(con):
+    """Reading must not disturb SQLite's locks, which on Linux gave crashes and half-saved data."""
+    save(con, "numbers", [{"N": 0}] * 2000)
+    con.close()
+
+    def request(_):
+        with closing(api.Database()) as database:
+            first = database.con.execute("SELECT N FROM numbers LIMIT 1").fetchone()[0]
+            time.sleep(0.02)
+            return first, len(set(r["N"] for r in database.con.execute("SELECT N FROM numbers"))), {
+                r["N"] for r in api.Season(database, S, ST).table("numbers")} == {first}
+    writer = subprocess.Popen([sys.executable, "-c", WRITER], cwd=Path(__file__).parents[1])
+    answers = []
+    with ThreadPoolExecutor(4) as pool:
+        while writer.poll() is None:
+            answers += pool.map(request, range(8))
+    assert writer.returncode == 0
+    assert {a[1:] for a in answers} == {(1, True)} and len({a[0] for a in answers}) > 5
+    assert request(0)[0] == 79
+
+
+def test_database_from_before_versions_were_stored(get, con):
+    with con:
+        con.execute("DROP TABLE data_version")
+    assert get("/teams/1")["stats"]["PTS"]["value"] != 1
+    with con:
+        con.execute("UPDATE calc_team SET PTS = 1")
+    assert get("/teams/1")["stats"]["PTS"]["value"] == 1  # nothing is kept in memory
 
 
 def test_recovers_after_a_wrong_path(get, monkeypatch, tmp_path):
@@ -252,20 +292,17 @@ def test_simultaneous_requests_while_the_data_changes(get, con):
     def request(_):
         rows = get("/players", columns="PTS")["rows"]
         return len(rows), len({r["PTS"] for r in rows})
-    with con:
-        con.execute("UPDATE calc_player SET PTS = 0")
+    edit(con, "UPDATE calc_player SET PTS = 0")
     with ThreadPoolExecutor(8) as pool:
         answers = pool.map(request, range(40))
         for i in range(1, 10):
-            with con:
-                con.execute("UPDATE calc_player SET PTS = ?", (i,))
+            edit(con, f"UPDATE calc_player SET PTS = {i}")
         assert set(answers) == {(32, 1)}  # everyone, and never a mix of two versions
     assert get("/players", columns="PTS")["rows"][0]["PTS"] == 9
 
 
 def test_missing_names(get, con):
-    with con:
-        con.execute("UPDATE players SET PLAYER_FIRST_NAME = NULL WHERE PERSON_ID = 999")
+    edit(con, "UPDATE players SET PLAYER_FIRST_NAME = NULL WHERE PERSON_ID = 999")
     save(con, "player_on_off", [{"TEAM_ABBREVIATION": "T1", "VS_PLAYER_ID": 5, "VS_PLAYER_NAME": None, "GP": 1,
                                  "MIN": 1, "OFF_RATING": 1, "DEF_RATING": 1, "NET_RATING": 0}],
          const={"TEAM_ID": 1, "COURT_STATUS": "On"})
