@@ -5,14 +5,15 @@ import { usePageTitle } from "../components/Page"
 import { Search } from "../components/Search"
 import { TeamMark } from "../components/TeamMark"
 import { TierBadge } from "../components/Tier"
-import { useApi, type Kind, type Loaded, type StandingRow, type Table } from "../lib/api"
-import { format } from "../lib/format"
-import { titleOf } from "../lib/stats"
+import { useApi, type Kind, type Loaded, type Row, type StandingRow, type Table } from "../lib/api"
+import { format, unit } from "../lib/format"
+import { columnFor, leaders } from "../lib/leaders"
+import { statName, titleOf } from "../lib/stats"
 import { TIER_STAT } from "../lib/tiers"
 
 function Card({ title, to, edge, loaded, children }: { title: string; to: string; edge: string; loaded: Loaded<unknown>; children: ReactNode }) {
   return (
-    <section className="panel flex min-h-[290px] min-w-0 flex-col overflow-hidden" style={{ borderBottom: `3px solid ${edge}` }}>
+    <section className="panel flex min-h-[270px] min-w-0 flex-col overflow-hidden" style={{ borderBottom: `3px solid ${edge}` }}>
       <h2 className="border-b border-line text-center">
         <Link to={to} className="block py-2.5 hover:text-accent">{title} <span aria-hidden className="text-soft">›</span></Link>
       </h2>
@@ -25,24 +26,57 @@ function Card({ title, to, edge, loaded, children }: { title: string; to: string
 
 const ROW = "flex items-center gap-3 px-4 py-2 not-last:border-b border-line hover:bg-raised"
 
-function Best({ kind, title, edge, format: note }: { kind: Kind; title: string; edge: string; format: string }) {
+function Line({ kind, row, value }: { kind: Kind; row: Row; value: string }) {
   const { stat, why } = TIER_STAT[kind]
-  const loaded = useApi<Table>(`/${kind}?columns=${stat}&sort=${stat}&limit=5&percentiles=true${kind === "players" ? "&qualified=true" : ""}`)
   return (
-    <Card title={title} to={`/${kind}`} edge={edge} loaded={loaded}>
-      <p className="caps flex justify-between px-4 pt-2.5 pb-1"><span>{kind === "players" ? "Player" : "Team"}</span><span title={titleOf(kind, stat)}>{note}</span></p>
+    <li>
+      <Link to={`/${kind}/${row.id}`} className={ROW}>
+        <TeamMark team={row.team} />
+        <span className="truncate font-semibold">{row.name}</span>
+        <span className="ml-auto"><TierBadge percentile={row.percentiles?.[stat]} why={why} /></span>
+        <span className="w-12 text-right font-semibold tabular-nums">{value}</span>
+      </Link>
+    </li>
+  )
+}
+
+const caption = (left: string, stat: string, title: string) => (
+  <p className="caps flex justify-between px-4 pt-2.5 pb-1"><span>{left}</span><span title={title}>{stat}</span></p>
+)
+
+// Title, category of the player table, stat and colour of the edge. The badge shows how good the player is overall.
+const PLAYER_CARDS: [string, string, string, string][] = [
+  ["Best on offense", "impact", "OBPM", "var(--tier-sp)"],
+  ["Best on defense", "impact", "DBPM", "var(--tier-a)"],
+  ["Top scorers", "overview", "PTS", "var(--tier-s)"],
+  ["Top playmakers", "playmaking", "AST", "var(--tier-b)"],
+  ["Top rebounders", "rebounding", "REB", "var(--tier-sp)"],
+  ["Most efficient scorers", "shooting", "TS_PCT", "var(--tier-a)"],
+]
+const BOARDS = PLAYER_CARDS.map(([title, category, stat, edge]) => ({ title, category, edge, column: columnFor("players", category, stat) }))
+
+function BestPlayers() {
+  const columns = [TIER_STAT.players.stat, ...BOARDS.map((b) => statName(b.column, "game"))]
+  const loaded = useApi<Table>(`/players?columns=${columns}&qualified=true&percentiles=true`)
+  return BOARDS.map(({ title, category, edge, column }) => (
+    <Card key={title} title={title} to={`/players?view=${category}&sort=${column.stat}`} edge={edge} loaded={loaded}>
+      {caption("Player", column.label, column.title)}
       <ol>
-        {loaded.data?.rows.map((r) => (
-          <li key={r.id}>
-            <Link to={`/${kind}/${r.id}`} className={ROW}>
-              <TeamMark team={r.team} />
-              <span className="truncate font-semibold">{r.name}</span>
-              <span className="ml-auto"><TierBadge percentile={r.percentiles?.[stat]} why={why} /></span>
-              <span className="w-11 text-right font-semibold tabular-nums">{format(r[stat], "signed")}</span>
-            </Link>
-          </li>
+        {leaders(loaded.data?.rows ?? [], column, "game", 5).map(({ row, value }) => (
+          <Line key={row.id} kind="players" row={row} value={format(value, column.format) + unit(column.format)} />
         ))}
       </ol>
+    </Card>
+  ))
+}
+
+function BestTeams() {
+  const { stat } = TIER_STAT.teams
+  const loaded = useApi<Table>(`/teams?columns=${stat}&sort=${stat}&limit=5&percentiles=true`)
+  return (
+    <Card title="Best teams" to={`/teams?view=strength&sort=${stat}`} edge="var(--tier-s)" loaded={loaded}>
+      {caption("Team", "Adj. net", titleOf("teams", stat))}
+      <ol>{loaded.data?.rows.map((r) => <Line key={r.id} kind="teams" row={r} value={format(r[stat], "signed")} />)}</ol>
     </Card>
   )
 }
@@ -79,11 +113,8 @@ export function HomePage() {
         <h1 className="mb-6 flex items-center justify-center gap-3 text-[34px] font-extrabold sm:text-[46px]"><Logo className="size-10 sm:size-13" />NBAdvancedStats</h1>
         <Search big />
       </div>
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-        <Best kind="players" title="Best players" edge="var(--tier-sp)" format="BPM" />
-        <Best kind="teams" title="Best teams" edge="var(--tier-s)" format="Adj. net" />
-        <TopOfConference />
-      </div>
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3"><BestPlayers /></div>
+      <div className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2"><BestTeams /><TopOfConference /></div>
     </>
   )
 }
