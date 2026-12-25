@@ -37,7 +37,7 @@ export function OverallRating({ stat }: { stat: Stat | undefined }) {
 export function Rated({ percentile, tier = tierOf(percentile), always = false, children }: { percentile?: number | null; tier?: Tier; always?: boolean; children: ReactNode }) {
   if (!tier) return <>{children}</>
   if (always || tier.from >= 90) {
-    return <span className="-mr-1.5 inline-block rounded px-1.5 py-0.5 font-semibold" style={{ background: `color-mix(in oklab, ${tier.color} 30%, transparent)` }}>{children}</span>
+    return <span className="-mr-1.5 inline-block rounded px-1.5 py-0.5 max-sm:-mr-1 max-sm:px-1 font-semibold" style={{ background: `color-mix(in oklab, ${tier.color} 30%, transparent)` }}>{children}</span>
   }
   return tier.from === 0 ? <span className="text-soft">{children}</span> : <>{children}</>
 }

@@ -89,7 +89,7 @@ export function OnOff({ kind, id }: { kind: Kind; id: string }) {
         ["On", "Points better than opponents per 100 possessions with the player on the court"], ["Off", "Points better than opponents per 100 possessions without the player"],
         ["Diff", "How much better the team is with the player than without"]]}
         rows={rows.map((r) => ({ key: `${r.player_id}-${r.team_id}`, cells: [
-          kind === "players" ? r.team : <Link className="hover:underline" to={`/players/${r.player_id}`}>{r.name}</Link>,
+          kind === "players" ? r.team : <Link className="[overflow-wrap:anywhere] hover:underline" to={`/players/${r.player_id}`}>{r.name}</Link>,
           format(r.on?.MIN, "whole"), format(r.on?.NET_RATING, "signed"), format(r.off?.NET_RATING, "signed"),
           <strong>{format(r.net_difference, "signed")}</strong>] }))} />
     </Panel>
