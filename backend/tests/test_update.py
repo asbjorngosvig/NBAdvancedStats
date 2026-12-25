@@ -54,7 +54,7 @@ def test_rerun_replaces_rows_and_drops_ranks(con):
     run(con, src)
     run(con, src, force=True)
     rows = con.execute("SELECT * FROM team_base").fetchall()
-    assert len(rows) == 2 and "PTS_RANK" not in rows[0].keys()
+    assert len(rows) == 2 and "PTS_RANK" not in list(rows[0].keys())
     plays = con.execute("SELECT COUNT(DISTINCT PLAY_TYPE || TYPE_GROUPING) FROM team_play_types").fetchone()[0]
     assert plays == 22
 

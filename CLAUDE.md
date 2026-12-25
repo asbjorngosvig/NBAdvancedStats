@@ -8,11 +8,26 @@ Every task, however small:
 
 1. Branch from an up-to-date `main`: `feature/<name>`, `fix/<name>` or `chore/<name>`.
 2. Do the work, with tests, update `README.md` (see below), and commit it on the branch.
-3. Have the `qa` agent (`.claude/agents/qa.md`) review the committed branch. Give it the
+3. Run `python check.py` in `backend/` and push the branch. The pre-push hook and GitHub
+   Actions run the same checks. Never bypass them (`--no-verify`, skipped tests, lower
+   thresholds) to get a change through.
+4. Have a QA reviewer follow `.claude/agents/qa.md` on the committed branch. Give it the
    task description, not a sales pitch.
-4. On `CHANGES REQUESTED`, fix the blockers, commit, and have QA review again.
-5. On `APPROVED`, merge into `main` with `git merge --no-ff`, run the tests, then push
-   `main`. No approval, no merge. New commits after an approval need a new review.
+5. On `CHANGES REQUESTED`, fix the blockers, commit, and have QA review again.
+6. On `APPROVED` and with CI green for that commit, merge into `main` with
+   `git merge --no-ff`, push `main`, and check that CI is green there too. New commits
+   after an approval need a new review.
+
+## Tests
+
+- Every new behaviour gets a test, and every bug fix a test that fails without the fix.
+- Test results, failure paths and edge cases (empty, partial, malformed, repeated,
+  interrupted), not implementation details. Calculated stats need hand-computed cases.
+- Tests use fake data and temporary databases, never NBA.com or `data/nba.sqlite`.
+- New data or tables get checks in `nbastats/validate.py`. Run
+  `python -m nbastats.validate` after changes to downloading or calculating.
+- When the API and website arrive, add their tests, type checks and build to CI in the
+  same change.
 
 Never force-push or commit straight to `main`.
 

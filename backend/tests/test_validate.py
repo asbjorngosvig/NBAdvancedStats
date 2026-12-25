@@ -1,0 +1,78 @@
+import pytest
+
+from nbastats import db
+from nbastats.datasets import build_catalog
+from nbastats.validate import BOX_SCORE, main, validate
+
+S, ST = "2026-27", "Regular Season"
+COLUMNS = ["GAME_ID", "TEAM_ID", "TEAM_NAME", "PLAYER_ID", "WL", "PLUS_MINUS", *BOX_SCORE]
+
+
+def line(game, team, player, wl, pm, fgm):
+    box = dict.fromkeys(BOX_SCORE, 0) | {"FGM": fgm, "FGA": 2 * fgm, "PTS": 2 * fgm}
+    return [game, team, f"Team {team}", player, wl, pm, *box.values()]
+
+
+@pytest.fixture
+def con(tmp_path):
+    """30 teams, 15 games; each team has two players."""
+    c = db.connect(tmp_path / "t.sqlite")
+    teams, players = [], []
+    for g in range(15):
+        for team, wl, pm, fgm in ((2 * g + 1, "W", 20, 50), (2 * g + 2, "L", -20, 40)):
+            teams.append(line(g, team, None, wl, pm, fgm))
+            players += [line(g, team, 10 * team + i, wl, 0, fgm // 2) for i in (0, 1)]
+    db.save_slice(c, "team_games", COLUMNS, teams, S, ST, {})
+    db.save_slice(c, "player_games", COLUMNS, players, S, ST, {})
+    db.save_slice(c, "standings", ["TEAMID", "WINS", "LOSSES"],
+                  [[t, t % 2, 1 - t % 2] for t in range(1, 31)], S, ST, {})
+    db.save_slice(c, "team_base_totals", ["TEAM_ID", "PTS"],
+                  [[t, 100 if t % 2 else 80] for t in range(1, 31)], S, ST, {})
+    for d in build_catalog(list(range(1, 31))):
+        db.set_status(c, d.key, S, ST, 15, 1)
+    yield c
+    c.close()
+
+
+def test_good_data_passes(con, tmp_path):
+    assert validate(con, S, ST) == ([], [])
+    assert main(["--db", str(tmp_path / "t.sqlite"), "--season", S]) == 0
+
+
+@pytest.mark.parametrize("sql, message", [
+    ("DELETE FROM team_games WHERE TEAM_ID = 1", "29 teams"),
+    ("UPDATE team_games SET WL = 'W' WHERE GAME_ID = 0", "2 winners"),
+    ("UPDATE team_games SET PLUS_MINUS = 19 WHERE TEAM_ID = 1", "margins sum to -1"),
+    ("UPDATE player_games SET PLAYER_ID = 10 WHERE TEAM_ID = 1", "appears 2 times"),
+    ("UPDATE player_games SET FGA = 1 WHERE PLAYER_ID = 10", "impossible shooting"),
+    ("UPDATE player_games SET AST = 5 WHERE PLAYER_ID = 10", "do not add up to the team in ['AST']"),
+    ("DELETE FROM player_games WHERE TEAM_ID = 1", "do not add up"),
+    ("UPDATE standings SET WINS = 9 WHERE TEAMID = 1", "9-0 in the standings"),
+    ("DELETE FROM standings WHERE TEAMID = 1", "standings: 29 rows"),
+    ("DELETE FROM dataset_status WHERE dataset = 'team_hustle'", "team_hustle: never downloaded"),
+    ("UPDATE dataset_status SET error = 'timeout' WHERE dataset = 'team_hustle'", "team_hustle: timeout"),
+    ("UPDATE dataset_status SET games = 14 WHERE dataset = 'team_hustle'", "out of date (14 of 15 games)"),
+])
+def test_finds_problems(con, sql, message):
+    with con:
+        assert con.execute(sql).rowcount
+    errors, _ = validate(con, S, ST)
+    assert any(message in e for e in errors), errors
+
+
+def test_wrong_season_totals_are_only_a_warning(con):
+    with con:
+        con.execute("UPDATE team_base_totals SET PTS = 90 WHERE TEAM_ID = 1")
+    errors, warnings = validate(con, S, ST)
+    assert not errors and warnings == ["Team 1: 100 points in the game log, 90 in NBA.com's season totals"]
+
+
+def test_live_games_are_ignored(con):
+    with con:
+        con.execute("INSERT INTO team_games (SEASON, SEASON_TYPE, GAME_ID, TEAM_ID) VALUES (?, ?, 99, 1)", (S, ST))
+    assert validate(con, S, ST) == ([], [])
+
+
+def test_missing_season_is_an_error(con, tmp_path, capsys):
+    assert main(["--db", str(tmp_path / "t.sqlite"), "--season", "1990-91"]) == 1
+    assert "no game logs" in capsys.readouterr().out

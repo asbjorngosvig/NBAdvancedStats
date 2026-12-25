@@ -1,0 +1,109 @@
+"""Checks that the downloaded data is complete and consistent:  python -m nbastats.validate
+
+Errors mean the data should not be published. Warnings are known kinds of
+disagreement inside NBA.com's own data.
+"""
+import argparse
+import sys
+from contextlib import closing
+
+from . import db
+from .datasets import build_catalog
+from .update import current_season
+
+BOX_SCORE = ["FGM", "FGA", "FG3M", "FG3A", "FTM", "FTA", "OREB", "DREB", "REB", "AST", "STL", "BLK", "PF", "PTS"]
+
+
+def validate(con, season: str, season_type: str) -> tuple[list[str], list[str]]:
+    errors, warnings = [], []
+    args = (season, season_type)
+    scope = "SEASON = ? AND SEASON_TYPE = ?"
+    tables = {r["name"] for r in con.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+
+    def rows(sql):
+        return con.execute(sql.replace("{scope}", scope), args * sql.count("{scope}")).fetchall()
+
+    if not {"team_games", "player_games"} <= tables or not rows("SELECT 1 FROM team_games WHERE {scope} LIMIT 1"):
+        return [f"no game logs for {season} {season_type}"], warnings
+
+    # Completeness
+    teams = [r["TEAM_ID"] for r in rows("SELECT DISTINCT TEAM_ID FROM team_games WHERE {scope}")]
+    if season_type == "Regular Season" and len(teams) != 30:
+        errors.append(f"{len(teams)} teams in the game log, expected 30")
+    games = rows("SELECT COUNT(DISTINCT GAME_ID) n FROM team_games WHERE {scope} AND WL IS NOT NULL")[0]["n"]
+    status = {r["dataset"]: r for r in con.execute(
+        "SELECT * FROM dataset_status WHERE season = ? AND season_type = ?", args)}
+    for d in build_catalog(teams):
+        if d.season_types and season_type not in d.season_types:
+            continue
+        s = status.get(d.key)
+        if s is None:
+            errors.append(f"{d.key}: never downloaded")
+        elif s["error"]:
+            errors.append(f"{d.key}: {s['error']}")
+        elif s["games"] != games:
+            errors.append(f"{d.key}: out of date ({s['games']} of {games} games)")
+    if season_type == "Regular Season":
+        for t in ("team_base", "team_advanced", "team_shot_zones", "team_hustle", "standings"):
+            if t in tables:
+                n = rows(f"SELECT COUNT(*) n FROM {t} WHERE {{scope}}")[0]["n"]
+                if n != 30:
+                    errors.append(f"{t}: {n} rows, expected 30")
+
+    # Game logs
+    for r in rows("""SELECT GAME_ID, COUNT(*) n, SUM(WL = 'W') w, SUM(PLUS_MINUS) pm FROM team_games
+                     WHERE {scope} AND WL IS NOT NULL GROUP BY GAME_ID HAVING n != 2 OR w != 1 OR pm != 0"""):
+        errors.append(f"game {r['GAME_ID']}: {r['n']} teams, {r['w']} winners, margins sum to {r['pm']}")
+    for r in rows("""SELECT GAME_ID, PLAYER_ID, COUNT(*) n FROM player_games WHERE {scope}
+                     GROUP BY GAME_ID, PLAYER_ID HAVING n > 1"""):
+        errors.append(f"player {r['PLAYER_ID']} appears {r['n']} times in game {r['GAME_ID']}")
+    for t in ("team_games", "player_games"):
+        n = rows(f"""SELECT COUNT(*) n FROM {t} WHERE {{scope}} AND
+                     (FGM > FGA OR FG3M > FG3A OR FTM > FTA OR FG3M > FGM OR PTS != 2 * FGM + FG3M + FTM)""")[0]["n"]
+        if n:
+            errors.append(f"{t}: {n} rows with impossible shooting numbers")
+    team_sum = ", ".join(f"SUM({c}) {c}" for c in BOX_SCORE)
+    for r in rows(f"""SELECT t.GAME_ID, t.TEAM_ID, {', '.join(f't.{c} - p.{c} {c}' for c in BOX_SCORE)}
+            FROM (SELECT * FROM team_games WHERE {{scope}} AND WL IS NOT NULL) t
+            LEFT JOIN (SELECT GAME_ID, TEAM_ID, {team_sum} FROM player_games WHERE {{scope}}
+                       GROUP BY GAME_ID, TEAM_ID) p USING (GAME_ID, TEAM_ID)"""):
+        off = [c for c in BOX_SCORE if r[c] != 0]  # NULL when the players are missing
+        if off:
+            errors.append(f"game {r['GAME_ID']} team {r['TEAM_ID']}: players do not add up to the team in {off}")
+
+    # Against NBA.com's own season tables
+    log = {r["TEAM_ID"]: r for r in rows("""SELECT TEAM_ID, TEAM_NAME, SUM(WL = 'W') W, SUM(WL = 'L') L, SUM(PTS) PTS
+        FROM team_games WHERE {scope} AND WL IS NOT NULL GROUP BY TEAM_ID""")}
+    if "standings" in tables:
+        for r in rows("SELECT * FROM standings WHERE {scope}"):
+            g = log.get(r["TEAMID"])
+            if g and (g["W"], g["L"]) != (r["WINS"], r["LOSSES"]):
+                errors.append(f"{g['TEAM_NAME']}: {g['W']}-{g['L']} in the game log, "
+                              f"{r['WINS']}-{r['LOSSES']} in the standings")
+    if "team_base_totals" in tables:
+        for r in rows("SELECT * FROM team_base_totals WHERE {scope}"):
+            g = log.get(r["TEAM_ID"])
+            if g and g["PTS"] != r["PTS"]:
+                warnings.append(f"{g['TEAM_NAME']}: {g['PTS']} points in the game log, "
+                                f"{r['PTS']} in NBA.com's season totals")
+    return errors, warnings
+
+
+def main(argv=None) -> int:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--season", default=current_season())
+    p.add_argument("--season-type", default="Regular Season")
+    p.add_argument("--db")
+    a = p.parse_args(argv)
+    with closing(db.connect(a.db)) as con:
+        errors, warnings = validate(con, a.season, a.season_type)
+    for w in warnings:
+        print(f"warning: {w}")
+    for e in errors:
+        print(f"ERROR: {e}")
+    print(f"{a.season} {a.season_type}: {len(errors)} errors, {len(warnings)} warnings")
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
