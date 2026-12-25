@@ -52,7 +52,7 @@ export function TierLegend() {
           <strong className="text-ink">{t.name}</strong> {t.from ? `top ${100 - t.from}%` : `bottom ${TIERS[i - 1].from}%`}
         </li>
       ))}
-      <li className="ml-auto"><Link to="/ratings" className="underline hover:text-ink">How badges and ratings work</Link></li>
+      <li className="ml-auto flex gap-4"><Link to="/glossary" className="underline hover:text-ink">What the stats mean</Link><Link to="/ratings" className="underline hover:text-ink">How badges and ratings work</Link></li>
     </ul>
   )
 }

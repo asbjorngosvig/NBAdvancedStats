@@ -4,7 +4,7 @@ import { TeamMark } from "../components/TeamMark"
 import { useApi, type StandingRow, type Table } from "../lib/api"
 import { format } from "../lib/format"
 
-const HEAD = [["W", "Games won"], ["L", "Games lost"], ["GB", "Games behind the first in the conference"], ["Home", "Wins and losses at home"],
+const HEAD = [["W", "Games won"], ["L", "Games lost"], ["W%", "Share of games won"], ["GB", "Games behind the first in the conference"], ["Home", "Wins and losses at home"],
   ["Road", "Wins and losses away"], ["Last 10", "Wins and losses in the last ten games"], ["Streak", "Games won (W) or lost (L) in a row"],
   ["NET", "Points better than opponents per 100 possessions"]]
 
@@ -40,6 +40,7 @@ export function StandingsPage() {
                           </span>
                         </th>
                         <td className="px-1 font-semibold">{r.wins}</td><td className="px-1 font-semibold">{r.losses}</td>
+                        <td className="px-1">{r.wins + r.losses ? format(r.wins / (r.wins + r.losses), "fraction") : "–"}</td>
                         <td className="px-1">{r.games_back ? r.games_back.toFixed(1) : "–"}</td>
                         {[r.home, r.road, r.last_10, r.streak].map((v, i) => <td key={i} className="px-1 text-soft">{v}</td>)}
                         <td className="px-1">{format(ratings.get(r.id)?.NETRTG, "signed")}</td>

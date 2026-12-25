@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event"
 import { MemoryRouter, useLocation } from "react-router"
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest"
 import { App } from "../App"
+import { glossary } from "../pages/GlossaryPage"
 import { shortNames } from "../pages/ComparePage"
 import { gameState } from "../components/GamesBar"
 import { clearAnswers, type Game } from "../lib/api"
@@ -51,8 +52,8 @@ function answer(url: string): unknown {
     case "/api/search": return { teams: [], players: PLAYERS.filter((p) => p.name.toLowerCase().includes(q.get("q")!)) }
     case "/api/players/11": return { ...PLAYERS[0], teams_this_season: ["T3", "T1"], age: 25, number: "7", height: "6-8", weight: "230",
       college: "None", country: "Denmark", qualified: true, draft: { year: 2020, round: 1, pick: 3 },
-      stats: { PTS_PG: stat(20, 97), TOV_PG: stat(3, 3), BPM: stat(5, null), RATING: stat(91.6, 98), FG3_PCT: stat(0.4, 70), BLK_PG: stat(1, null) } }
-    case "/api/players/12": return { ...PLAYERS[1], teams_this_season: ["T2"], stats: { PTS_PG: stat(30, 99), TOV_PG: stat(1, 100), BPM: stat(5, 60), FG3_PCT: stat(0.35, 40) } }
+      stats: { GP: stat(30, 60), PTS_PG: stat(20, 97), TOV_PG: stat(3, 3), BPM: stat(5, null), RATING: stat(91.6, 98), FG3_PCT: stat(0.4, 70), BLK_PG: stat(1, null) } }
+    case "/api/players/12": return { ...PLAYERS[1], teams_this_season: ["T2"], stats: { GP: stat(17, 20), PTS_PG: stat(30, 99), TOV_PG: stat(1, 100), BPM: stat(5, 60), FG3_PCT: stat(0.35, 40) } }
     case "/api/players/13": return { ...PLAYERS[1], id: 13, name: "Cy Dahl", teams_this_season: ["T2"], stats: { FG3_PCT: stat(1, null), BLK_PG: stat(2, null) } }
     case "/api/teams/2": return { ...side(2), standing: null, stats: { NETRTG: stat(-3, 20) } }
     case "/api/teams/1": return { ...side(1), standing: { conference: "East", conference_rank: 2, record: "9-6", home: "5-2", road: "4-4", last_10: "6-4", streak: "W 2" },
@@ -535,7 +536,7 @@ it("shows both conferences", async () => {
   open("/standings")
   const east = await screen.findByRole("region", { name: "Eastern Conference standings" })
   expect(within(east).getAllByRole("rowheader")).toHaveLength(1)
-  await waitFor(() => expect(cells(/Team 1/)).toEqual(["9", "6", "–", "5-2", "4-4", "6-4", "W 2", "+4.2"]))
+  await waitFor(() => expect(cells(/Team 1/)).toEqual(["9", "6", ".600", "–", "5-2", "4-4", "6-4", "W 2", "+4.2"]))
 })
 
 it.each([["/players/999", "This player has not played this season."], ["/players/abc", "This player has not played this season."], ["/teams/999", "There is no team here."], ["/nope", "Page not found"]])(
@@ -599,4 +600,26 @@ it("says when the chosen day has no games", async () => {
 
 it("uses whole names where several share a last name", () => {
   expect(shortNames(["LeBron James", "Stephen Curry", "Sion James", "Nenê"])).toEqual(["LeBron James", "Curry", "Sion James", "Nenê"])
+})
+
+it("explains every stat of the tables, and finds one", async () => {
+  open("/glossary")
+  const all = (await screen.findAllByRole("term")).length
+  expect(all).toBe(glossary("players").concat(glossary("teams")).flatMap((c) => c.stats).length)
+  await userEvent.type(screen.getByLabelText("Find a stat"), "vorp")
+  expect(screen.getAllByRole("term").map((t) => t.textContent)).toEqual(["VORP"])
+  await userEvent.type(screen.getByLabelText("Find a stat"), "x")
+  expect(screen.getByText(/No stat matches/)).toBeTruthy()
+})
+
+it("shows how much the compared have played, without calling more playing time best", async () => {
+  open("/compare/players?ids=11,12")
+  const row = (await screen.findByRole("rowheader", { name: "GP" })).closest<HTMLElement>("[role=row]")!
+  expect(within(row).getAllByRole("cell").map((c) => c.textContent)).toEqual(["30", "17"])
+})
+
+it("shows the share of games won in the standings", async () => {
+  open("/standings")
+  const row = (await screen.findAllByRole("row", { name: /T1/ }))[0]
+  expect(within(row).getAllByRole("cell")[2].textContent).toBe(".600")
 })

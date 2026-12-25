@@ -176,6 +176,7 @@ to the API and answer every other unknown address with `index.html`.
 | `/players/{id}`, `/teams/{id}` | Percentiles, games, shot zones, play types, on/off, and for teams lineups and players |
 | `/leaders/players`, `/leaders/teams` | The five best in twelve stats |
 | `/compare/players?ids=1,2`, `/compare/teams?ids=1,2` | Up to four side by side, with the best number in each row marked |
+| `/glossary` | Every stat in plain words |
 | `/ratings` | How the overall rating and the tiers work |
 | `/standings`, `/games` | Both conferences, and a week of games |
 
@@ -220,6 +221,7 @@ failed, incomplete or outdated datasets. It exits with code 1 if the data has er
 | `backend/nbastats/calculate.py` | Calculates season stats and stores them |
 | `backend/nbastats/calc/` | The formulas, without database access |
 | `backend/nbastats/api.py` | The API |
+| `backend/nbastats/nicknames.py` | Nicknames of teams and players, for the search |
 | `backend/nbastats/rating.py` | The overall rating of players and teams |
 | `backend/nbastats/validate.py` | Data checks |
 | `backend/check.py` | Runs all code checks, also for the website |
