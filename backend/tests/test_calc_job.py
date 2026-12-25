@@ -2,10 +2,9 @@ import math
 
 import pandas as pd
 import pytest
+from calc_league import make_league, round_robin
 
 from nbastats import calculate, db, update
-
-from calc_league import make_league, round_robin
 
 S, ST = "2026-27", "Regular Season"
 
@@ -77,6 +76,18 @@ def test_games_missing_from_player_games_are_left_out_of_player_stats(con):
     # Usage still averages 20%, because the teams are compared over the same games.
     usage = con.execute("SELECT SUM(USG_PCT * MIN) / SUM(MIN) FROM calc_player").fetchone()[0]
     assert usage == pytest.approx(20, abs=0.1)
+
+
+def test_game_with_one_team_is_skipped(con):
+    fill(con)
+    with con:
+        con.execute("DELETE FROM team_games WHERE GAME_ID = 'g000' AND TEAM_ID = 1")
+    log = []
+    assert calculate.calculate(con, S, ST, log.append) == 29
+    assert "Skipped 1 games" in log[0]
+    with con:
+        con.execute("DELETE FROM team_games WHERE TEAM_ID != 1")
+    assert not calculate.run(con, S, ST, lambda m: None)
 
 
 def test_failure_keeps_both_old_tables_and_is_recorded(con, monkeypatch):

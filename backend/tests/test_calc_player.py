@@ -1,15 +1,20 @@
 import numpy as np
 import pandas as pd
 import pytest
+from calc_league import make_league, round_robin
 
 from nbastats.calc.common import BOX
 from nbastats.calc.per import adjusted_per_minutes
 from nbastats.calc.player import calc_player, calc_stints
 from nbastats.calc.team import calc_team
-from nbastats.calc.win_shares import (defensive_rating, defensive_win_shares, offensive_win_shares,
-                                      points_per_win, points_produced, scoring_possessions)
-
-from calc_league import make_league, round_robin
+from nbastats.calc.win_shares import (
+    defensive_rating,
+    defensive_win_shares,
+    offensive_win_shares,
+    points_per_win,
+    points_produced,
+    scoring_possessions,
+)
 
 
 def frame(**values):
@@ -77,20 +82,20 @@ def test_box_score_rates():
     row, own, t = p.loc[101], games[games.PLAYER_ID == 101], team.loc[1]
     minutes, share = own.MIN.sum(), own.MIN.sum() / (t.MIN / 5)
     assert row.GP == len(own) == 15 and row.MIN == minutes == 15 * 38
-    assert row.PTS_PG == pytest.approx(own.PTS.sum() / 15)
-    assert row.PTS_PER36 == pytest.approx(own.PTS.sum() / minutes * 36)
-    assert row.PTS_PER100 == pytest.approx(own.PTS.sum() / (minutes * t.PACE / 48) * 100)
-    assert row.EFG_PCT == pytest.approx((own.FGM.sum() + 0.5 * own.FG3M.sum()) / own.FGA.sum())
-    assert row.TS_PCT == pytest.approx(own.PTS.sum() / 2 / (own.FGA.sum() + 0.44 * own.FTA.sum()))
+    assert pytest.approx(own.PTS.sum() / 15) == row.PTS_PG
+    assert pytest.approx(own.PTS.sum() / minutes * 36) == row.PTS_PER36
+    assert pytest.approx(own.PTS.sum() / (minutes * t.PACE / 48) * 100) == row.PTS_PER100
+    assert pytest.approx((own.FGM.sum() + 0.5 * own.FG3M.sum()) / own.FGA.sum()) == row.EFG_PCT
+    assert pytest.approx(own.PTS.sum() / 2 / (own.FGA.sum() + 0.44 * own.FTA.sum())) == row.TS_PCT
     plays = own.FGA.sum() + 0.44 * own.FTA.sum() + own.TOV.sum()
-    assert row.USG_PCT == pytest.approx(100 * plays / share / (t.FGA + 0.44 * t.FTA + t.TOV))
-    assert row.TOV_PCT == pytest.approx(100 * own.TOV.sum() / plays)
-    assert row.AST_PCT == pytest.approx(100 * own.AST.sum() / (share * t.FGM - own.FGM.sum()))
-    assert row.OREB_PCT == pytest.approx(100 * own.OREB.sum() / share / (t.OREB + t.OPP_DREB))
-    assert row.DREB_PCT == pytest.approx(100 * own.DREB.sum() / share / (t.DREB + t.OPP_OREB))
-    assert row.REB_PCT == pytest.approx(100 * own.REB.sum() / share / (t.REB + t.OPP_REB))
-    assert row.STL_PCT == pytest.approx(100 * own.STL.sum() / share / t.POSS)
-    assert row.BLK_PCT == pytest.approx(100 * own.BLK.sum() / share / (t.OPP_FGA - t.OPP_FG3A))
+    assert pytest.approx(100 * plays / share / (t.FGA + 0.44 * t.FTA + t.TOV)) == row.USG_PCT
+    assert pytest.approx(100 * own.TOV.sum() / plays) == row.TOV_PCT
+    assert pytest.approx(100 * own.AST.sum() / (share * t.FGM - own.FGM.sum())) == row.AST_PCT
+    assert pytest.approx(100 * own.OREB.sum() / share / (t.OREB + t.OPP_DREB)) == row.OREB_PCT
+    assert pytest.approx(100 * own.DREB.sum() / share / (t.DREB + t.OPP_OREB)) == row.DREB_PCT
+    assert pytest.approx(100 * own.REB.sum() / share / (t.REB + t.OPP_REB)) == row.REB_PCT
+    assert pytest.approx(100 * own.STL.sum() / share / t.POSS) == row.STL_PCT
+    assert pytest.approx(100 * own.BLK.sum() / share / (t.OPP_FGA - t.OPP_FG3A)) == row.BLK_PCT
 
 
 @pytest.mark.parametrize("traded", [False, True])
@@ -112,15 +117,15 @@ def test_traded_player_is_one_row_with_both_teams():
     s, row = s[s.PLAYER_ID == 101].set_index("TEAM_ID"), p.loc[101]
     assert len(p) == 32 and list(s.index) == [1, 2]
     assert (row.TEAMS, row.TEAM_COUNT, row.TEAM_ID, row.TEAM_ABBREVIATION) == ("T1, T2", 2, 2, "T2")
-    assert row.GP == (games.PLAYER_ID == 101).sum() and row.PTS == s.PTS.sum()
-    assert row.WS == pytest.approx((s.OWS + s.DWS).sum())
-    assert row.VORP == pytest.approx(s.VORP.sum())
-    assert row.BPM == pytest.approx(np.average(s.BPM, weights=s.POSS))
-    assert row.POSS == pytest.approx(sum(s.MIN[t] * team.PACE[t] / 48 for t in (1, 2)))
+    assert (games.PLAYER_ID == 101).sum() == row.GP and s.PTS.sum() == row.PTS
+    assert pytest.approx((s.OWS + s.DWS).sum()) == row.WS
+    assert pytest.approx(s.VORP.sum()) == row.VORP
+    assert pytest.approx(np.average(s.BPM, weights=s.POSS)) == row.BPM
+    assert pytest.approx(sum(s.MIN[t] * team.PACE[t] / 48 for t in (1, 2))) == row.POSS
     teams = team.loc[s.index]
     available = (s.MIN / (teams.MIN / 5) * (teams.FGA + 0.44 * teams.FTA + teams.TOV)).sum()
     plays = s.FGA.sum() + 0.44 * s.FTA.sum() + s.TOV.sum()
-    assert row.USG_PCT == pytest.approx(100 * plays / available)
+    assert pytest.approx(100 * plays / available) == row.USG_PCT
 
 
 def test_zero_minutes_and_zero_attempts_are_missing_not_infinite():

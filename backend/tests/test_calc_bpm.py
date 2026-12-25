@@ -1,11 +1,10 @@
 import numpy as np
 import pandas as pd
 import pytest
+from calc_league import make_league, round_robin
 
 from nbastats.calc import bpm
 from nbastats.calc.team import calc_team
-
-from calc_league import make_league, round_robin
 
 
 def test_published_example():

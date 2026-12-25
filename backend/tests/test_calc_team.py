@@ -1,11 +1,10 @@
 import numpy as np
 import pandas as pd
 import pytest
+from calc_league import make_league, round_robin
 
 from nbastats.calc.common import BOX
 from nbastats.calc.team import adjust_for_schedule, adjusted_ratings, calc_team, pythagorean_wins
-
-from calc_league import make_league, round_robin
 
 
 def game(team, wl, game_id="g1", **box):
@@ -19,18 +18,18 @@ def test_one_game_by_hand():
         game(2, "L", PTS=100, FGM=40, FGA=90, FG3M=10, FG3A=25, FTM=10, FTA=20, OREB=15, DREB=30, REB=45, TOV=12),
     ])).loc[1]
     # own: 80 + 0.4*25 - 1.07*(10/40)*40 + 10 = 89.3; opponent: 90 + 0.4*20 - 1.07*(15/45)*50 + 12 = 92.1667
-    assert t.POSS == pytest.approx(90.7333, abs=1e-4)
-    assert t.PACE == pytest.approx(90.7333, abs=1e-4)
-    assert t.ORTG == pytest.approx(121.234, abs=1e-3)
-    assert t.DRTG == pytest.approx(110.213, abs=1e-3)
-    assert t.NETRTG == pytest.approx(t.ORTG - t.DRTG)
-    assert t.EFG_PCT == pytest.approx(45 / 80) and t.OPP_EFG_PCT == pytest.approx(0.5)
-    assert t.TS_PCT == pytest.approx(110 / (2 * 91))
-    assert t.TOV_PCT == pytest.approx(100 * 10 / 101) and t.OPP_TOV_PCT == pytest.approx(100 * 12 / 110.8)
-    assert t.OREB_PCT == pytest.approx(25) and t.OPP_OREB_PCT == pytest.approx(100 / 3)
-    assert t.DREB_PCT == pytest.approx(100 * 2 / 3)
-    assert t.FTM_RATE == 0.25 and t.OPP_FTM_RATE == pytest.approx(1 / 9)
-    assert t.FG3A_RATE == 0.375 and t.FTA_RATE == pytest.approx(25 / 80)
+    assert pytest.approx(90.7333, abs=1e-4) == t.POSS
+    assert pytest.approx(90.7333, abs=1e-4) == t.PACE
+    assert pytest.approx(121.234, abs=1e-3) == t.ORTG
+    assert pytest.approx(110.213, abs=1e-3) == t.DRTG
+    assert pytest.approx(t.ORTG - t.DRTG) == t.NETRTG
+    assert pytest.approx(45 / 80) == t.EFG_PCT and pytest.approx(0.5) == t.OPP_EFG_PCT
+    assert pytest.approx(110 / (2 * 91)) == t.TS_PCT
+    assert pytest.approx(100 * 10 / 101) == t.TOV_PCT and pytest.approx(100 * 12 / 110.8) == t.OPP_TOV_PCT
+    assert pytest.approx(25) == t.OREB_PCT and pytest.approx(100 / 3) == t.OPP_OREB_PCT
+    assert pytest.approx(100 * 2 / 3) == t.DREB_PCT
+    assert t.FTM_RATE == 0.25 and pytest.approx(1 / 9) == t.OPP_FTM_RATE
+    assert t.FG3A_RATE == 0.375 and pytest.approx(25 / 80) == t.FTA_RATE
     assert (t.GP, t.W, t.L, t.MOV, t.PTS_PG, t.OPP_PTS_PG) == (1, 1, 0, 10, 110, 100)
 
 

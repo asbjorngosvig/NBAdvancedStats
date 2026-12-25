@@ -20,7 +20,7 @@ def player_line(rng, minutes, big):
     oreb, dreb = rng.randint(0, 4 if big else 1), rng.randint(1, 9 if big else 4)
     return dict(zip(BOX, [2 * fgm + fg3m + ftm, fgm, fga, fg3m, fg3a, ftm, fta, oreb, dreb, oreb + dreb,
                           rng.randint(0, 3 if big else 8), rng.randint(0, 2), rng.randint(0, 3 if big else 1),
-                          rng.randint(0, 4), rng.randint(0, 5)]))
+                          rng.randint(0, 4), rng.randint(0, 5)], strict=True))
 
 
 def make_league(pairs, seed=1, traded=False):
@@ -46,7 +46,7 @@ def make_league(pairs, seed=1, traded=False):
             totals[sides[0]][0]["PTS"] += 1  # no ties
             totals[sides[0]][0]["FTM"] += 1
             totals[sides[0]][0]["FTA"] += 1
-        for team, own, other in zip(sides, points, points[::-1]):
+        for team, own, other in zip(sides, points, points[::-1], strict=True):
             wl = "W" if own > other else "L"
             player_rows += [{**x, "WL": wl} for x in totals[team]]
             team_rows.append({**ids, "TEAM_ID": team, "TEAM_ABBREVIATION": f"T{team}", "TEAM_NAME": f"Team {team}",

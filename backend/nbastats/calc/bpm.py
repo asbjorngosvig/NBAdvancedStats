@@ -115,7 +115,7 @@ def team_bpm(p: pd.DataFrame, t: pd.Series, league_ortg: float) -> pd.DataFrame:
     out = {"BPM_POSITION": position, "BPM_ROLE": role}
     models = (("BPM", BPM_BY_POSITION, BPM_BY_ROLE, BPM_CONSTANTS),
               ("OBPM", OBPM_BY_POSITION, OBPM_BY_ROLE, OBPM_CONSTANTS))
-    for target, (name, *model) in zip(team_targets(t, league_ortg), models):
+    for target, (name, *model) in zip(team_targets(t, league_ortg), models, strict=True):
         raw = raw_rating(per100, position, role, *model)
         # Shares of minutes add up to 5, give or take rounded minutes in the game logs.
         out[name] = raw + (target - (raw * on_court).sum()) / on_court.sum()
