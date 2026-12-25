@@ -1,0 +1,87 @@
+"""Download job. Run after games:  python -m nbastats.update
+
+Compares the number of finished games with what each dataset was last built
+from, and refreshes only what is out of date. Use --force for the morning run,
+which picks up stat corrections and late tracking data.
+"""
+import argparse
+import sys
+import time
+from datetime import date
+
+from . import db
+from .datasets import build_catalog
+from .source import NbaSource, SourceError
+
+MAX_CONSECUTIVE_FAILURES = 3
+
+
+def current_season(today: date | None = None) -> str:
+    today = today or date.today()
+    start = today.year if today.month >= 10 else today.year - 1
+    return f"{start}-{(start + 1) % 100:02d}"
+
+
+def default_season_types(today: date | None = None) -> list[str]:
+    today = today or date.today()
+    return ["Regular Season", "PlayIn", "Playoffs"] if 4 <= today.month <= 6 else ["Regular Season"]
+
+
+def update(con, source, season, season_type, force=False, only=None, log=print) -> int:
+    """Returns the number of datasets that failed."""
+    games = source.fetch("LeagueGameLog", {"player_or_team_abbreviation": "T"}, season, season_type)
+    col = {c: i for i, c in enumerate(games.columns)}
+    finals = {r[col["GAME_ID"]] for r in games.rows if r[col["WL"]]}
+    teams = sorted({r[col["TEAM_ID"]] for r in games.rows})
+    if not finals:
+        log(f"{season} {season_type}: no finished games")
+        return 0
+    done = {r["dataset"]: r["games"] for r in con.execute(
+        "SELECT dataset, games FROM dataset_status WHERE season=? AND season_type=? AND error IS NULL",
+        (season, season_type))}
+    todo = [d for d in build_catalog(teams)
+            if (force or done.get(d.key) != len(finals)) and (not only or only in d.key)]
+    log(f"{season} {season_type}: {len(finals)} finished games, {len(todo)} datasets to refresh")
+    failed = streak = 0
+    for i, d in enumerate(todo, 1):
+        started = time.time()
+        try:
+            t = source.fetch(d.endpoint, d.params, season, season_type, d.result_set)
+            if not t.rows and not d.allow_empty:
+                raise SourceError("empty response, kept the previous data")
+            n = db.save_slice(con, d.table, t.columns, t.rows, season, season_type, d.const) if t.rows else 0
+            db.set_status(con, d.key, season, season_type, len(finals), n)
+            streak = 0
+            log(f"[{i}/{len(todo)}] {d.key}: {n} rows ({time.time() - started:.1f}s)")
+        except SourceError as e:
+            failed += 1
+            db.set_status(con, d.key, season, season_type, error=str(e)[:500])
+            log(f"[{i}/{len(todo)}] {d.key}: FAILED {str(e)[:200]}")
+            # An empty table is a data gap; repeated network errors mean we should back off.
+            streak = streak if "empty response" in str(e) else streak + 1
+            if streak >= MAX_CONSECUTIVE_FAILURES:
+                log("Stopping: NBA.com is not responding. The next run continues from here.")
+                return failed + len(todo) - i
+    return failed
+
+
+def main(argv=None) -> int:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--season", default=current_season())
+    p.add_argument("--season-type", action="append", help="default: chosen from the date")
+    p.add_argument("--force", action="store_true", help="refresh everything")
+    p.add_argument("--only", help="only datasets whose key contains this text")
+    p.add_argument("--db")
+    a = p.parse_args(argv)
+    con, source, failed = db.connect(a.db), NbaSource(), 0
+    for st in a.season_type or default_season_types():
+        try:
+            failed += update(con, source, a.season, st, a.force, a.only, lambda m: print(m, flush=True))
+        except SourceError as e:
+            print(f"{a.season} {st}: could not read the game list: {e}", flush=True)
+            failed += 1
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

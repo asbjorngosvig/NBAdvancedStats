@@ -1,0 +1,107 @@
+from datetime import date
+
+import pytest
+
+from nbastats import db
+from nbastats.datasets import build_catalog
+from nbastats.source import SourceError, Table, parse
+from nbastats.update import current_season, update
+
+S, ST = "2026-27", "Regular Season"
+
+
+class FakeSource:
+    def __init__(self, games=2):
+        self.games, self.calls, self.fail, self.empty = games, [], set(), set()
+
+    def fetch(self, endpoint, params, season, season_type, result_set=None):
+        self.calls.append(endpoint)
+        if endpoint in self.fail:
+            raise SourceError("timeout")
+        if endpoint in self.empty:
+            return Table(["TEAM_ID"], [])
+        if endpoint == "LeagueGameLog":
+            rows = [[f"g{i}", t, "W"] for i in range(self.games) for t in (1, 2)]
+            return Table(["GAME_ID", "TEAM_ID", "WL"], rows + [["live", 1, None]])
+        return Table(["TEAM_ID", "PTS", "PTS_RANK"], [[1, 10, 1], [2, 20, 2]])
+
+
+@pytest.fixture
+def con(tmp_path):
+    c = db.connect(tmp_path / "t.sqlite")
+    yield c
+    c.close()
+
+
+def run(con, src, **kw):
+    return update(con, src, S, ST, log=lambda m: None, **kw)
+
+
+def test_only_refreshes_after_new_finals(con):
+    src = FakeSource()
+    assert run(con, src) == 0
+    assert len(src.calls) == 1 + len(build_catalog([1, 2]))
+    src.calls.clear()
+    run(con, src)
+    assert len(src.calls) == 1
+    src.games = 3
+    run(con, src)
+    assert len(src.calls) > 50
+
+
+def test_rerun_replaces_rows_and_drops_ranks(con):
+    src = FakeSource()
+    run(con, src)
+    run(con, src, force=True)
+    rows = con.execute("SELECT * FROM team_base").fetchall()
+    assert len(rows) == 2 and "PTS_RANK" not in rows[0].keys()
+    plays = con.execute("SELECT COUNT(DISTINCT PLAY_TYPE || TYPE_GROUPING) FROM team_play_types").fetchone()[0]
+    assert plays == 22
+
+
+def test_empty_response_keeps_old_data_and_is_retried(con):
+    src = FakeSource()
+    run(con, src)
+    src.empty = {"LeagueStandingsV3"}
+    assert run(con, src, force=True) == 1
+    assert con.execute("SELECT COUNT(*) FROM standings").fetchone()[0] == 2
+    src.empty, src.calls = set(), []
+    assert run(con, src) == 0
+    assert src.calls == ["LeagueGameLog", "LeagueStandingsV3"]
+
+
+def test_stops_after_repeated_failures(con):
+    src = FakeSource()
+    src.fail = {"LeagueStandingsV3", "PlayerIndex", "LeagueDashTeamStats"}
+    assert run(con, src) > 3
+    assert len(src.calls) < 12
+
+
+def test_new_columns_are_added(con):
+    db.save_slice(con, "x", ["A"], [[1]], S, ST, {})
+    db.save_slice(con, "x", ["A", "B"], [[1, 2]], S, ST, {})
+    assert con.execute("SELECT B FROM x").fetchone()[0] == 2
+
+
+def test_parse_shot_zone_headers():
+    t = parse({"resultSets": {"headers": [
+        {"columnNames": ["Left Corner 3", "Mid-Range"], "columnsToSkip": 1, "columnSpan": 2},
+        {"columnNames": ["TEAM_ID", "FGM", "FGA", "FGM", "FGA"]}], "rowSet": [[1, 2, 3, 4, 5]]}})
+    assert t.columns == ["TEAM_ID", "LEFT_CORNER_3_FGM", "LEFT_CORNER_3_FGA", "MID_RANGE_FGM", "MID_RANGE_FGA"]
+
+
+def test_current_season():
+    assert current_season(date(2026, 12, 25)) == "2026-27"
+    assert current_season(date(2027, 6, 1)) == "2026-27"
+    assert current_season(date(1999, 11, 1)) == "1999-00"
+
+
+def test_catalog_keys_unique():
+    keys = [d.key for d in build_catalog([1, 2])]
+    assert len(keys) == len(set(keys))
+
+
+def test_lineups_are_requested_per_team():
+    lineups = [d for d in build_catalog([1, 2]) if d.table.startswith("lineups_")]
+    assert {(d.table, d.params["team_id_nullable"], d.const["TEAM_ID"]) for d in lineups} == {
+        (t, i, i) for t in ("lineups_base", "lineups_advanced") for i in (1, 2)}

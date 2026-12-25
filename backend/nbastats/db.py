@@ -1,0 +1,62 @@
+import os
+import sqlite3
+from datetime import datetime, timezone
+from pathlib import Path
+
+DEFAULT_PATH = Path(__file__).resolve().parents[2] / "data" / "nba.sqlite"
+
+
+def connect(path: str | Path | None = None) -> sqlite3.Connection:
+    path = Path(path or os.environ.get("NBA_DB", DEFAULT_PATH))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    con = sqlite3.connect(path, timeout=30)
+    con.row_factory = sqlite3.Row
+    con.execute("PRAGMA journal_mode=WAL")
+    con.execute("""CREATE TABLE IF NOT EXISTS dataset_status (
+        dataset TEXT, season TEXT, season_type TEXT, games INTEGER, row_count INTEGER,
+        updated_at TEXT, error TEXT, PRIMARY KEY (dataset, season, season_type))""")
+    con.commit()
+    return con
+
+
+def now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def q(name: str) -> str:
+    return '"' + name.replace('"', '""') + '"'
+
+
+def save_slice(con, table: str, columns: list[str], rows: list, season: str, season_type: str,
+               const: dict) -> int:
+    """Atomically replace one season/season_type/const slice of a table."""
+    # Ranks are dropped: they are cheap to compute and would double the table width.
+    fixed = {"SEASON": season, "SEASON_TYPE": season_type, **const}
+    keep = [i for i, c in enumerate(columns) if not c.endswith("_RANK") and c not in fixed]
+    names = list(fixed) + [columns[i] for i in keep]
+    values = [list(fixed.values()) + [r[i] for i in keep] for r in rows]
+    with con:
+        con.execute("BEGIN")
+        have = [r["name"] for r in con.execute(f"PRAGMA table_info({q(table)})")]
+        if not have:
+            con.execute(f"CREATE TABLE {q(table)} ({', '.join(q(n) for n in names)})")
+            con.execute(f"CREATE INDEX {q('ix_' + table)} ON {q(table)} ({', '.join(q(n) for n in fixed)})")
+        for n in names:
+            if have and n not in have:
+                con.execute(f"ALTER TABLE {q(table)} ADD COLUMN {q(n)}")
+        where = " AND ".join(f"{q(n)} = ?" for n in fixed)
+        con.execute(f"DELETE FROM {q(table)} WHERE {where}", list(fixed.values()))
+        con.executemany(
+            f"INSERT INTO {q(table)} ({', '.join(q(n) for n in names)}) VALUES ({', '.join('?' * len(names))})",
+            values)
+    return len(values)
+
+
+def set_status(con, dataset, season, season_type, games=None, row_count=None, error=None):
+    with con:
+        if error:  # keep the last good games/row_count so the dataset stays marked stale
+            con.execute("""INSERT INTO dataset_status (dataset, season, season_type, error) VALUES (?,?,?,?)
+                ON CONFLICT DO UPDATE SET error = excluded.error""", (dataset, season, season_type, error))
+        else:
+            con.execute("INSERT OR REPLACE INTO dataset_status VALUES (?,?,?,?,?,?,NULL)",
+                        (dataset, season, season_type, games, row_count, now()))
