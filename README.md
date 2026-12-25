@@ -102,6 +102,8 @@ Run the tests:
 - `MIN` is a season total in these otherwise per-game or rate tables: `team_advanced`,
   `team_four_factors`, `team_clutch_advanced`, `player_usage` and `player_on_off`. It is
   per game in `player_advanced` and `player_clutch_advanced`.
+- `MIN` counts the minutes of all five players together (about 240 per game) in
+  `team_games` and the `team_track_*` tables.
 - If a response has less than half the previous rows, it is rejected and the previous data
   is kept. Empty responses are rejected too, except for player defensive play types, which
   NBA.com does not always publish.
