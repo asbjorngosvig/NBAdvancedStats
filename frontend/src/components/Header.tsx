@@ -33,7 +33,7 @@ export function Header() {
             </NavLink>
           ))}
         </nav>
-        <div className="ml-auto flex min-w-0 items-center gap-2">
+        <div className="ml-auto flex min-w-0 items-center gap-2 max-sm:w-full">
           <Search />
           <ThemeButton />
         </div>

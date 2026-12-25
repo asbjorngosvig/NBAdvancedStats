@@ -36,7 +36,7 @@ function Upcoming({ id }: { id: number }) {
       <SmallTable label="Next games" head={["Day", "Opponent", "Record", "Start"]} rows={data.rows.map((g) => {
         const home = g.home.id === id, other = home ? g.away : g.home
         return { key: g.id, cells: [showDay(g.date, { weekday: "short", month: "short", day: "numeric" }),
-          <span>{g.neutral ? "vs." : home ? "vs." : "at"} <TeamMark team={other.team} id={other.id} /></span>,
+          <span>{home || g.neutral ? "vs." : "at"}{" "}<TeamMark className="ml-1.5" team={other.team} id={other.id} /></span>,
           other.wins == null ? "–" : `${other.wins}-${other.losses}`, showTime(g.start)] }
       })} />
     </Panel>

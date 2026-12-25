@@ -21,9 +21,9 @@ export function join(rows: Row[], extra: Row[][]): Row[] {
 
 const number = (row: Row, stat: string) => (typeof row[stat] === "number" ? row[stat] : undefined)
 
-export function StatsTable({ kind, rows, category, mode, sorting, onSort, colors, numbers }: {
+export function StatsTable({ kind, rows, category, mode, sorting, onSort, numbers }: {
   kind: Kind; rows: Row[]; category: Category; mode: Mode; sorting: SortingState
-  onSort: (s: SortingState) => void; colors: boolean; numbers: boolean
+  onSort: (s: SortingState) => void; numbers: boolean
 }) {
   const [shown, setShown] = useState(PAGE)
   const columns = useMemo<ColumnDef<Row>[]>(() => columnsOf(category).map((c) => ({
@@ -88,7 +88,7 @@ export function StatsTable({ kind, rows, category, mode, sorting, onSort, colors
                   const text = format(cell.getValue(), c.format)
                   return (
                     <td key={cell.id} className={`border-b border-line px-2.5 py-1.5 text-right group-hover:bg-raised ${edge(c.stat)}`}
-                      style={{ backgroundColor: colors && !c.plain ? tint(p) : undefined }}
+                      style={{ backgroundColor: c.plain ? undefined : tint(p) }}
                       title={`${c.title}: ${text}${text === "–" ? "" : unit(c.format)}${p == null ? "" : `, ${ordinal(Math.round(p))} percentile`}`}>
                       {text}
                       {numbers && <span className="block text-[11px] leading-tight text-soft">{p == null ? "–" : Math.round(p)}</span>}

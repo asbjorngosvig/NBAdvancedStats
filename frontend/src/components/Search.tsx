@@ -38,12 +38,12 @@ export function Search() {
   }
   const shown = open && !!query && !!data
   return (
-    <div className="relative min-w-0" onFocus={() => setOpen(true)}
+    <div className="relative min-w-0 max-sm:flex-1" onFocus={() => setOpen(true)}
       onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}>
       <input ref={input} type="search" role="combobox" aria-label="Search for a player or team" aria-expanded={shown}
         aria-controls="found" aria-activedescendant={shown && results[active] ? `found-${active}` : undefined}
         placeholder="Search  /" value={text} onChange={(e) => setText(e.target.value)}
-        className="control w-28 placeholder:text-soft sm:w-64"
+        className="control w-full placeholder:text-soft sm:w-64"
         onKeyDown={(e) => {
           if (e.key === "Enter") go(results[active]?.to)
           if (e.key === "Escape") { setText(""); input.current?.blur() }

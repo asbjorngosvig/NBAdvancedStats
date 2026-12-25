@@ -14,7 +14,7 @@ export type Column = {
   stat: string; label: string; title: string; format: Format
   group: string // a group of the API
   scaled?: boolean // follows the chosen mode
-  plain?: boolean // neither good nor bad, so without colour
+  plain?: boolean // neither good nor bad, or nearly everyone has zero, so without colour
   low?: boolean // a low number is good, so sort that way first
 }
 export type Section = { name: string; columns: Column[] }
@@ -92,7 +92,7 @@ const defenseTracking: Section[] = [
     rim("DEF_RIM_FG_PCT", "Rim FG%", "Percentage opponents make at the rim", "share", { low: true })] },
   { name: "Hustle, per game", columns: [
     hustle("DEFLECTIONS", "Deflections", "Deflections"), hustle("CONTESTED_SHOTS", "Contests", "Contested shots"),
-    hustle("CHARGES_DRAWN", "Charges", "Charges drawn", "two"),
+    hustle("CHARGES_DRAWN", "Charges", "Charges drawn", "two", { plain: true }),
     hustle("LOOSE_BALLS_RECOVERED", "Loose balls", "Loose balls recovered")] },
 ]
 
