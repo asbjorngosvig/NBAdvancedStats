@@ -23,7 +23,7 @@ export function Headline({ kind, stats }: { kind: Kind; stats: Stats }) {
 /** One bar per stat. The length is the percentile, so a full bar always means best in the league. */
 export function Percentiles({ kind, stats }: { kind: Kind; stats: Stats }) {
   return (
-    <div className="grid gap-x-10 gap-y-6 md:grid-cols-2 xl:grid-cols-3">
+    <div className="grid grid-cols-1 gap-x-10 gap-y-6 md:grid-cols-2 xl:grid-cols-3">
       {PROFILE[kind].map((part) => (
         <section key={part.name}>
           <h3 className="mb-2 font-semibold">{part.name}</h3>

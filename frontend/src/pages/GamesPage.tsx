@@ -47,7 +47,7 @@ export function GamesPage() {
           <section key={d} className="mb-8">
             <h2 className="mb-3">{d === gameDay() ? "Today, " : ""}{showDay(d, { weekday: "long", month: "long", day: "numeric" })}
               <span className="ml-2 font-normal text-soft">{games.length} {games.length === 1 ? "game" : "games"}</span></h2>
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{games.map((g) => <GameCard key={g.id} game={g} />)}</div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">{games.map((g) => <GameCard key={g.id} game={g} />)}</div>
           </section>
         ))}
       </>}

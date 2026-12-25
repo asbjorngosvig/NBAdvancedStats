@@ -11,7 +11,7 @@ export function StandingsPage() {
   return (
     <Page title="Standings">
       {error ? <Failed error={error} retry={retry} missing="There are no standings yet." /> : !data ? <Loading /> : (
-        <div className="grid gap-6 xl:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
           {["East", "West"].map((conference) => (
             <section key={conference} className="min-w-0">
               <h2 className="mb-2">{conference}ern Conference</h2>
