@@ -167,7 +167,8 @@ Tiers are percentiles as letters: S+ is the top 3%, S the top 10%, A the top 30%
 C the top 85% and D the rest. The badge next to a player comes from BPM, and that of a team from its
 net rating adjusted for opponents.
 
-The bar at the top shows the games of any day, with a calendar to choose it.
+The bar at the top shows a week with a mark for every game. A day unfolds its scores, the month opens
+a calendar, and on wide screens the game being played now or next is shown to the right.
 
 ## Testing
 
