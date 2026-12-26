@@ -37,7 +37,7 @@ export function ComparePage({ kind }: { kind: Kind }) {
   const one = kind === "players" ? "player" : "team"
   const [params, setParams] = useSearchParams()
   const ids = [...new Set((params.get("ids") ?? "").split(",").filter((id) => /^\d{1,12}$/.test(id)))].slice(0, MOST)
-  const setIds = (next: string[]) => setParams(next.length ? { ids: [...new Set(next)].join(",") } : {}, { replace: true })
+  const setIds = (next: string[]) => setParams(next.length ? { ids: [...new Set(next)].join(",") } : {}) // the back button undoes it
   const { data, error, loading, retry } = useApiEach<Player | Team>(ids.map((id) => `/${kind}/${id}`))
   // While someone is added or removed, keep showing those we already have.
   const chosen = ids.map((id) => data?.find((d) => String(d?.id) === id)).filter((d) => d != null)
@@ -66,7 +66,7 @@ export function ComparePage({ kind }: { kind: Kind }) {
         ))}
         {(ids.length < MOST || missing) && (
           <div className="flex min-h-[92px] flex-col justify-center rounded-lg border border-dashed border-line px-4 py-3">
-            <Search kind={kind} label={`Add a ${one}`} onPick={(id) => setIds([...(loading ? ids : chosen.map((d) => String(d.id))), String(id)])} />
+            <Search kind={kind} label={`Add a ${one}`} exclude={chosen.map((d) => d.id)} onPick={(id) => setIds([...(loading ? ids : chosen.map((d) => String(d.id))), String(id)])} />
           </div>
         )}
       </div>
@@ -79,7 +79,7 @@ export function ComparePage({ kind }: { kind: Kind }) {
             <div role="table" aria-label="Comparison">
               <div role="row" className="sticky top-0 z-10 grid items-center gap-x-3 border-b border-line bg-raised px-4 py-2.5 sm:gap-x-8" style={columns}>
                 <span role="columnheader" className="caps">Per game</span>
-                {chosen.map((d, i) => <span key={d.id} role="columnheader" className="line-clamp-2 text-right leading-tight font-bold">
+                {chosen.map((d, i) => <span key={d.id} role="columnheader" lang="en" className="text-right leading-tight font-bold wrap-break-word hyphens-auto max-sm:text-[12px]">
                   {kind === "players" ? short[i] : <><span className="max-sm:hidden">{d.name}</span><span className="sm:hidden">{d.team}</span></>}
                 </span>)}
               </div>
@@ -96,9 +96,9 @@ export function ComparePage({ kind }: { kind: Kind }) {
                           const tier = c.plain ? undefined : tierOfStat(c.stat, s?.value, s?.percentile)
                           return (
                             <span key={d.id} role="cell" title={s?.rank ? `${d.name}: ${s.rank} of ${s.of}` : `${d.name}: not ranked`} className="flex items-center justify-end gap-3">
-                              <span aria-hidden className="h-2 flex-1 overflow-hidden rounded-full bg-raised max-sm:hidden">
+                              {!c.plain && <span aria-hidden className="h-2 flex-1 overflow-hidden rounded-full bg-raised max-sm:hidden">
                                 {tier && <span className="grow-bar block h-full rounded-full" style={{ width: `${Math.max(s.percentile!, 1.5)}%`, background: tier.color }} />}
-                              </span>
+                              </span>}
                               <span className={`w-16 rounded px-1.5 py-0.5 text-right tabular-nums ${best[i] ? "bg-accent font-bold text-on-accent" : "text-soft"}`}>
                                 {format(s?.value, c.format)}{s?.value == null ? "" : unit(c.format)}{best[i] && <span className="sr-only"> best</span>}
                               </span>

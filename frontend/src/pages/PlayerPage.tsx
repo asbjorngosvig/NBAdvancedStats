@@ -5,7 +5,7 @@ import { Headline, ProfilePanel } from "../components/Profile"
 import { GameLog, OnOff, PlayTypes, ShotZones, type GameRow } from "../components/Sections"
 import { TeamMark } from "../components/TeamMark"
 import { useApi, type Player } from "../lib/api"
-import { ordinal } from "../lib/format"
+import { format, ordinal } from "../lib/format"
 import { RATING } from "../lib/tiers"
 import { OverallRating } from "../components/Tier"
 import { teamColor } from "../lib/teams"
@@ -34,11 +34,12 @@ export default function PlayerPage() {
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
           {player.team && <TeamMark team={player.team} id={player.team_id}/>}
           {describe(player).map((part) => <span key={part}>{part}</span>)}
+          <span>{format(player.stats.GP?.value, "whole")} {player.stats.GP?.value === 1 ? "game" : "games"}, {format(player.stats.MIN_PG?.value, "one")} minutes per game</span>
           {earlier.length > 0 && <span>Also played for {earlier.join(", ")} this season</span>}
         </p>} />
       <Headline kind="players" stats={player.stats} />
       <ProfilePanel kind="players" stats={player.stats}
-        note={player.qualified ? undefined : "Percentiles need at least 10 minutes per team game."} />
+        note={player.qualified ? undefined : "No rating or percentiles yet. They need at least 10 minutes per team game."} />
       {games.error && <div className="mb-4"><PanelFailed title="Games" error={games.error} retry={games.retry} /></div>}
       {!!games.data?.rows.length && <GameChart rows={games.data.rows} />}
       <div className="gap-4 lg:columns-2 [&>*]:break-inside-avoid [&>*+*]:mt-4">

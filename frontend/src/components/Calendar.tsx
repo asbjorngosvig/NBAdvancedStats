@@ -12,14 +12,16 @@ export function Calendar({ day, month: opensOn, onPick }: { day: string; month: 
   for (const g of data?.rows ?? []) games[g.date] = (games[g.date] ?? 0) + 1
   const most = Math.max(1, ...Object.values(games))
   const today = gameDay()
+  // Preseason starts in September and the last games are in June.
+  const autumn = Number(today.slice(0, 4)) - (today.slice(5, 7) < "08" ? 1 : 0)
   const first = useRef<HTMLButtonElement>(null)
   useEffect(() => first.current?.focus(), []) // so the keyboard can be used at once
   return (
     <div className="w-[308px]">
       <div className="mb-2 flex items-center justify-between">
-        <button ref={first} className="control px-2.5" aria-label="Previous month" onClick={() => setMonth(addMonths(month, -1))}>‹</button>
+        <button ref={first} className="control px-2.5" aria-label="Previous month" disabled={month <= `${autumn}-09-01`} onClick={() => setMonth(addMonths(month, -1))}>‹</button>
         <strong aria-live="polite">{showDay(month, { month: "long", year: "numeric" })}</strong>
-        <button className="control px-2.5" aria-label="Next month" onClick={() => setMonth(addMonths(month, 1))}>›</button>
+        <button className="control px-2.5" aria-label="Next month" disabled={month >= `${autumn + 1}-06-01`} onClick={() => setMonth(addMonths(month, 1))}>›</button>
       </div>
       <div className="grid grid-cols-7 gap-1 text-center">
         {WEEKDAYS.map((d) => <span key={d} className="pb-1 text-[12px] text-soft">{d}</span>)}

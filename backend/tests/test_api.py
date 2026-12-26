@@ -99,6 +99,15 @@ def test_search_knows_nicknames_of_teams(get, con):
     assert [t["id"] for t in get("/search", q="Sixers")["teams"]] == [3]
 
 
+def test_search_puts_an_exact_nickname_first(get, con):
+    edit(con, "UPDATE players SET PLAYER_FIRST_NAME = 'Anthony', PLAYER_LAST_NAME = 'Davis' WHERE PERSON_ID = 104")
+    edit(con, "UPDATE players SET PLAYER_FIRST_NAME = 'Adam' WHERE PERSON_ID IN (103, 105)")
+    assert [p["id"] for p in get("/search", q="ad")["players"]] == [104, 105, 103]
+    edit(con, "UPDATE calc_team SET TEAM_ABBREVIATION = 'LAL' WHERE TEAM_ID = 3")
+    edit(con, "UPDATE calc_team SET TEAM_NAME = 'Lakeside' WHERE TEAM_ID = 1")
+    assert [t["id"] for t in get("/search", q="la")["teams"]] == [3, 1]
+
+
 def test_nicknames_are_written_like_searches():
     for kind in (nicknames.TEAMS, nicknames.PLAYERS):
         assert all(api.plain(words) == words for words in kind.values())

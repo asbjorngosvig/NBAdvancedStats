@@ -40,7 +40,7 @@ it("adds a player once, and leaves the shortcuts to the main search", async () =
   await userEvent.keyboard("{Control>}k{/Control}")
   expect(document.activeElement).toBe(screen.getByRole("combobox", { name: "Search for a player or team" }))
   await userEvent.type(screen.getByRole("combobox", { name: "Add a player" }), "ann")
-  await userEvent.click(await screen.findByRole("option", { name: /Ann Čapek/ }))
+  expect(await screen.findByText("No player called “ann”")).toBeTruthy() // or anyone who is not here yet
   expect(address).toBe("/compare/players?ids=11")
 })
 
@@ -57,6 +57,7 @@ it("compares teams", async () => {
   open("/compare/teams?ids=1,2")
   await screen.findByRole("table", { name: "Comparison" })
   expect(compared("NET")).toEqual(["+4.2 best", "−3.0"])
+  expect(compared("W")).toEqual(["9", "6"]) // a record is there to show how much to trust the rest
 })
 
 it("ignores nonsense, repeats, unknown players and too many in a comparison", async () => {

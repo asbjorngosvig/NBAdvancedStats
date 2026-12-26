@@ -159,3 +159,14 @@ it("says when the chosen day has no games", async () => {
   expect((await screen.findByText(/^No games on/)).textContent).toContain(showDay(today, { weekday: "long", month: "long", day: "numeric" }))
   expect(screen.getAllByRole("article")).toHaveLength(1)
 })
+
+it("does not go past the season in the calendar", async () => {
+  open("/players")
+  await userEvent.click(gamesBar().getByRole("button", { name: /^Calendar/ }))
+  const calendar = within(gamesBar().getByRole("dialog"))
+  for (const [name, last] of [["Next month", "June"], ["Previous month", "September"]]) {
+    const button = calendar.getByRole<HTMLButtonElement>("button", { name })
+    for (let i = 0; i < 12 && !button.disabled; i++) await userEvent.click(button)
+    expect(calendar.getByText(new RegExp(`^${last} `))).toBeTruthy()
+  }
+})
