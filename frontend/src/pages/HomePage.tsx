@@ -45,8 +45,8 @@ const caption = (left: string, stat: string, title: string) => (
 
 // Title, category of the player table, stat and colour of the edge. The badge shows how good the player is overall.
 const PLAYER_CARDS: [string, string, string, string][] = [
-  ["Best on offense", "impact", "OBPM", "var(--tier-sp)"],
-  ["Best on defense", "impact", "DBPM", "var(--tier-a)"],
+  ["Best on offense", "overview", "OFFENSE_RATING", "var(--tier-sp)"],
+  ["Best on defense", "overview", "DEFENSE_RATING", "var(--tier-a)"],
   ["Top scorers", "overview", "PTS", "var(--tier-s)"],
   ["Top playmakers", "playmaking", "AST", "var(--tier-b)"],
   ["Top rebounders", "rebounding", "REB", "var(--tier-sp)"],
@@ -73,7 +73,7 @@ function BestTeams() {
   const loaded = useApi<Table>(`/teams?columns=${RATING}&sort=${RATING}&limit=5`)
   return (
     <Card title="Best teams" to={`/teams?view=overview&sort=${RATING}`} edge="var(--tier-s)" loaded={loaded}>
-      {caption("Team", "Rating", titleOf("teams", RATING))}
+      {caption("Team", "RTG", titleOf("teams", RATING))}
       <ol>{loaded.data?.rows.map((r) => <Line key={r.id} kind="teams" row={r} value={format(r[RATING], "whole")} />)}</ol>
     </Card>
   )

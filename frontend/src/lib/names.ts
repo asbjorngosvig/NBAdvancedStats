@@ -1,6 +1,7 @@
 /** What the short names in the tables stand for, by the name in the API. Also what the glossary can be searched for. */
 export const FULL_NAMES: Record<string, string> = {
-  RATING: "Overall rating and tier", GP: "Games played", MIN_PG: "Minutes per game", PTS: "Points", REB: "Rebounds", AST: "Assists",
+  RATING: "Overall rating and tier", OFFENSE_RATING: "Offense rating", DEFENSE_RATING: "Defense rating",
+  GP: "Games played", MIN_PG: "Minutes per game", PTS: "Points", REB: "Rebounds", AST: "Assists",
   STL: "Steals", BLK: "Blocks", TOV: "Turnovers", PF: "Personal fouls", OREB: "Offensive rebounds", DREB: "Defensive rebounds",
   FGM: "Field goals made", FGA: "Field goals attempted", FG_PCT: "Field goal percentage", FG3M: "Three-pointers made",
   FG3A: "Three-pointers attempted", FG3_PCT: "Three-point percentage", FG3A_RATE: "Three-point attempt rate",
@@ -28,8 +29,8 @@ export const FULL_NAMES: Record<string, string> = {
 
 /** Used in the smaller tables, on the pages of players and teams and in the standings. */
 export const OTHER_STATS: { label: string; name?: string; title: string }[] = [
-  { label: "On", title: "The team's net rating while the player is on the court" },
-  { label: "Off", title: "The team's net rating while the player is off the court" },
+  { label: "On", name: "On court", title: "The team's net rating while the player is on the court" },
+  { label: "Off", name: "Off court", title: "The team's net rating while the player is off the court" },
   { label: "Diff", name: "On/off difference", title: "How much better or worse the team is with the player on the court" },
   { label: "+/−", name: "Plus/minus", title: "Points won or lost by while on the court" },
   { label: "PPP", name: "Points per possession", title: "Points scored per possession with a kind of play" },

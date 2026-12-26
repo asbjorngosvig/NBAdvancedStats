@@ -1,4 +1,4 @@
-"""One overall rating from 0 to 100 for each player and team, where 50 is average.
+"""Ratings from 0 to 100, where 50 is average: one for each team, and for players offense, defense and both combined.
 
 No single stat sees everything, so several are combined. Each is first turned into the distance
 from the average, in standard deviations, so that they can be added. This is the project's own method:
@@ -8,14 +8,22 @@ import math
 from collections import defaultdict
 from statistics import fmean, pstdev
 
-PLAYER_WEIGHTS = {
-    "impact": 0.25,         # BPM: how good a player is while playing
-    "vorp": 0.125,          # VORP and WS: how much that was worth over the season, so also playing often
-    "win_shares": 0.125,
-    "box_score": 0.15,      # PER
+OFFENSE_WEIGHTS = {
+    "scoring": 0.25,        # points beyond what a poor shooter makes of the same shots: both how much and how well
     "creation": 0.25,       # how much of the offense a player carries
-    "on_off": 0.10,         # how much better the team is with the player, which also sees what no box score does
+    "obpm": 0.20,           # points added while playing, estimated from the box score
+    "ows": 0.15,            # wins added over the season, so also playing often
+    "on_off": 0.15,         # how much more the team scores with the player, which also sees what no box score does
 }
+DEFENSE_WEIGHTS = {
+    "dbpm": 0.35,           # points saved while playing, estimated from the box score
+    "shots": 0.25,          # how much worse opponents shoot with this player closest
+    "dws": 0.20,            # wins added over the season
+    "on_off": 0.20,         # how much less the team allows with the player
+}
+# Offense can be measured better, and differs more between players.
+OFFENSE_SHARE = 0.75
+PLAYER_RATINGS = ("RATING", "OFFENSE_RATING", "DEFENSE_RATING")
 TEAM_WEIGHTS = {
     "strength": 0.50,       # net rating adjusted for opponents: the best measure of how good a team is
     "record": 0.35,         # in the end, winning is what counts
@@ -24,12 +32,14 @@ TEAM_WEIGHTS = {
 # With few minutes a number is mostly luck, so it is pulled towards average: halfway after this many minutes.
 STEADY_BPM = 300
 STEADY_ON_OFF = 1000
+STEADY_SHOTS = 1000  # opponents missing open shots is luck too
+POOR_SHOOTER = 0.06  # true shooting below average, 51.5% when the average is 57.5%
 FORM_GAMES = 10
 # After one game nobody is known to be great or poor. The ratings spread out as games are played, up to this many.
 FULL_SPREAD_GAMES = 15
-# How fast the rating approaches 0 and 100. Stars are much further from the average player than the best
+# How fast the rating approaches 0 and 100. Stars are further from the average player than the best
 # teams are from the average team.
-PLAYER_SPREAD, TEAM_SPREAD = 3, 1.5
+PLAYER_SPREAD, TEAM_SPREAD = 3, 2
 
 
 def distances(values: list) -> list[float]:
@@ -50,15 +60,15 @@ def combine(parts: dict[str, list], weights: dict[str, float], spread: float, ga
     return [round(50 + 50 * math.tanh(sure * d / spread), 1) for d in distances(totals)]
 
 
-def on_off(rows: list[dict]) -> dict[int, float]:
-    """Net rating with the player minus without, over all teams of the season, weighted by minutes."""
+def on_off(rows: list[dict], stat: str) -> dict[int, float]:
+    """The team's number with the player minus without, over all teams of the season, weighted by minutes."""
     sides = {(r["VS_PLAYER_ID"], r["TEAM_ID"], r["COURT_STATUS"]): r for r in rows}
     total, minutes = defaultdict(float), defaultdict(float)
     for (player, team, status), on in sides.items():
         off = sides.get((player, team, "Off"))
-        if status != "On" or not off or None in (on["MIN"], on["NET_RATING"], off["NET_RATING"]):
+        if status != "On" or not off or None in (on["MIN"], on.get(stat), off.get(stat)):
             continue
-        total[player] += on["MIN"] * (on["NET_RATING"] - off["NET_RATING"])
+        total[player] += on["MIN"] * (on[stat] - off[stat])
         minutes[player] += on["MIN"]
     return {p: total[p] / (minutes[p] + STEADY_ON_OFF) for p in total}
 
@@ -68,24 +78,57 @@ def most_games(rows: list[dict]) -> int:
 
 
 def creation(player: dict) -> float:
-    """An assist is worth about 2.3 points, and half of that is credited to the passer."""
-    return (player["PTS"] + 1.15 * player["AST"] - player["TOV"]) / player["GP"]
+    """An assist is worth about 2.3 points, and half of that is credited to the passer.
+
+    Turnovers are left out: they mostly follow from having the ball, and OBPM and Win Shares already count them.
+    """
+    return (player["PTS"] + 1.15 * player["AST"]) / player["GP"]
 
 
-def player_ratings(players: list[dict], on_off_rows: list[dict]) -> dict[int, float]:
-    """players: calc_player rows of those who play enough to be ranked, who are compared to each other."""
+def scoring(players: list[dict]) -> list[float | None]:
+    """Points per game beyond what a poor shooter would make of the same shots and free throws."""
+    tries = [2 * (p["FGA"] + 0.44 * p["FTA"]) for p in players]
+    if not sum(tries):
+        return [None] * len(players)
+    poor = sum(p["PTS"] for p in players) / sum(tries) - POOR_SHOOTER
+    return [(p["PTS"] - poor * t) / p["GP"] for p, t in zip(players, tries, strict=True)]
+
+
+def points_saved(rows: list[dict]) -> dict[int, float]:
+    """Points per game that opponents lose on shots with this player closest, compared to how they usually shoot."""
+    return {r["CLOSE_DEF_PERSON_ID"]: -2 * r["PCT_PLUSMINUS"] * r["D_FGA"] for r in rows
+            if r["DEFENSE_CATEGORY"] == "Overall" and None not in (r.get("PCT_PLUSMINUS"), r.get("D_FGA"))}
+
+
+def steady(value: float | None, minutes: float, halfway: float) -> float | None:
+    return None if value is None else value * minutes / (minutes + halfway)
+
+
+def player_ratings(players: list[dict], on_off_rows: list[dict], shot_rows: list[dict]) -> dict[int, dict[str, float]]:
+    """Offense, defense, and both combined, which is the overall rating.
+
+    players: calc_player rows of those who play enough to be ranked, who are compared to each other.
+    """
     if not players:
         return {}
-    difference = on_off(on_off_rows)
-    ratings = combine({
-        "impact": [p["BPM"] and p["BPM"] * p["MIN"] / (p["MIN"] + STEADY_BPM) for p in players],
-        "vorp": [p["VORP"] for p in players],
-        "win_shares": [p["WS"] for p in players],
-        "box_score": [p["PER"] for p in players],
+    ids, games = [p["PLAYER_ID"] for p in players], most_games(players)
+    scores, allows = on_off(on_off_rows, "OFF_RATING"), on_off(on_off_rows, "DEF_RATING")
+    saved = points_saved(shot_rows)
+    offense = combine({
+        "scoring": scoring(players),
         "creation": [creation(p) for p in players],
-        "on_off": [difference.get(p["PLAYER_ID"], 0) for p in players],
-    }, PLAYER_WEIGHTS, PLAYER_SPREAD, most_games(players))
-    return {p["PLAYER_ID"]: rating for p, rating in zip(players, ratings, strict=True)}
+        "obpm": [steady(p["OBPM"], p["MIN"], STEADY_BPM) for p in players],
+        "ows": [p["OWS"] for p in players],
+        "on_off": [scores.get(i, 0) for i in ids],
+    }, OFFENSE_WEIGHTS, PLAYER_SPREAD, games)
+    defense = combine({
+        "dbpm": [steady(p["DBPM"], p["MIN"], STEADY_BPM) for p in players],
+        "shots": [steady(saved.get(p["PLAYER_ID"]), p["MIN"], STEADY_SHOTS) for p in players],
+        "dws": [p["DWS"] for p in players],
+        "on_off": [-allows.get(i, 0) for i in ids],
+    }, DEFENSE_WEIGHTS, PLAYER_SPREAD, games)
+    return {i: dict(zip(PLAYER_RATINGS, (round(OFFENSE_SHARE * o + (1 - OFFENSE_SHARE) * d, 1), o, d), strict=True))
+            for i, o, d in zip(ids, offense, defense, strict=True)}
 
 
 def form(teams: list[dict], games: list[dict]) -> dict[int, float]:

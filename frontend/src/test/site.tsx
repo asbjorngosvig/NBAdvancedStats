@@ -19,7 +19,7 @@ export const GAMES = [
 ]
 export const stat = (value: number, percentile: number | null) => ({ value, rank: percentile == null ? null : 1, of: 30, percentile })
 export const PLAYERS = [
-  { id: 11, name: "Ann Čapek", team_id: 1, team: "T1", position: "G", PTS_PG: 20, PTS_PER36: 21, TOV_PG: 3, PTS: 917, BPM: 5, RATING: 91.6, GP: 30, FG3_PCT: 0.4, percentiles: { PTS_PG: 100, TOV_PG: 0, BPM: 98, GP: 60, FG3_PCT: 70 } },
+  { id: 11, name: "Ann Čapek", team_id: 1, team: "T1", position: "G", PTS_PG: 20, PTS_PER36: 21, TOV_PG: 3, PTS: 917, BPM: 5, RATING: 91.6, OFFENSE_RATING: 95, DEFENSE_RATING: 83.7, GP: 30, FG3_PCT: 0.4, percentiles: { PTS_PG: 100, TOV_PG: 0, BPM: 98, GP: 60, FG3_PCT: 70, RATING: 98, OFFENSE_RATING: 97, DEFENSE_RATING: 90 } },
   { id: 12, name: "Bo Berg", team_id: 2, team: "T2", position: "C", PTS_PG: 30, PTS_PER36: 19, TOV_PG: 1, BPM: null, FG3_PCT: 1, percentiles: { PTS_PG: 50, TOV_PG: 100 } },
 ]
 const EXTRA = [{ id: 12, name: "Bo Berg", team_id: 2, team: "T2", PASSES_MADE: 50, percentiles: { PASSES_MADE: 90 } }] // 11 is not in it
@@ -52,7 +52,7 @@ function answer(url: string): unknown {
       return { teams: [], players: PLAYERS.filter((p) => p.name.toLowerCase().includes(q.get("q")!) || (p.id === 11 && q.get("q") === "annie")) }
     case "/api/players/11": return { ...PLAYERS[0], teams_this_season: ["T3", "T1"], age: 25, number: "7", height: "6-8", weight: "230",
       college: "None", country: "Denmark", qualified: true, draft: { year: 2020, round: 1, pick: 3 },
-      stats: { GP: stat(30, 60), PTS_PG: stat(20, 97), TOV_PG: stat(3, 3), BPM: stat(5, null), RATING: stat(91.6, 98), FG3_PCT: stat(0.4, 70), BLK_PG: stat(1, null) } }
+      stats: { GP: stat(30, 60), PTS_PG: stat(20, 97), TOV_PG: stat(3, 3), BPM: stat(5, null), RATING: stat(91.6, 98), OFFENSE_RATING: stat(95, 97), DEFENSE_RATING: stat(83.7, 90), FG3_PCT: stat(0.4, 70), BLK_PG: stat(1, null) } }
     case "/api/players/12": return { ...PLAYERS[1], teams_this_season: ["T2"], stats: { GP: stat(17, 20), PTS_PG: stat(30, 99), TOV_PG: stat(1, 100), BPM: stat(5, 60), FG3_PCT: stat(0.35, 40) } }
     case "/api/players/13": return { ...PLAYERS[1], id: 13, name: "Cy Dahl", teams_this_season: ["T2"], qualified: false, stats: { FG3_PCT: stat(1, null), BLK_PG: stat(2, null) } }
     case "/api/teams/2": return { ...side(2), standing: null, stats: { W: stat(6, 20), NETRTG: stat(-3, 20) } }

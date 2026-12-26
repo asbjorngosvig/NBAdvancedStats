@@ -233,8 +233,11 @@ def test_overall_rating(get, con):
     rated = [r["RATING"] for r in players if r["RATING"] is not None]
     assert rated == sorted(rated, reverse=True) and all(0 <= r <= 100 for r in rated) and rated[0] > 50 > rated[-1]
     assert next(r for r in players if r["id"] == 108)["RATING"] is None  # hardly played
-    best = players[0]["id"]
-    assert get(f"/players/{best}")["stats"]["RATING"]["rank"] == 1
+    best = get(f"/players/{players[0]['id']}")["stats"]
+    assert best["RATING"]["rank"] == 1
+    assert best["RATING"]["value"] == pytest.approx(
+        0.75 * best["OFFENSE_RATING"]["value"] + 0.25 * best["DEFENSE_RATING"]["value"], abs=0.06)
+    assert [get("/players/108")["stats"][s]["value"] for s in ("OFFENSE_RATING", "DEFENSE_RATING")] == [None, None]
     teams = get("/teams", columns="RATING", sort="RATING")["rows"]
     assert len(teams) == 4 and teams[0]["RATING"] > 50 > teams[-1]["RATING"]
 
@@ -242,10 +245,16 @@ def test_overall_rating(get, con):
     last = teams[-1]["id"]
     edit(con, f"UPDATE calc_team SET W_PCT = 1 WHERE TEAM_ID = {last}")
     assert next(t for t in get("/teams", columns="RATING")["rows"] if t["id"] == last)["RATING"] > teams[-1]["RATING"]
-    save(con, "player_on_off", [{"VS_PLAYER_ID": 102, "TEAM_ID": 1, "COURT_STATUS": s, "MIN": 400, "NET_RATING": n}
-                                for s, n in (("On", 20), ("Off", -20))])
+    save(con, "player_on_off", [{"VS_PLAYER_ID": 102, "TEAM_ID": 1, "COURT_STATUS": s, "MIN": 400,
+                                 "OFF_RATING": n, "DEF_RATING": 100}
+                                for s, n in (("On", 120), ("Off", 90))])
     before = next(r for r in players if r["id"] == 102)["RATING"]
-    assert get("/players/102")["stats"]["RATING"]["value"] > before
+    after = get("/players/102")["stats"]
+    assert after["RATING"]["value"] > before
+    save(con, "player_shot_defense", [{"CLOSE_DEF_PERSON_ID": p, "PCT_PLUSMINUS": d, "D_FGA": 15}
+                                      for p, d in ((101, 0.1), (102, -0.1))],
+         const={"DEFENSE_CATEGORY": "Overall"})
+    assert get("/players/102")["stats"]["DEFENSE_RATING"]["value"] > after["DEFENSE_RATING"]["value"]
 
 
 def test_shooting_needs_enough_made_shots(get, con):

@@ -31,6 +31,23 @@ for (const path of PAGES) {
   })
 }
 
+test("a game being played is readable in both themes", async ({ page }) => {
+  // The other tests only see one at certain hours.
+  await page.route("**/api/schedule?*", async (route) => {
+    const response = await route.fetch(), body = await response.json()
+    const start = new Date(Date.now() - 3_600_000).toISOString()
+    await route.fulfill({ response, json: { ...body, rows: body.rows.map((g: object) => ({ ...g, status: "live", start })) } })
+  })
+  for (const theme of ["dark", "light"]) {
+    await page.goto("/games")
+    await page.evaluate((t) => localStorage.setItem("theme", t), theme)
+    await ready(page, "/games")
+    await expect(page.getByText("In progress").first()).toBeVisible()
+    const { violations } = await new AxeBuilder({ page }).withRules("color-contrast").analyze()
+    expect.soft(violations.flatMap((v) => v.nodes.slice(0, 3).map((n) => `${n.target} ${n.any[0]?.message ?? ""}`)), theme).toEqual([])
+  }
+})
+
 test("small tables fit beside each other and on phones", async ({ page }) => {
   await ready(page, "/teams/1")
   for (const width of [375, 1024]) {

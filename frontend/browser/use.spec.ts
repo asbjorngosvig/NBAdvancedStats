@@ -75,8 +75,13 @@ test("late games have the visitor's own day", async ({ page }) => {
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 375, height: 800 }, hasTouch: true })
 
-  test("the menu and the sorted column are in view", async ({ page }) => {
+  for (const wait of [0, 1500]) test(`the menu and the sorted column are in view when the font takes ${wait} ms`, async ({ page }) => {
+    await page.route(/\.woff2?$/, async (route) => {
+      await new Promise((done) => setTimeout(done, wait))
+      await route.continue()
+    })
     await page.goto("/games")
+    await page.evaluate(() => document.fonts.ready)
     await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Games" })).toBeInViewport({ ratio: 0.95 })
     await page.goto("/players?view=defense&sort=DWS")
     await expect(page.getByRole("button", { name: /^DWS/ })).toBeInViewport({ ratio: 0.95 })

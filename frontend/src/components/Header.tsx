@@ -34,8 +34,15 @@ export function Header() {
   // On phones the menu is wider than the screen, so bring the current page into view.
   const menu = useRef<HTMLElement>(null)
   useEffect(() => {
-    const here = menu.current?.querySelector<HTMLElement>("[aria-current=page]")
-    if (menu.current && here) menu.current.scrollLeft = here.offsetLeft - menu.current.offsetLeft - (menu.current.clientWidth - here.offsetWidth) / 2
+    let gone = false
+    const show = () => {
+      const here = menu.current?.querySelector<HTMLElement>("[aria-current=page]")
+      if (!gone && menu.current && here) menu.current.scrollLeft = here.offsetLeft - menu.current.offsetLeft - (menu.current.clientWidth - here.offsetWidth) / 2
+    }
+    show()
+    // The names get wider when the font arrives. Test browsers without a screen have no fonts.
+    void (document.fonts as FontFaceSet | undefined)?.ready.then(show)
+    return () => { gone = true }
   }, [pathname])
   return (
     <header className="border-b border-line">
