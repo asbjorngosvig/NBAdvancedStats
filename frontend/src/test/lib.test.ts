@@ -120,6 +120,13 @@ describe.each(["players", "teams"] as Kind[])("categories for %s", (kind) => {
       expect(c.title, c.stat).not.toMatch(/^((Offensive|Defensive) )?(Win Shares|Box Plus|Value over|Player Efficiency|Simple Rating|Assists|Steals|Blocks|Rebounds|Turnovers|Points)$/)
     }
     expect(offered.calculated).toHaveProperty(RATING)
+    // What a rating is made of belongs in its description, but how much each part counts does not.
+    const ratings = CATEGORIES[kind].flatMap(columnsOf).filter((c) => c.stat === RATING || /^(OFFENSE|DEFENSE)_RATING$/.test(c.stat))
+    expect(ratings).toHaveLength(kind === "players" ? 3 : 1)
+    for (const c of ratings) {
+      expect(c.title, c.stat).toContain("Combines")
+      expect(c.title, c.stat).not.toContain("%")
+    }
   })
   it("show totals as whole numbers", () => {
     const [points, shooting] = ["PTS", "TS_PCT"].map((stat) => CATEGORIES[kind].flatMap(columnsOf).find((c) => c.stat === stat)!)

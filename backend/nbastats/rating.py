@@ -22,7 +22,7 @@ DEFENSE_WEIGHTS = {
     "on_off": 0.20,         # how much less the team allows with the player
 }
 # Offense can be measured better, and differs more between players.
-OFFENSE_SHARE = 0.7
+OFFENSE_SHARE = 0.75
 PLAYER_RATINGS = ("RATING", "OFFENSE_RATING", "DEFENSE_RATING")
 TEAM_WEIGHTS = {
     "strength": 0.50,       # net rating adjusted for opponents: the best measure of how good a team is

@@ -79,11 +79,11 @@ def test_final_numbers_by_hand():
     offense = {"OBPM": 5.0, "OWS": 2.0, "PTS": 600}
     low, high = 33.9, 66.1
     result = rating.player_ratings([player(1), player(2, **offense)], [side(2, "On", 110), side(2, "Off", 100)], [])
-    assert result == {1: {"RATING": 38.7, "OFFENSE_RATING": low, "DEFENSE_RATING": 50},  # 0.7 x 33.9 + 0.3 x 50
-                      2: {"RATING": 61.3, "OFFENSE_RATING": high, "DEFENSE_RATING": 50}}
+    assert result == {1: {"RATING": 37.9, "OFFENSE_RATING": low, "DEFENSE_RATING": 50},  # 0.75 x 33.9 + 0.25 x 50
+                      2: {"RATING": 62.1, "OFFENSE_RATING": high, "DEFENSE_RATING": 50}}
     result = rating.player_ratings([player(1), player(2, DBPM=5.0, DWS=2.0)],
                                    [side(2, "On", 100, 95), side(2, "Off", 100, 105)], [shots(1, 0.1), shots(2, -0.1)])
-    assert result[2] == {"RATING": 54.8, "OFFENSE_RATING": 50, "DEFENSE_RATING": high}  # 0.7 x 50 + 0.3 x 66.1
+    assert result[2] == {"RATING": 54.0, "OFFENSE_RATING": 50, "DEFENSE_RATING": high}  # 0.75 x 50 + 0.25 x 66.1
     teams = [team(1, -5, 0.3), team(2, 5, 0.7)]
     assert rating.team_ratings(teams, game(1, 2, 110, 1, 100)) == {1: 26.9, 2: 73.1}  # tanh(1/2) = 0.4621
 

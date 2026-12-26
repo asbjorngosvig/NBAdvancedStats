@@ -234,7 +234,7 @@ def test_overall_rating(get, con):
     best = get(f"/players/{players[0]['id']}")["stats"]
     assert best["RATING"]["rank"] == 1
     assert best["RATING"]["value"] == pytest.approx(
-        0.7 * best["OFFENSE_RATING"]["value"] + 0.3 * best["DEFENSE_RATING"]["value"], abs=0.06)
+        0.75 * best["OFFENSE_RATING"]["value"] + 0.25 * best["DEFENSE_RATING"]["value"], abs=0.06)
     assert [get("/players/108")["stats"][s]["value"] for s in ("OFFENSE_RATING", "DEFENSE_RATING")] == [None, None]
     teams = get("/teams", columns="RATING", sort="RATING")["rows"]
     assert len(teams) == 4 and teams[0]["RATING"] > 50 > teams[-1]["RATING"]

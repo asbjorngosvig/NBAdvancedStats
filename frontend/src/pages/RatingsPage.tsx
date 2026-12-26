@@ -20,7 +20,7 @@ export const PARTS: { name: string; intro: string; parts: [number, string, strin
     [15, "Form", "Average margin in the last ten games, adjusted for opponents."]] },
 ]
 
-export const OFFENSE_SHARE = 70
+export const OFFENSE_SHARE = 75
 
 export function RatingsPage() {
   return (

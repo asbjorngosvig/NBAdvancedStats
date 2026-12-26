@@ -143,7 +143,7 @@ pace for the NBA's minimum number of made shots: 300 field goals, 82 threes or 1
 in 82 games. Percentages for one kind of shot, such as `DRIVE_FG_PCT`, need one attempt per team game.
 
 Players get three ratings and teams one, from 0 to 100, where 50 is average: `OFFENSE_RATING`, `DEFENSE_RATING`
-and `RATING`, which for players is 70% offense and 30% defense. For each part, the distance from the
+and `RATING`, which for players is 75% offense and 25% defense. For each part, the distance from the
 average is measured in standard deviations, and these are added with a weight:
 
 | Offense | Weight | Defense | Weight | Teams | Weight |
