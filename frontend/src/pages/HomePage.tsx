@@ -45,17 +45,17 @@ const caption = (left: string, stat: string, title: string) => (
 
 // Title, category of the player table, stat and colour of the edge. The badge shows how good the player is overall.
 const PLAYER_CARDS: [string, string, string, string][] = [
-  ["Best on offense", "overview", "OFFENSE_RATING", "var(--tier-sp)"],
-  ["Best on defense", "overview", "DEFENSE_RATING", "var(--tier-a)"],
-  ["Top scorers", "overview", "PTS", "var(--tier-s)"],
-  ["Top playmakers", "playmaking", "AST", "var(--tier-b)"],
-  ["Top rebounders", "rebounding", "REB", "var(--tier-sp)"],
-  ["Most efficient scorers", "shooting", "TS_PCT", "var(--tier-a)"],
+  ["Rating", "overview", "RATING", "var(--tier-sp)"],
+  ["Offensive rating", "overview", "OFFENSE_RATING", "var(--tier-a)"],
+  ["Defensive rating", "overview", "DEFENSE_RATING", "var(--tier-s)"],
+  ["Points per game", "overview", "PTS", "var(--tier-b)"],
+  ["Assists per game", "overview", "AST", "var(--tier-sp)"],
+  ["Rebounds per game", "overview", "REB", "var(--tier-a)"],
 ]
 const BOARDS = PLAYER_CARDS.map(([title, category, stat, edge]) => ({ title, category, edge, column: columnFor("players", category, stat) }))
 
 function BestPlayers() {
-  const columns = [RATING, ...BOARDS.map((b) => statName(b.column, "game"))]
+  const columns = [...new Set([RATING, ...BOARDS.map((b) => statName(b.column, "game"))])]
   const loaded = useApi<Table>(`/players?columns=${columns}&qualified=true&percentiles=true`)
   return BOARDS.map(({ title, category, edge, column }) => (
     <Card key={title} title={title} to={`/players?view=${category}&sort=${column.stat}`} edge={edge} loaded={loaded}>
