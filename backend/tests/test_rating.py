@@ -6,16 +6,23 @@ from nbastats import rating
 
 
 def player(id_, **changes):
-    return {"PLAYER_ID": id_, "GP": 20, "MIN": 300, "BPM": 0.0, "VORP": 0.5, "WS": 1.0, "PER": 15.0,
-            "PTS": 100, "AST": 20, "TOV": 10, **changes}
+    return {"PLAYER_ID": id_, "GP": 20, "MIN": 300, "OBPM": 0.0, "DBPM": 0.0, "OWS": 0.5, "DWS": 0.5,
+            "PTS": 100, "FGA": 80, "FTA": 0, "AST": 20, "TOV": 10, **changes}
 
 
-def side(player_id, status, net, team=1, minutes=1000):
-    return {"VS_PLAYER_ID": player_id, "TEAM_ID": team, "COURT_STATUS": status, "NET_RATING": net, "MIN": minutes}
+def side(player_id, status, scores, allows=100, team=1, minutes=1000):
+    return {"VS_PLAYER_ID": player_id, "TEAM_ID": team, "COURT_STATUS": status, "OFF_RATING": scores,
+            "DEF_RATING": allows, "MIN": minutes}
+
+
+def shots(player_id, difference, attempts=10.0, category="Overall"):
+    return {"CLOSE_DEF_PERSON_ID": player_id, "DEFENSE_CATEGORY": category, "PCT_PLUSMINUS": difference,
+            "D_FGA": attempts}
 
 
 def test_weights_add_up_to_one():
-    assert sum(rating.PLAYER_WEIGHTS.values()) == pytest.approx(1)
+    assert sum(rating.OFFENSE_WEIGHTS.values()) == pytest.approx(1)
+    assert sum(rating.DEFENSE_WEIGHTS.values()) == pytest.approx(1)
     assert sum(rating.TEAM_WEIGHTS.values()) == pytest.approx(1)
 
 
@@ -40,44 +47,89 @@ def test_ratings_spread_out_during_the_first_games():
 
 
 def test_creation_by_hand():
-    # 25 points, 10 assists and 4 turnovers per game: 25 + 11.5 - 4.
-    assert rating.creation({"PTS": 500, "AST": 200, "TOV": 80, "GP": 20}) == pytest.approx(32.5)
+    # 25 points and 10 assists per game: 25 + 11.5. Turnovers do not matter.
+    assert rating.creation({"PTS": 500, "AST": 200, "TOV": 80, "GP": 20}) == pytest.approx(36.5)
+
+
+def test_scoring_by_hand():
+    # Together 100 points on 50 attempts, 50 + 0.44 * 0: true shooting 100%. A poor shooter makes 94%, 1.88 per attempt.
+    players = [player(1, PTS=60, FGA=20, GP=10), player(2, PTS=40, FGA=30, GP=10)]
+    assert rating.scoring(players) == pytest.approx([(60 - 37.6) / 10, (40 - 56.4) / 10])
+    # A free throw is 0.44 attempts: 88 points on 44 attempts is 100% again.
+    assert rating.scoring([player(1, PTS=88, FGA=0, FTA=100, GP=1)]) == pytest.approx([88 * 0.06])
+    assert rating.scoring([player(1, PTS=0, FGA=0)]) == [None]
+
+
+def test_more_shots_count_only_for_those_who_make_them():
+    good, poor = 1.3, 0.9  # points per attempt
+    players = [player(1, FGA=100, PTS=100 * good), player(2, FGA=300, PTS=300 * good),
+               player(3, FGA=100, PTS=100 * poor), player(4, FGA=300, PTS=300 * poor)]
+    few_good, many_good, few_poor, many_poor = rating.scoring(players)
+    assert many_good > few_good > few_poor > many_poor
+
+
+def test_points_saved_by_hand():
+    # Opponents make 5 points of percentage less than usual on 12 shots per game: 2 x 0.05 x 12.
+    rows = [shots(1, -0.05, 12), shots(1, -0.5, 9, "3 Pointers"), shots(2, 0.1), shots(3, None), shots(4, 0.1, None)]
+    assert rating.points_saved(rows) == {1: pytest.approx(1.2), 2: pytest.approx(-2)}
 
 
 def test_final_numbers_by_hand():
-    # With only two, better in everything, each is one deviation from the average.
-    better = {"BPM": 5.0, "VORP": 2.0, "WS": 3.0, "PER": 25.0, "PTS": 600}
-    on_off = [side(2, "On", 8), side(2, "Off", 2)]
-    assert rating.player_ratings([player(1), player(2, **better)], on_off) == {1: 33.9, 2: 66.1}  # tanh(1/3) = 0.3215
+    # With only two, better at everything, each is one deviation from the average: tanh(1/3) = 0.3215.
+    offense = {"OBPM": 5.0, "OWS": 2.0, "PTS": 600}
+    low, high = 33.9, 66.1
+    result = rating.player_ratings([player(1), player(2, **offense)], [side(2, "On", 110), side(2, "Off", 100)], [])
+    assert result == {1: {"RATING": 37.9, "OFFENSE_RATING": low, "DEFENSE_RATING": 50},  # 0.75 x 33.9 + 0.25 x 50
+                      2: {"RATING": 62.1, "OFFENSE_RATING": high, "DEFENSE_RATING": 50}}
+    result = rating.player_ratings([player(1), player(2, DBPM=5.0, DWS=2.0)],
+                                   [side(2, "On", 100, 95), side(2, "Off", 100, 105)], [shots(1, 0.1), shots(2, -0.1)])
+    assert result[2] == {"RATING": 54.0, "OFFENSE_RATING": 50, "DEFENSE_RATING": high}  # 0.75 x 50 + 0.25 x 66.1
     teams = [team(1, -5, 0.3), team(2, 5, 0.7)]
-    assert rating.team_ratings(teams, game(1, 2, 110, 1, 100)) == {1: 20.9, 2: 79.1}  # tanh(1/1.5) = 0.5828
+    assert rating.team_ratings(teams, game(1, 2, 110, 1, 100)) == {1: 26.9, 2: 73.1}  # tanh(1/2) = 0.4621
 
 
-@pytest.mark.parametrize("better", [{"BPM": 5.0}, {"VORP": 2.0}, {"WS": 3.0}, {"PER": 25.0}, {"PTS": 200},
-                                    {"AST": 80}, {"TOV": 1}])
-def test_every_part_counts_for_players(better):
-    result = rating.player_ratings([player(1), player(2, **better)], [])
-    assert result[2] > 50 > result[1]
+@pytest.mark.parametrize("better", [{"OBPM": 5.0}, {"OWS": 2.0}, {"PTS": 200}, {"AST": 80}, {"FGA": 60}])
+def test_every_part_counts_for_offense_and_leaves_defense_alone(better):
+    result = rating.player_ratings([player(1), player(2, **better)], [], [])
+    assert result[2]["OFFENSE_RATING"] > 50 > result[1]["OFFENSE_RATING"]
+    assert result[2]["RATING"] > 50 > result[1]["RATING"]
+    assert result[1]["DEFENSE_RATING"] == result[2]["DEFENSE_RATING"] == 50
+
+
+@pytest.mark.parametrize(("better", "seen"), [({"DBPM": 5.0}, []), ({"DWS": 2.0}, []), ({}, [shots(2, -0.05)])])
+def test_every_part_counts_for_defense_and_leaves_offense_alone(better, seen):
+    result = rating.player_ratings([player(1), player(2, **better)], [], [shots(1, 0.0), *seen])
+    assert result[2]["DEFENSE_RATING"] > 50 > result[1]["DEFENSE_RATING"]
+    assert result[2]["RATING"] > 50 > result[1]["RATING"]
+    assert result[1]["OFFENSE_RATING"] == result[2]["OFFENSE_RATING"] == 50
 
 
 def test_equal_players_are_average():
-    assert rating.player_ratings([player(1), player(2)], []) == {1: 50, 2: 50}
-    assert rating.player_ratings([], []) == {}
+    average = dict.fromkeys(rating.PLAYER_RATINGS, 50)
+    assert rating.player_ratings([player(1), player(2)], [], []) == {1: average, 2: average}
+    assert rating.player_ratings([], [], []) == {}
 
 
-def test_a_high_bpm_counts_less_with_few_minutes():
+@pytest.mark.parametrize(("stat", "part"), [("OBPM", "OFFENSE_RATING"), ("DBPM", "DEFENSE_RATING")])
+def test_a_high_bpm_counts_less_with_few_minutes(stat, part):
     # 6 x 300/600 = 3 is less than 5 x 1200/1500 = 4.
-    result = rating.player_ratings([player(1, BPM=6.0), player(2, BPM=5.0, MIN=1200)], [])
-    assert result[2] > result[1]
+    result = rating.player_ratings([player(1, **{stat: 6.0}), player(2, **{stat: 5.0}, MIN=1200)], [], [])
+    assert result[2][part] > result[1][part]
+
+
+def test_defended_shots_count_less_with_few_minutes():
+    # 3 x 250/1250 = 0.6 is less than 2 x 1000/2000 = 1.
+    result = rating.player_ratings([player(1, MIN=250), player(2, MIN=1000)], [], [shots(1, -0.15), shots(2, -0.1)])
+    assert result[2]["DEFENSE_RATING"] > result[1]["DEFENSE_RATING"]
 
 
 def test_on_off_by_hand():
-    rows = [side(1, "On", 8), side(1, "Off", 2), side(1, "On", 0, team=2, minutes=500), side(1, "Off", 3, team=2),
-            side(2, "On", 5), side(3, "On", None), side(3, "Off", 1), side(4, "Off", 1)]
+    rows = [side(1, "On", 108), side(1, "Off", 102), side(1, "On", 100, team=2, minutes=500),
+            side(1, "Off", 103, team=2), side(2, "On", 105), side(3, "On", None), side(3, "Off", 101),
+            side(4, "Off", 101)]
     # (1000 x 6 - 500 x 3) / (1500 + 1000). The others lack one side.
-    assert rating.on_off(rows) == {1: pytest.approx(1.8)}
-    result = rating.player_ratings([player(1), player(2)], rows)
-    assert result[1] > 50 > result[2]
+    assert rating.on_off(rows, "OFF_RATING") == {1: pytest.approx(1.8)}
+    assert rating.on_off([side(1, "On", 0, 96), side(1, "Off", 0, 106)], "DEF_RATING") == {1: pytest.approx(-5)}
 
 
 def team(id_, net, wins, srs=0.0):

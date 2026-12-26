@@ -6,8 +6,8 @@ import { glossary } from "../pages/GlossaryPage"
 import { fake, address, today, open, names, cells, label, gamesBar } from "./site"
 
 it("sorts the player table, with the best first and missing values last", async () => {
-  open("/players")
-  await waitFor(() => expect(names()).toEqual(["Bo Berg", "Ann Čapek"])) // points
+  open("/players?sort=PTS")
+  await waitFor(() => expect(names()).toEqual(["Bo Berg", "Ann Čapek"]))
   await userEvent.click(screen.getByRole("button", { name: /^TOV/ })) // few turnovers are good
   expect(names()).toEqual(["Bo Berg", "Ann Čapek"])
   expect(address).toContain("sort=TOV&order=asc")
@@ -23,11 +23,11 @@ it("gives a tier only to players who have a rating, and shows whole totals", asy
   open("/players?mode=total&sort=BPM")
   await waitFor(() => expect(names()).toHaveLength(2))
   expect([cells(/Ann/)[0], cells(/Bo Berg/)[0]]).toEqual(["S+", "–"])
-  expect(cells(/Ann/).slice(1, 5)).toEqual(["92", "30", "–", "917"])
+  expect(cells(/Ann/).slice(1, 7)).toEqual(["92", "95", "84", "30", "–", "917"])
 })
 
 it("features the best in the chosen stat, or the last when sorted the other way", async () => {
-  open("/players")
+  open("/players?sort=PTS")
   expect((await screen.findByRole("link", { name: /Best in PTS/ })).textContent).toContain("Bo Berg30.0")
   await userEvent.click(screen.getByRole("button", { name: /^PTS/ }))
   expect(screen.getByRole("link", { name: /Last in PTS/ }).textContent).toContain("Ann Čapek20.0")
@@ -85,7 +85,7 @@ it("filters by name without accents, and shows percentiles on request", async ()
   open("/players")
   await waitFor(() => expect(names()).toHaveLength(2))
   await userEvent.click(screen.getByLabelText("Show percentiles"))
-  expect(cells(/Ann/)[4]).toBe("20.0100")
+  expect(cells(/Ann/)[6]).toBe("20.0100")
   await userEvent.type(screen.getByLabelText("Filter by name"), "capek")
   expect(names()).toEqual(["Ann Čapek"])
   await userEvent.type(screen.getByLabelText("Filter by name"), "zzz")
@@ -168,4 +168,12 @@ it("finds nicknames and typing mistakes in the name filter too", async () => {
   await waitFor(() => expect(names()).toEqual(["Ann Čapek"]))
   await userEvent.type(screen.getByLabelText("Filter by name"), "zz")
   expect(await screen.findByText(/Nobody matches/)).toBeTruthy()
+})
+
+it("sorts the player overview by the overall rating, next to offense and defense", async () => {
+  open("/players?all=1")
+  await waitFor(() => expect(names()).toHaveLength(2))
+  expect(names()[0]).toBe("Ann Čapek")
+  expect(screen.getByRole("button", { name: /^RTG/ }).closest("th")!.getAttribute("aria-sort")).toBe("descending")
+  expect(cells(/Ann/).slice(1, 4)).toEqual(["92", "95", "84"])
 })

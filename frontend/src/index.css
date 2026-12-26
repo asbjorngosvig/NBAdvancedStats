@@ -11,7 +11,7 @@
 }
 :root[data-theme="light"] {
   --ground: #f2f2f6; --surface: #ffffff; --raised: #ecedf2; --line: #dcdee6;
-  --ink: #17191f; --soft: #5b6270; --accent: #5a4fd0; --on-accent: #ffffff; --live: #14804a; --bar: #9097a4;
+  --ink: #17191f; --soft: #5b6270; --accent: #5a4fd0; --on-accent: #ffffff; --live: #0f6e3e; --bar: #9097a4;
   --tier-sp: #c98a06; --tier-s: #a36ee8; --tier-a: #4597d6; --tier-b: #6d9d92; --tier-c: #8b929d; --tier-d: #b3b8c1; --on-tier-d: #14121f;
   --glow-1: #8f86f5; --glow-2: #f0b04a; --glow: 16%;
   color-scheme: light;

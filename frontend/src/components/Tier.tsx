@@ -33,6 +33,21 @@ export function OverallRating({ stat }: { stat: Stat | undefined }) {
   )
 }
 
+/** The two halves of a player's overall rating. */
+export function RatingParts({ offense, defense }: { offense: Stat | undefined; defense: Stat | undefined }) {
+  if (offense?.value == null || defense?.value == null) return null
+  return (
+    <dl className="grid grid-cols-[auto_auto] items-baseline gap-x-3 text-[14px]">
+      {([["Offense", offense.value], ["Defense", defense.value]] as const).map(([name, value]) => [
+        <dt key={name} className="text-soft">{name}</dt>,
+        <dd key={`${name} value`} className="text-right font-bold tabular-nums">
+          <span aria-hidden className="mr-1.5 inline-block size-2 rounded-full" style={{ background: tierOfRating(value)!.color }} />{Math.round(value)}
+        </dd>,
+      ])}
+    </dl>
+  )
+}
+
 /** A number that stands out only if it is exceptional. With `always` it shows its tier in any case. */
 export function Rated({ percentile, tier = tierOf(percentile), always = false, children }: { percentile?: number | null; tier?: Tier; always?: boolean; children: ReactNode }) {
   if (!tier) return <>{children}</>

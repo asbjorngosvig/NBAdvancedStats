@@ -69,7 +69,7 @@ export function StatsTable({ kind, rows, category, mode, sorting, onSort, number
               <th scope="col" className="sticky left-0 z-10 border-b border-line caps bg-raised px-3 py-1.5 text-left">
                 {kind === "players" ? "Player" : "Team"}
               </th>
-              <th scope="col" title="From the overall rating, which combines several stats" className="caps border-b border-line px-2 text-center">Tier</th>
+              <th scope="col" title="From the overall rating" className="caps border-b border-line px-2 text-center">Tier</th>
               {table.getFlatHeaders().map((h) => {
                 const c = h.column.columnDef.meta as Column
                 const direction = h.column.getIsSorted()

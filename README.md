@@ -142,20 +142,23 @@ percentile is the share of others that are worse. Players are ranked when they a
 pace for the NBA's minimum number of made shots: 300 field goals, 82 threes or 125 free throws
 in 82 games. Percentages for one kind of shot, such as `DRIVE_FG_PCT`, need one attempt per team game.
 
-`RATING` combines several stats into one number from 0 to 100, where 50 is average. For each part, the
-distance from the average is measured in standard deviations, and these are added with a weight:
+Players get three ratings and teams one, from 0 to 100, where 50 is average: `OFFENSE_RATING`, `DEFENSE_RATING`
+and `RATING`, which for players is 75% offense and 25% defense. For each part, the distance from the
+average is measured in standard deviations, and these are added with a weight:
 
-| Players | Weight | Teams | Weight |
-|---|---|---|---|
-| BPM, pulled towards average for players with few minutes | 25% | Net rating adjusted for opponents | 50% |
-| VORP and Win Shares | 25% | Share of games won | 35% |
-| Points plus half the points from assists minus turnovers, per game | 25% | Margin in the last ten games, adjusted for opponents | 15% |
-| PER | 15% | | |
-| Net rating of the team with minus without the player, pulled towards zero for players with few minutes | 10% | | |
+| Offense | Weight | Defense | Weight | Teams | Weight |
+|---|---|---|---|---|---|
+| Points per game beyond what a poor shooter, six points of true shooting below average, makes of the same shots | 25% | DBPM\* | 35% | Net rating adjusted for opponents | 50% |
+| Points plus 1.15 per assist, per game | 25% | Points opponents lose on shots with the player closest\* | 25% | Share of games won | 35% |
+| OBPM\* | 20% | Defensive Win Shares | 20% | Margin in the last ten games, adjusted for opponents | 15% |
+| Offensive Win Shares | 15% | Points the team allows without minus with the player\* | 20% | | |
+| Points the team scores with minus without the player\* | 15% | | | | |
 
-The method and weights are this project's own judgement. Changing every weight by up to half moves
-the leading players only a place or two. The API calculates the rating when it reads the data, so it
-is not in the database. In the first 15 games of a season the ratings stay closer to 50. Only players who play enough to be ranked get one.
+\* pulled towards average for players with few minutes.
+
+The method and weights are this project's own judgement. The API calculates the ratings when it reads
+the data, so they are not in the database. In the first 15 games of a season they stay closer to 50.
+Only players who play enough to be ranked get them.
 
 ### Website
 
@@ -178,11 +181,11 @@ to the API and answer every other unknown address with `index.html`.
 | `/leaders/players`, `/leaders/teams` | The five best in twelve stats |
 | `/compare/players?ids=1,2`, `/compare/teams?ids=1,2` | Up to four side by side, with the best number in each row marked |
 | `/glossary` | Every stat in plain words |
-| `/ratings` | How the overall rating and the tiers work |
+| `/ratings` | How the ratings and the tiers work |
 | `/standings`, `/games` | Both conferences, and a week of games |
 
-The badge next to a player or team comes from their overall rating: S+ from 85, S from 75, A from 60,
-B from 40, C from 20 and D below. There is no fixed number of places in a tier. The colours of single
+The badge next to a player or team comes from their overall rating: S+ from 90, S from 80, A from 65,
+B from 50, C from 35 and D below, so that S and S+ stay rare. There is no fixed number of places in a tier. The colours of single
 stats are percentiles instead: S+ is the top 3%, S the top 10%, A the top 30%, B the top 60%, C the
 top 85% and D the rest.
 
@@ -232,7 +235,7 @@ failed, incomplete or outdated datasets. It exits with code 1 if the data has er
 | `backend/nbastats/calc/` | The formulas, without database access |
 | `backend/nbastats/api.py` | The API |
 | `backend/nbastats/nicknames.py` | Nicknames of teams and players, for the search |
-| `backend/nbastats/rating.py` | The overall rating of players and teams |
+| `backend/nbastats/rating.py` | The ratings of players and teams |
 | `backend/nbastats/validate.py` | Data checks |
 | `backend/check.py` | Runs all code checks, also for the website |
 | `backend/tests/` | Tests |
