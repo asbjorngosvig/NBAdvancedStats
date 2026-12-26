@@ -142,9 +142,16 @@ it("opens what is searched for when Enter is pressed before the answer is there"
 
 it("does not open anything when the text was changed after Enter", async () => {
   open("/standings")
-  await userEvent.type(screen.getByRole("combobox"), "ann{Enter}x")
-  expect(await screen.findByText(/called “annx”/)).toBeTruthy()
+  const search = screen.getByRole("combobox")
+  await userEvent.click(search)
+  // All at once, because an answer that arrives before the change does open the player.
+  fireEvent.change(search, { target: { value: "ann" } })
+  fireEvent.keyDown(search, { key: "Enter" })
+  fireEvent.change(search, { target: { value: "bo" } })
+  await screen.findByRole("option", { name: /Bo Berg/ })
+  await new Promise((done) => setTimeout(done, 100)) // it would open right after it is shown
   expect(address).toBe("/standings")
+  expect(screen.getByRole("option", { name: /Bo Berg/ })).toBeTruthy()
 })
 
 it.each(["steals", "Win Shares", "usage", "true shooting", "tier", "net rating", "blocks", "PPP", "games behind", "+/−"])("finds %s in the glossary", async (text) => {
