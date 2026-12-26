@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { expect, it } from "vitest"
+import { OTHER_STATS } from "../lib/names"
 import { glossary } from "../pages/GlossaryPage"
 import { fake, address, today, open, names, cells, label, gamesBar } from "./site"
 
@@ -153,7 +154,7 @@ it("gives no place in the table to players who are not ranked", async () => {
 it("explains every stat of the tables, and finds one", async () => {
   open("/glossary")
   const all = (await screen.findAllByRole("term")).length
-  expect(all).toBe(glossary("players").concat(glossary("teams")).flatMap((c) => c.stats).length)
+  expect(all).toBe(glossary("players").concat(glossary("teams")).flatMap((c) => c.stats).length + OTHER_STATS.length)
   await userEvent.type(screen.getByLabelText("Find a stat"), "vorp")
   expect(screen.getAllByRole("term").map((t) => t.textContent)).toEqual(["VORP"])
   await userEvent.type(screen.getByLabelText("Find a stat"), "x")
