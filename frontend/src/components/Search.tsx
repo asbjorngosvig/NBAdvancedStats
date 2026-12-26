@@ -3,7 +3,7 @@ import { useNavigate } from "react-router"
 import { useApi, type Kind } from "../lib/api"
 import { TeamMark } from "./TeamMark"
 
-type Found = { id: number; name: string; team: string | null; position?: string | null }
+type Found = { id: number; name: string; team: string | null; position?: string | null; nickname?: boolean }
 
 /** Goes to the page of what is found, or with `onPick` hands it over instead. `kind` limits it to players or teams. */
 export function Search({ big = false, kind, label = "Search for a player or team", onPick, exclude = [] }: {
@@ -18,8 +18,10 @@ export function Search({ big = false, kind, label = "Search for a player or team
   const hurried = useRef(false) // Enter was pressed before the answer was there
   const navigate = useNavigate()
   const { data } = useApi<{ players: Found[]; teams: Found[] }>(query ? `/search?q=${encodeURIComponent(query)}&limit=6` : null)
-  const results = data ? [...(kind === "players" ? [] : data.teams.map((t) => ({ ...t, to: `/teams/${t.id}` }))),
-    ...(kind === "teams" ? [] : data.players.map((p) => ({ ...p, to: `/players/${p.id}` })))].filter((r) => !exclude.includes(r.id)) : []
+  const found = data ? [...(kind === "players" ? [] : data.teams.map((t) => ({ ...t, to: `/teams/${t.id}` }))),
+    ...(kind === "teams" ? [] : data.players.map((p) => ({ ...p, to: `/players/${p.id}` })))] : []
+  // Teams come first, but not before a player who is called exactly this.
+  const results = found.filter((r) => !exclude.includes(r.id)).sort((a, b) => Number(!!b.nickname) - Number(!!a.nickname))
 
   useEffect(() => {
     const timer = setTimeout(() => { setQuery(text.trim().slice(0, 50)); setActive(0) }, 150)
@@ -77,7 +79,7 @@ export function Search({ big = false, kind, label = "Search for a player or team
               <span className="flex shrink-0 gap-2 text-soft">{r.position}<TeamMark team={r.team} className="text-ink" /></span>
             </li>
           ))}
-          {!results.length && <li className="px-3 py-2 text-soft">No {kind === "players" ? "player" : kind === "teams" ? "team" : "player or team"} called “{query}”</li>}
+          {!results.length && <li className="px-3 py-2 text-soft">{found.length ? "Already added" : <>No {kind === "players" ? "player" : kind === "teams" ? "team" : "player or team"} called “{query}”</>}</li>}
         </ul>
       )}
     </div>

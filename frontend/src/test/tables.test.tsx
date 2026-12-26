@@ -169,3 +169,10 @@ it("finds nicknames and typing mistakes in the name filter too", async () => {
   await userEvent.type(screen.getByLabelText("Filter by name"), "zz")
   expect(await screen.findByText(/Nobody matches/)).toBeTruthy()
 })
+
+it("shows a team's players when the filter is the nickname of a team", async () => {
+  open("/players")
+  await waitFor(() => expect(names()).toHaveLength(2))
+  await userEvent.type(screen.getByLabelText("Filter by name"), "twos")
+  await waitFor(() => expect(names()).toEqual(["Bo Berg"]))
+})

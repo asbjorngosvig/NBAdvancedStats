@@ -358,17 +358,18 @@ def find(season: Season, words: list[str], same) -> tuple[list[dict], list[dict]
         return bool(words) and all(any(same(p, w) for p in parts) for w in words)
 
     def nickname(*names):
-        return set(words) <= set(plain(" ".join(n for n in names if n)).split())
+        return bool(words) and set(words) <= set(plain(" ".join(n for n in names if n)).split())
 
     minutes = {p["PLAYER_ID"]: p["MIN"] for p in season.table("calc_player")}
-    players = [{"id": p["PERSON_ID"], "name": full_name(p), "team": p["TEAM_ABBREVIATION"], "position": p["POSITION"]}
+    players = [{"id": p["PERSON_ID"], "name": full_name(p), "team": p["TEAM_ABBREVIATION"], "position": p["POSITION"],
+                "nickname": nickname(nicknames.PLAYERS.get(plain(full_name(p))))}
                for p in season.table("players") if matches(full_name(p), nicknames.PLAYERS.get(plain(full_name(p))))]
-    players.sort(key=lambda p: (not nickname(nicknames.PLAYERS.get(plain(p["name"]))),
-                                -minutes.get(p["id"], 0), p["name"]))
-    teams = [{"id": t["TEAM_ID"], "name": t["TEAM_NAME"], "team": t["TEAM_ABBREVIATION"]}
+    players.sort(key=lambda p: (not p["nickname"], -minutes.get(p["id"], 0), p["name"]))
+    teams = [{"id": t["TEAM_ID"], "name": t["TEAM_NAME"], "team": t["TEAM_ABBREVIATION"],
+              "nickname": nickname(t["TEAM_ABBREVIATION"], nicknames.TEAMS.get(t["TEAM_ABBREVIATION"]))}
              for t in season.table("calc_team")
              if matches(t["TEAM_NAME"], t["TEAM_ABBREVIATION"], nicknames.TEAMS.get(t["TEAM_ABBREVIATION"]))]
-    teams.sort(key=lambda t: not nickname(t["team"], nicknames.TEAMS.get(t["team"])))
+    teams.sort(key=lambda t: not t["nickname"])
     return teams, players
 
 

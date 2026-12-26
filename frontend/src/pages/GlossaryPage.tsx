@@ -5,7 +5,7 @@ import type { Kind } from "../lib/api"
 import { FULL_NAMES, OTHER_STATS } from "../lib/names"
 import { CATEGORIES } from "../lib/stats"
 
-const words = (text: string) => text.toLowerCase().split(/[\s,.()-]+/).filter(Boolean)
+const words = (text: string) => text.toLowerCase().split(/[\s,.()/-]+/).filter(Boolean)
 /** Every word has to start a word of the stat. "Steals" also finds "steal". */
 export function describes(text: string, ...stat: (string | undefined)[]): boolean {
   const known = words(stat.join(" "))

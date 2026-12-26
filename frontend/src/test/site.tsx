@@ -1,6 +1,6 @@
 // The whole website with a made-up API, shared by the tests of the pages.
-import { cleanup, configure, render, screen, within } from "@testing-library/react"
-import { MemoryRouter, useLocation } from "react-router"
+import { act, cleanup, configure, render, screen, within } from "@testing-library/react"
+import { MemoryRouter, useLocation, useNavigate } from "react-router"
 import { afterEach, beforeAll, beforeEach, vi } from "vitest"
 import { App } from "../App"
 import { clearAnswers, type Game } from "../lib/api"
@@ -47,12 +47,14 @@ function answer(url: string): unknown {
       return { ...season, rows: [{ ...side(1), NETRTG: 4.2, DRTG: 115, W: 9 }, { ...side(2), NETRTG: -3, DRTG: 105, W: 6 }] }
     case "/api/standings": return { rows: ["East", "West"].map((conference, i) => ({ ...side(i + 1), conference, division: "D",
       conference_rank: 1, record: "9-6", home: "5-2", road: "4-4", last_10: "6-4", streak: "W 2", games_back: 0 })) }
-    case "/api/search": return { teams: [], players: PLAYERS.filter((p) => p.name.toLowerCase().includes(q.get("q")!) || (p.id === 11 && q.get("q") === "annie")) }
+    case "/api/search": if (q.get("q") === "king") return { teams: [{ ...side(2), nickname: false }], players: [{ ...PLAYERS[0], nickname: true }] }
+      if (q.get("q") === "twos") return { teams: [{ ...side(2), nickname: true }], players: [] }
+      return { teams: [], players: PLAYERS.filter((p) => p.name.toLowerCase().includes(q.get("q")!) || (p.id === 11 && q.get("q") === "annie")) }
     case "/api/players/11": return { ...PLAYERS[0], teams_this_season: ["T3", "T1"], age: 25, number: "7", height: "6-8", weight: "230",
       college: "None", country: "Denmark", qualified: true, draft: { year: 2020, round: 1, pick: 3 },
       stats: { GP: stat(30, 60), PTS_PG: stat(20, 97), TOV_PG: stat(3, 3), BPM: stat(5, null), RATING: stat(91.6, 98), FG3_PCT: stat(0.4, 70), BLK_PG: stat(1, null) } }
     case "/api/players/12": return { ...PLAYERS[1], teams_this_season: ["T2"], stats: { GP: stat(17, 20), PTS_PG: stat(30, 99), TOV_PG: stat(1, 100), BPM: stat(5, 60), FG3_PCT: stat(0.35, 40) } }
-    case "/api/players/13": return { ...PLAYERS[1], id: 13, name: "Cy Dahl", teams_this_season: ["T2"], stats: { FG3_PCT: stat(1, null), BLK_PG: stat(2, null) } }
+    case "/api/players/13": return { ...PLAYERS[1], id: 13, name: "Cy Dahl", teams_this_season: ["T2"], qualified: false, stats: { FG3_PCT: stat(1, null), BLK_PG: stat(2, null) } }
     case "/api/teams/2": return { ...side(2), standing: null, stats: { W: stat(6, 20), NETRTG: stat(-3, 20) } }
     case "/api/teams/1": return { ...side(1), standing: { conference: "East", conference_rank: 2, record: "9-6", home: "5-2", road: "4-4", last_10: "6-4", streak: "W 2" },
       stats: { W: stat(9, 80), NETRTG: stat(4.2, 80) } }
@@ -75,11 +77,15 @@ function answer(url: string): unknown {
 /** The page shown now. */
 export let address = ""
 function Address() {
+  const navigate = useNavigate()
+  back = () => act(() => { void navigate(-1) })
   const { pathname, search } = useLocation()
   address = pathname + search
   return null
 }
 export const open = (path: string) => render(<MemoryRouter initialEntries={[path]}><App /><Address /></MemoryRouter>)
+/** The back button of the browser. */
+export let back = () => {}
 export const names = () => within(screen.getByRole("region", { name: /stats$/ })).getAllByRole("rowheader").map((r) => within(r).getByRole("link").textContent)
 export const cells = (name: RegExp) => within(screen.getByRole("row", { name })).getAllByRole("cell").map((c) => c.textContent)
 

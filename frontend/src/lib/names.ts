@@ -36,5 +36,5 @@ export const OTHER_STATS: { label: string; name?: string; title: string }[] = [
   { label: "Poss", name: "Possessions", title: "Possessions per game that ended with a kind of play" },
   { label: "Share%", title: "Share of all shots or possessions that were of this kind" },
   { label: "GB", name: "Games behind", title: "Wins the team is behind the first of its conference" },
-  { label: "L10", name: "Last ten", title: "Won and lost among the last ten games" },
+  { label: "L10", name: "Last 10 games", title: "Won and lost among the last ten games" },
 ]

@@ -34,7 +34,7 @@ export default function PlayerPage() {
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
           {player.team && <TeamMark team={player.team} id={player.team_id}/>}
           {describe(player).map((part) => <span key={part}>{part}</span>)}
-          <span>{format(player.stats.GP?.value, "whole")} {player.stats.GP?.value === 1 ? "game" : "games"}, {format(player.stats.MIN_PG?.value, "one")} minutes per game</span>
+          <span>{player.stats.GP?.value ? `${player.stats.GP.value} ${player.stats.GP.value === 1 ? "game" : "games"}, ${format(player.stats.MIN_PG?.value, "one")} minutes per game` : "No games this season"}</span>
           {earlier.length > 0 && <span>Also played for {earlier.join(", ")} this season</span>}
         </p>} />
       <Headline kind="players" stats={player.stats} />

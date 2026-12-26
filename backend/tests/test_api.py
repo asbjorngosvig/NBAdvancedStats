@@ -103,9 +103,11 @@ def test_search_puts_an_exact_nickname_first(get, con):
     edit(con, "UPDATE players SET PLAYER_FIRST_NAME = 'Anthony', PLAYER_LAST_NAME = 'Davis' WHERE PERSON_ID = 104")
     edit(con, "UPDATE players SET PLAYER_FIRST_NAME = 'Adam' WHERE PERSON_ID IN (103, 105)")
     assert [p["id"] for p in get("/search", q="ad")["players"]] == [104, 105, 103]
+    assert [p["nickname"] for p in get("/search", q="ad")["players"]] == [True, False, False]
     edit(con, "UPDATE calc_team SET TEAM_ABBREVIATION = 'LAL' WHERE TEAM_ID = 3")
     edit(con, "UPDATE calc_team SET TEAM_NAME = 'Lakeside' WHERE TEAM_ID = 1")
     assert [t["id"] for t in get("/search", q="la")["teams"]] == [3, 1]
+    assert [t["nickname"] for t in get("/search", q="la")["teams"]] == [True, False]
 
 
 def test_nicknames_are_written_like_searches():
