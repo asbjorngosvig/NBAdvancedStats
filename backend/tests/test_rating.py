@@ -47,8 +47,8 @@ def test_ratings_spread_out_during_the_first_games():
 
 
 def test_creation_by_hand():
-    # 25 points, 10 assists and 4 turnovers per game: 25 + 11.5 - 4.
-    assert rating.creation({"PTS": 500, "AST": 200, "TOV": 80, "GP": 20}) == pytest.approx(32.5)
+    # 25 points and 10 assists per game: 25 + 11.5. Turnovers do not matter.
+    assert rating.creation({"PTS": 500, "AST": 200, "TOV": 80, "GP": 20}) == pytest.approx(36.5)
 
 
 def test_scoring_by_hand():
@@ -88,7 +88,7 @@ def test_final_numbers_by_hand():
     assert rating.team_ratings(teams, game(1, 2, 110, 1, 100)) == {1: 26.9, 2: 73.1}  # tanh(1/2) = 0.4621
 
 
-@pytest.mark.parametrize("better", [{"OBPM": 5.0}, {"OWS": 2.0}, {"PTS": 200}, {"AST": 80}, {"TOV": 1}, {"FGA": 60}])
+@pytest.mark.parametrize("better", [{"OBPM": 5.0}, {"OWS": 2.0}, {"PTS": 200}, {"AST": 80}, {"FGA": 60}])
 def test_every_part_counts_for_offense_and_leaves_defense_alone(better):
     result = rating.player_ratings([player(1), player(2, **better)], [], [])
     assert result[2]["OFFENSE_RATING"] > 50 > result[1]["OFFENSE_RATING"]

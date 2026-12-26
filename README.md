@@ -149,7 +149,7 @@ average is measured in standard deviations, and these are added with a weight:
 | Offense | Weight | Defense | Weight | Teams | Weight |
 |---|---|---|---|---|---|
 | Points per game beyond what a poor shooter, six points of true shooting below average, makes of the same shots | 25% | DBPM\* | 35% | Net rating adjusted for opponents | 50% |
-| Points plus 1.15 per assist minus turnovers, per game | 25% | Points opponents lose on shots with the player closest\* | 25% | Share of games won | 35% |
+| Points plus 1.15 per assist, per game | 25% | Points opponents lose on shots with the player closest\* | 25% | Share of games won | 35% |
 | OBPM\* | 20% | Defensive Win Shares | 20% | Margin in the last ten games, adjusted for opponents | 15% |
 | Offensive Win Shares | 15% | Points the team allows without minus with the player\* | 20% | | |
 | Points the team scores with minus without the player\* | 15% | | | | |

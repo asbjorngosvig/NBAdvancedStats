@@ -5,7 +5,7 @@ import { TIERS } from "../lib/tiers"
 export const PARTS: { name: string; intro: string; parts: [number, string, string][] }[] = [
   { name: "Offense", intro: "For players. A good offensive player creates a lot, and does it efficiently.", parts: [
     [25, "Scoring", "Points per game beyond what a poor shooter would make of the same shots. Taking many shots only helps if enough of them go in, so it joins usage and true shooting in one number."],
-    [25, "Role", "Points scored plus a bit more than one for each assist, minus turnovers, per game. It rewards those who carry an offense."],
+    [25, "Role", "Points scored plus a bit more than one for each assist, per game. It rewards those who carry an offense. Turnovers follow from having the ball, so they only count in the next two parts."],
     [20, "Impact while playing", "Offensive Box Plus/Minus. It counts less for players with few minutes, whose numbers are less certain."],
     [15, "Value over the season", "Offensive Win Shares. They grow with every game, so being available counts too."],
     [15, "Team with and without", "How much more the team scores with the player on the court. It is pulled towards zero for players with few minutes."]] },

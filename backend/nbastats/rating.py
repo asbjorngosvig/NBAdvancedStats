@@ -78,8 +78,11 @@ def most_games(rows: list[dict]) -> int:
 
 
 def creation(player: dict) -> float:
-    """An assist is worth about 2.3 points, and half of that is credited to the passer."""
-    return (player["PTS"] + 1.15 * player["AST"] - player["TOV"]) / player["GP"]
+    """An assist is worth about 2.3 points, and half of that is credited to the passer.
+
+    Turnovers are left out: they mostly follow from having the ball, and OBPM and Win Shares already count them.
+    """
+    return (player["PTS"] + 1.15 * player["AST"]) / player["GP"]
 
 
 def scoring(players: list[dict]) -> list[float | None]:
