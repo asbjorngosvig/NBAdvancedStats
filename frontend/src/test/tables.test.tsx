@@ -174,6 +174,6 @@ it("sorts the player overview by the overall rating, next to offense and defense
   open("/players?all=1")
   await waitFor(() => expect(names()).toHaveLength(2))
   expect(names()[0]).toBe("Ann Čapek")
-  expect(screen.getByRole("button", { name: /^Rating/ }).closest("th")!.getAttribute("aria-sort")).toBe("descending")
+  expect(screen.getByRole("button", { name: /^RTG/ }).closest("th")!.getAttribute("aria-sort")).toBe("descending")
   expect(cells(/Ann/).slice(1, 4)).toEqual(["92", "95", "84"])
 })

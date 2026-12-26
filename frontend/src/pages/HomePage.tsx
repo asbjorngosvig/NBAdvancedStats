@@ -73,7 +73,7 @@ function BestTeams() {
   const loaded = useApi<Table>(`/teams?columns=${RATING}&sort=${RATING}&limit=5`)
   return (
     <Card title="Best teams" to={`/teams?view=overview&sort=${RATING}`} edge="var(--tier-s)" loaded={loaded}>
-      {caption("Team", "Rating", titleOf("teams", RATING))}
+      {caption("Team", "RTG", titleOf("teams", RATING))}
       <ol>{loaded.data?.rows.map((r) => <Line key={r.id} kind="teams" row={r} value={format(r[RATING], "whole")} />)}</ol>
     </Card>
   )

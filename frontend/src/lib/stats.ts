@@ -29,11 +29,11 @@ const from = (group: string) => (stat: string, label: string, title: string, for
   col(stat, label, title, format, { group, ...extra })
 
 const PTS = box("PTS", "PTS", "Points scored")
-const RATING = col("RATING", "Rating", "Overall, from 0 to 100. Combines adjusted net rating, record and the last ten games", "whole")
+const RATING = col("RATING", "RTG", "Overall, from 0 to 100. Combines adjusted net rating, record and the last ten games", "whole")
 const RATINGS = [
-  col("RATING", "Rating", "Overall, from 0 to 100. Combines the offense and defense ratings", "whole"),
-  col("OFFENSE_RATING", "Offense", "From 0 to 100. Combines scoring, efficiency, assists, OBPM, OWS and on/off", "whole"),
-  col("DEFENSE_RATING", "Defense", "From 0 to 100. Combines defended shots, DBPM, DWS and points allowed on/off", "whole"),
+  col("RATING", "RTG", "Overall, from 0 to 100. Combines the offense and defense ratings", "whole"),
+  col("OFFENSE_RATING", "OFF", "From 0 to 100. Combines scoring, efficiency, assists, OBPM, OWS and on/off", "whole"),
+  col("DEFENSE_RATING", "DEF", "From 0 to 100. Combines defended shots, DBPM, DWS and points allowed on/off", "whole"),
 ]
 const TS = col("TS_PCT", "TS%", "Scoring efficiency, counting twos, threes and free throws", "share")
 const EFG = col("EFG_PCT", "eFG%", "Share of shots made, with threes counting 1.5 times", "share")
