@@ -108,6 +108,16 @@ it("keeps the numbers chosen among the leaders in the link to the full list", as
   expect(within(points).getByRole("link", { name: /Full list/ }).getAttribute("href")).toBe("/players?view=overview&sort=PTS&mode=36")
 })
 
+it("hides players who can't win awards among the leaders, also in the full list", async () => {
+  open("/leaders/players")
+  const points = () => screen.getByRole("region", { name: "Points" })
+  await waitFor(() => expect(within(points()).getAllByRole("link")[0].textContent).toContain("Bo Berg"))
+  await userEvent.click(screen.getByLabelText("Award eligible only"))
+  await waitFor(() => expect(within(points()).getAllByRole("link")[0].textContent).toContain("Ann Čapek"))
+  expect(address).toBe("/leaders/players?awards=1")
+  expect(within(points()).getByRole("link", { name: /Full list/ }).getAttribute("href")).toBe("/players?view=overview&sort=PTS&awards=1")
+})
+
 it("shows both conferences", async () => {
   open("/standings")
   const east = await screen.findByRole("region", { name: "Eastern Conference standings" })

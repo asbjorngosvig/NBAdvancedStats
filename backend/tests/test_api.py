@@ -228,6 +228,20 @@ def test_filters(get):
     assert [r["id"] for r in hustle][:2] == [101, 103]
 
 
+def test_only_players_who_can_win_awards(get, con):
+    everyone = {r["id"] for r in get("/players")["rows"]}
+    edit(con, "UPDATE player_games SET MIN = 30")
+    assert {r["id"] for r in get("/players", award_eligible_only=True)["rows"]} == everyone
+    # Too short to count, and two games more than are allowed.
+    edit(con, "UPDATE player_games SET MIN = 14 WHERE PLAYER_ID = 102",
+         "UPDATE player_games SET MIN = 19 WHERE PLAYER_ID = 101")
+    assert everyone - {r["id"] for r in get("/players", award_eligible_only=True)["rows"]} == {101, 102}
+    assert {r["id"] for r in get("/players")["rows"]} == everyone
+    hustle = get("/players", group="hustle", award_eligible_only=True)["rows"]
+    assert {101, 102}.isdisjoint(r["id"] for r in hustle) and hustle
+    assert len(get("/teams", award_eligible_only=True)["rows"]) == 4  # not for teams
+
+
 def test_overall_rating(get, con):
     players = get("/players", columns="RATING", sort="RATING", percentiles=True)["rows"]
     rated = [r["RATING"] for r in players if r["RATING"] is not None]

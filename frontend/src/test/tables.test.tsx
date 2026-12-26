@@ -136,6 +136,26 @@ it("filters by the full team name, keeps the filter in the address, and finds no
   expect(screen.getByText(/Nobody matches/).textContent).not.toContain("Regulars only") // it is already off
 })
 
+it("hides players who can't win awards, and keeps that in the address", async () => {
+  open("/players?view=impact")
+  await waitFor(() => expect(names()).toHaveLength(2))
+  const toggle = screen.getByLabelText("Award eligible only") as HTMLInputElement
+  expect(toggle.checked).toBe(false)
+  await userEvent.click(toggle)
+  await waitFor(() => expect(names()).toEqual(["Ann Čapek"]))
+  expect(address).toBe("/players?view=impact&awards=1")
+  await userEvent.click(toggle)
+  await waitFor(() => expect(names()).toHaveLength(2))
+  expect(address).toBe("/players?view=impact")
+})
+
+it("has no awards toggle for teams", async () => {
+  open("/teams?awards=1")
+  await waitFor(() => expect(names()).toHaveLength(2))
+  expect(screen.queryByLabelText("Award eligible only")).toBeNull()
+  expect(fake.asked.join()).not.toContain("award_eligible_only")
+})
+
 it("empties the name filter when the menu is used", async () => {
   open("/players?q=berg&mode=36")
   await waitFor(() => expect(names()).toEqual(["Bo Berg"]))

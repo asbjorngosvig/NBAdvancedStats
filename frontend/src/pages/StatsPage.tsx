@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { Link } from "react-router"
+import { AwardsToggle } from "../components/AwardsToggle"
 import { Choices } from "../components/Choices"
 import { Failed, Loading, PageHead, usePageTitle } from "../components/Page"
 import { join, StatsTable } from "../components/StatsTable"
@@ -22,7 +23,7 @@ export function StatsPage({ kind }: { kind: Kind }) {
   // Everything that changes the table is in the address, so a view can be shared.
   const category = CATEGORIES[kind].find((c) => c.id === params.get("view")) ?? CATEGORIES[kind][0]
   const mode = MODES_FOR[kind].find((m) => m === params.get("mode")) ?? "game"
-  const team = params.get("team") ?? "", position = params.get("position") ?? "", everyone = params.get("all") === "1"
+  const team = params.get("team") ?? "", position = params.get("position") ?? "", everyone = params.get("all") === "1", awards = params.get("awards") === "1"
   const sorted = columnsOf(category).find((c) => c.stat === params.get("sort")) ?? columnsOf(category).find((c) => c.stat === category.sort)!
   const order = params.get("order")
   const sorting = [{ id: sorted.stat, desc: order ? order === "desc" : !sorted.low }]
@@ -34,6 +35,7 @@ export function StatsPage({ kind }: { kind: Kind }) {
 
   const filters = new URLSearchParams({ percentiles: "true" })
   if (isPlayers && !everyone) filters.set("qualified", "true")
+  if (isPlayers && awards) filters.set("award_eligible_only", "true")
   if (/^\d+$/.test(team)) filters.set("team_id", team)
   if (/^[GFC]$/.test(position)) filters.set("position", position)
   const needed: Record<string, string[]> = groupsNeeded(category, mode)
@@ -109,6 +111,7 @@ export function StatsPage({ kind }: { kind: Kind }) {
             <input type="checkbox" className="size-4 accent-(--accent)" checked={!everyone} onChange={(e) => set({ all: e.target.checked ? null : "1" })} />
             Regulars only
           </label>
+          <AwardsToggle on={awards} change={(value) => set({ awards: value })} />
         </>}
         <label className="flex items-center gap-2 px-1">
           <input type="checkbox" className="size-4 accent-(--accent)" checked={numbers} onChange={(e) => setNumbers(e.target.checked)} />
