@@ -2,7 +2,7 @@ import { cleanup, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { expect, it } from "vitest"
 import { shortNames } from "../pages/ComparePage"
-import { fake, address, open } from "./site"
+import { fake, address, back, open } from "./site"
 
 const compared = (label: string) => within(screen.getByRole("rowheader", { name: label }).parentElement!).getAllByRole("cell").map((c) => c.textContent)
 
@@ -40,7 +40,7 @@ it("adds a player once, and leaves the shortcuts to the main search", async () =
   await userEvent.keyboard("{Control>}k{/Control}")
   expect(document.activeElement).toBe(screen.getByRole("combobox", { name: "Search for a player or team" }))
   await userEvent.type(screen.getByRole("combobox", { name: "Add a player" }), "ann")
-  expect(await screen.findByText("No player called “ann”")).toBeTruthy() // or anyone who is not here yet
+  expect(await screen.findByText("Already added")).toBeTruthy()
   expect(address).toBe("/compare/players?ids=11")
 })
 
@@ -57,6 +57,8 @@ it("compares teams", async () => {
   open("/compare/teams?ids=1,2")
   await screen.findByRole("table", { name: "Comparison" })
   expect(compared("NET")).toEqual(["+4.2 best", "−3.0"])
+  const bars = (label: string) => screen.getByRole("rowheader", { name: label }).parentElement!.querySelectorAll(".rounded-full").length
+  expect([bars("NET") > 0, bars("W")]).toEqual([true, 0])
   expect(compared("W")).toEqual(["9", "6"]) // a record is there to show how much to trust the rest
 })
 
@@ -90,4 +92,14 @@ it("shows how much the compared have played, without calling more playing time b
   open("/compare/players?ids=11,12")
   const row = (await screen.findByRole("rowheader", { name: "GP" })).closest<HTMLElement>("[role=row]")!
   expect(within(row).getAllByRole("cell").map((c) => c.textContent)).toEqual(["30", "17"])
+})
+
+it("undoes the last added with the back button", async () => {
+  open("/compare/players?ids=11")
+  await screen.findByRole("region", { name: "Ann Čapek" })
+  await userEvent.type(screen.getByRole("combobox", { name: "Add a player" }), "bo")
+  await userEvent.click(await screen.findByRole("option", { name: /Bo Berg/ }))
+  expect(address).toBe("/compare/players?ids=11%2C12")
+  back()
+  expect(address).toBe("/compare/players?ids=11")
 })

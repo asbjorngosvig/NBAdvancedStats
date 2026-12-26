@@ -170,6 +170,13 @@ it("finds nicknames and typing mistakes in the name filter too", async () => {
   expect(await screen.findByText(/Nobody matches/)).toBeTruthy()
 })
 
+it("shows a team's players when the filter is the nickname of a team", async () => {
+  open("/players")
+  await waitFor(() => expect(names()).toHaveLength(2))
+  await userEvent.type(screen.getByLabelText("Filter by name"), "twos")
+  await waitFor(() => expect(names()).toEqual(["Bo Berg"]))
+})
+
 it("sorts the player overview by the overall rating, next to offense and defense", async () => {
   open("/players?all=1")
   await waitFor(() => expect(names()).toHaveLength(2))

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react"
+import { fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { expect, it } from "vitest"
 import { fake, address, open, cells } from "./site"
@@ -161,4 +161,32 @@ it("shows the plain stat when its everyday name is searched for, and which way i
   await userEvent.clear(screen.getByLabelText("Find a stat"))
   await userEvent.type(screen.getByLabelText("Find a stat"), "turnovers per")
   expect(screen.getAllByText(/Low is good/).length).toBeGreaterThan(0)
+})
+
+it("opens what is typed now, not what was found before", async () => {
+  open("/standings")
+  const search = screen.getByRole("combobox")
+  await userEvent.type(search, "ann")
+  await screen.findByRole("option", { name: /Ann Čapek/ })
+  fireEvent.change(search, { target: { value: "bo" } })
+  fireEvent.keyDown(search, { key: "Enter" })
+  await waitFor(() => expect(address).toBe("/players/12"))
+})
+
+it("puts a player called exactly this before a team that only starts with it", async () => {
+  open("/standings")
+  await userEvent.type(screen.getByRole("combobox"), "king{Enter}")
+  await waitFor(() => expect(address).toBe("/players/11"))
+})
+
+it("says why a player has no rating, and that some have not played", async () => {
+  open("/players/13")
+  expect(await screen.findByText(/^No rating or percentiles yet/)).toBeTruthy()
+  expect(screen.getByText("No games this season")).toBeTruthy()
+})
+
+it.each([["plus minus", "+/−"], ["box plus minus", "BPM"], ["last 10", "L10"]])("finds %s in the glossary as %s", async (text, stat) => {
+  open("/glossary")
+  await userEvent.type(screen.getByLabelText("Find a stat"), text)
+  expect(screen.getAllByRole("term").map((t) => t.textContent)).toContain(stat)
 })

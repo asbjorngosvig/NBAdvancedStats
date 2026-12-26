@@ -165,8 +165,10 @@ it("does not go past the season in the calendar", async () => {
   await userEvent.click(gamesBar().getByRole("button", { name: /^Calendar/ }))
   const calendar = within(gamesBar().getByRole("dialog"))
   for (const [name, last] of [["Next month", "June"], ["Previous month", "September"]]) {
-    const button = calendar.getByRole<HTMLButtonElement>("button", { name })
-    for (let i = 0; i < 12 && !button.disabled; i++) await userEvent.click(button)
+    const button = calendar.getByRole("button", { name })
+    for (let i = 0; i < 12; i++) await userEvent.click(button)
+    expect(button.getAttribute("aria-disabled")).toBe("true")
+    expect(document.activeElement).toBe(button) // the keyboard keeps its place
     expect(calendar.getByText(new RegExp(`^${last} `))).toBeTruthy()
   }
 })

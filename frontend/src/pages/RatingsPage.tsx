@@ -9,7 +9,7 @@ export const PARTS: { name: string; intro: string; parts: [number, string, strin
     [20, "Impact while playing", "Offensive Box Plus/Minus. It counts less for players with few minutes, whose numbers are less certain."],
     [15, "Value over the season", "Offensive Win Shares. They grow with every game, so being available counts too."],
     [15, "Team with and without", "How much more the team scores with the player on the court. It is pulled towards zero for players with few minutes."]] },
-  { name: "Defense", intro: "For players. Defense leaves few traces in the box score, so half of this comes from other sources.", parts: [
+  { name: "Defense", intro: "For players. Defense leaves few traces in the box score, so almost half of this comes from other sources.", parts: [
     [35, "Impact while playing", "Defensive Box Plus/Minus, less for players with few minutes."],
     [25, "Shots defended", "How much worse opponents shoot than they usually do when this player is the closest defender, times the number of shots."],
     [20, "Value over the season", "Defensive Win Shares."],

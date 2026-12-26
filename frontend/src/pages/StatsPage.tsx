@@ -61,9 +61,11 @@ export function StatsPage({ kind }: { kind: Kind }) {
   const asked = name.trim(), guess = useApi<Record<Kind, { id: number }[]>>(
     data && plain(asked) && !exact.length && params.get("q") === asked ? `/search?q=${encodeURIComponent(asked.slice(0, 50))}&limit=20` : null)
   const rows = useMemo(() => {
-    const ids = guess.data?.[kind].map((g) => g.id)
-    return ids ? all.filter((r) => ids.includes(r.id)) : exact
-  }, [all, exact, guess.data, kind])
+    if (!guess.data) return exact
+    const ids = guess.data[kind].map((g) => g.id), teamIds = guess.data.teams.map((t) => t.id)
+    // Nobody with that name may mean a team: "sixers" among the players.
+    return all.filter((r) => ids.length ? ids.includes(r.id) : isPlayers && teamIds.includes(r.team_id as number))
+  }, [all, exact, guess.data, kind, isPlayers])
   // Only those who are ranked can be featured, so nobody is the best with a few lucky shots.
   const first = useMemo(() => {
     const stat = statName(sorted, mode), sign = sorting[0].desc ? -1 : 1

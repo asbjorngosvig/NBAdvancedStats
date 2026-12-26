@@ -29,13 +29,13 @@ export const FULL_NAMES: Record<string, string> = {
 
 /** Used in the smaller tables, on the pages of players and teams and in the standings. */
 export const OTHER_STATS: { label: string; name?: string; title: string }[] = [
-  { label: "On", title: "The team's net rating while the player is on the court" },
-  { label: "Off", title: "The team's net rating while the player is off the court" },
+  { label: "On", name: "On court", title: "The team's net rating while the player is on the court" },
+  { label: "Off", name: "Off court", title: "The team's net rating while the player is off the court" },
   { label: "Diff", name: "On/off difference", title: "How much better or worse the team is with the player on the court" },
   { label: "+/−", name: "Plus/minus", title: "Points won or lost by while on the court" },
   { label: "PPP", name: "Points per possession", title: "Points scored per possession with a kind of play" },
   { label: "Poss", name: "Possessions", title: "Possessions per game that ended with a kind of play" },
   { label: "Share%", title: "Share of all shots or possessions that were of this kind" },
   { label: "GB", name: "Games behind", title: "Wins the team is behind the first of its conference" },
-  { label: "L10", name: "Last ten", title: "Won and lost among the last ten games" },
+  { label: "L10", name: "Last 10 games", title: "Won and lost among the last ten games" },
 ]

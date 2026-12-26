@@ -104,6 +104,16 @@ def test_every_part_counts_for_defense_and_leaves_offense_alone(better, seen):
     assert result[1]["OFFENSE_RATING"] == result[2]["OFFENSE_RATING"] == 50
 
 
+def test_on_off_counts_for_the_right_half():
+    scores_more = [side(2, "On", 110, 100), side(2, "Off", 100, 100)]
+    allows_less = [side(2, "On", 100, 95), side(2, "Off", 100, 105)]
+    for rows, better, same in ((scores_more, "OFFENSE_RATING", "DEFENSE_RATING"),
+                               (allows_less, "DEFENSE_RATING", "OFFENSE_RATING")):
+        result = rating.player_ratings([player(1), player(2)], rows, [])
+        assert result[2][better] > 50 > result[1][better]
+        assert result[1][same] == result[2][same] == 50
+
+
 def test_equal_players_are_average():
     average = dict.fromkeys(rating.PLAYER_RATINGS, 50)
     assert rating.player_ratings([player(1), player(2)], [], []) == {1: average, 2: average}
