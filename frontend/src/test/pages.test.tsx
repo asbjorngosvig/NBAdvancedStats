@@ -89,7 +89,7 @@ it("gives the bars the colour of their tier", async () => {
   open("/players/11")
   await screen.findByRole("heading", { name: "Ann Čapek" }, { timeout: 5000 })
   const line = (title: RegExp) => screen.getAllByTitle(title).find((e) => e.tagName === "LI")!.querySelector<HTMLElement>(".grow-bar")!.style
-  expect([line(/^Points scored/).width, line(/^Points scored/).background]).toEqual(["97%", "var(--tier-z)"])
+  expect([line(/^Points scored/).width, line(/^Points scored/).background]).toEqual(["97%", "var(--tier-top)"])
   expect([line(/^Times the ball was lost/).width, line(/^Times the ball was lost/).background]).toEqual(["3%", "var(--tier-f)"])
 })
 

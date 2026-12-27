@@ -10,24 +10,24 @@ const ready = async (page: Page, path: string) => {
 }
 
 /** Text that is hard to read. The one exception, chosen by the owner of the site: the best numbers in light mode have the
- *  bright orange of the Z badge, which cannot reach the usual contrast of 4.5 on white. They are bold and need 3. */
+ *  bright orange of the S+ badge, which cannot reach the usual contrast of 4.5 on white. They are bold and need 3. */
 const unreadable = async (page: Page) => {
   const { violations } = await new AxeBuilder({ page }).withRules("color-contrast").analyze()
   const light = await page.evaluate(() => document.documentElement.dataset.theme === "light")
   return violations.flatMap((v) => v.nodes)
-    .filter((n) => !(light && n.html.includes("color: var(--text-z)") && n.any[0]?.data?.contrastRatio >= 3))
+    .filter((n) => !(light && n.html.includes("color: var(--text-top)") && n.any[0]?.data?.contrastRatio >= 3))
     .map((n) => `${n.target} ${n.any[0]?.message ?? ""}`)
 }
 
 test("only the best numbers in light mode may have less contrast, and not less than 3", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("theme", "light"))
   await ready(page, "/players")
-  const best = page.locator('td span[style*="--text-z"]').first()
+  const best = page.locator('td span[style*="--text-top"]').first()
   await expect(best).toBeVisible()
   expect(await unreadable(page)).toEqual([])
-  await best.evaluate((e) => e.style.setProperty("--text-z", "#f28500")) // 2.6
+  await best.evaluate((e) => e.style.setProperty("--text-top", "#f28500")) // 2.6
   expect(await unreadable(page)).toHaveLength(1)
-  await best.evaluate((e) => e.style.removeProperty("--text-z"))
+  await best.evaluate((e) => e.style.removeProperty("--text-top"))
   await page.locator('td span[style*="--text-a"]').first().evaluate((e) => { e.style.color = "#e87400" }) // the same orange
   expect(await unreadable(page)).toHaveLength(1)
 })

@@ -206,7 +206,7 @@ to the API and answer every other unknown address with `index.html`.
 | Address | Contents |
 |---|---|
 | `/` | Search, the five best players in overall, offensive and defensive rating, points, assists and rebounds, the best teams, and the top of the standings |
-| `/players`, `/teams` | Tables divided into categories, with tiers from Z to F. The address holds the category, sorting and filters, so a view can be shared |
+| `/players`, `/teams` | Tables divided into categories, with tiers from S+ to F. The address holds the category, sorting and filters, so a view can be shared |
 | `/players/{id}`, `/teams/{id}` | This season and the career of a player. Percentiles, games, shot zones, play types, on/off, and for teams lineups and players |
 | `/leaders/players`, `/leaders/teams` | The five best in twelve stats |
 | `/compare/players?ids=1,2`, `/compare/teams?ids=1,2` | Up to four side by side, with the best number in each row marked. Players with too few minutes also get bars |
@@ -214,9 +214,9 @@ to the API and answer every other unknown address with `index.html`.
 | `/ratings` | How the ratings and the tiers work |
 | `/standings`, `/schedule` | Both conferences, and a week of games with the top scorers of finished ones |
 
-The badge next to a player or team comes from their overall rating: Z from 97, S from 90, A from 70,
-B from 50, C from 40, D from 30 and F below, so that S is rare and Z very rare. There is no fixed number of
-places in a tier. The colours of single stats use the same limits on the percentile instead, so Z is the top
+The badge next to a player or team comes from their overall rating: S+ from 97, S from 90, A from 70,
+B from 50, C from 40, D from 30 and F below, so that S is rare and S+ very rare. There is no fixed number of
+places in a tier. The colours of single stats use the same limits on the percentile instead, so S+ is the top
 3%, S the top 10% and so on.
 
 Player and team pages show the next game of the team, with the day, time and channel.

@@ -12,7 +12,7 @@ export function TierBadge({ rating, size = "small" }: { rating: number | null | 
   if (!tier) return <span className="text-soft" title="No rating: too few minutes">–</span>
   return (
     <span title={`${tier.name} tier, overall rating ${Math.round(rating!)} of 100`}
-      style={{ background: tier.name === "Z" ? "var(--badge-z)" : tier.color, color: tier.from >= 40 ? "#14121f" : "var(--on-tier-d)", clipPath: "polygon(0 0, 100% 0, 100% 78%, 50% 100%, 0 78%)" }}
+      style={{ background: tier.name === "S+" ? "var(--badge-top)" : tier.color, color: tier.from >= 40 ? "#14121f" : "var(--on-tier-d)", clipPath: "polygon(0 0, 100% 0, 100% 78%, 50% 100%, 0 78%)" }}
       className={`inline-flex shrink-0 items-center justify-center rounded-t-[4px] pb-0.5 leading-none font-extrabold ${SIZES[size]}`}>
       {tier.name}
     </span>
@@ -51,7 +51,7 @@ export function RatingParts({ offense, defense }: { offense: Stat | undefined; d
 /** A number in the colour of its tier. The middle tiers are plain, so that good and bad ones stand out. */
 export function Rated({ percentile, tier = tierOf(percentile), children }: { percentile?: number | null; tier?: Tier; children: ReactNode }) {
   if (!tier) return <>{children}</>
-  return <span className={tier.from >= 70 ? "font-bold" : "font-medium"} style={{ color: tier.text, fontWeight: tier.name === "Z" ? "var(--weight-z)" : undefined }}>{children}</span>
+  return <span className={tier.from >= 70 ? "font-bold" : "font-medium"} style={{ color: tier.text, fontWeight: tier.name === "S+" ? "var(--weight-top)" : undefined }}>{children}</span>
 }
 
 /** What the colours of single stats mean. Numbers have other shades than bars, because they must be easy to read. */

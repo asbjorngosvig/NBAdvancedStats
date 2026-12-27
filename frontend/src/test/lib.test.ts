@@ -32,14 +32,14 @@ describe("numbers", () => {
 
 it("puts ratings and percentiles in tiers", () => {
   expect([100, 96.5, 96.4, 89.5, 89.4, 69.5, 69.4, 49.5, 49.4, 39.5, 39.4, 29.5, 29.4, 0].map((p) => tierOf(p)?.name))
-    .toEqual(["Z", "Z", "S", "S", "A", "A", "B", "B", "C", "C", "D", "D", "F", "F"])
+    .toEqual(["S+", "S+", "S", "S", "A", "A", "B", "B", "C", "C", "D", "D", "F", "F"])
   expect([tierOf(null), tierOf(undefined)]).toEqual([undefined, undefined])
 })
 
 it("colours a rating by its value, and other stats by their percentile", () => {
   expect(tierOfStat(RATING, 91, 98)?.name).toBe("S") // like the badge
   expect(tierOfStat("DEFENSE_RATING", 91, 98)?.name).toBe("S")
-  expect(tierOfStat("PTS", 91, 98)?.name).toBe("Z")
+  expect(tierOfStat("PTS", 91, 98)?.name).toBe("S+")
 })
 
 it("explains the ratings with the weights that are really used", () => {

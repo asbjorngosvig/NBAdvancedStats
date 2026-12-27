@@ -41,7 +41,7 @@ export function RatingsPage() {
         <section className="panel p-5">
           <h2>Overall rating and tiers</h2>
           <p className="mt-1 text-soft">A player's overall rating takes both offense and defense into account, with an edge to offense. Players are compared to everyone who plays at least 10 minutes per team game. The others get no rating.</p>
-          <p className="mt-3 text-soft">The badge next to a name comes from the overall rating. S is meant to be rare, and Z is for the truly exceptional. There is no fixed number of places in a tier, so at times nobody may be Z.</p>
+          <p className="mt-3 text-soft">The badge next to a name comes from the overall rating. S is meant to be rare, and S+ is for the truly exceptional. There is no fixed number of places in a tier, so at times nobody may be S+.</p>
           <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-2">
             {TIERS.map((t, i) => (
               <li key={t.name} className="flex items-center gap-2">
