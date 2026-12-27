@@ -228,7 +228,7 @@ also have a bar that scrolls to the stats, schedule, roster and game log. On the
 score sorts the players of that team by it.
 
 The bar at the top has a box for every game of a day, with the score or the start and the records. The arrows go
-a day back or forward, and the day opens a calendar. All days and times are in the visitor's own time zone, also in the game logs. The API has
+a day back or forward, and the day opens a calendar. All days and times are in the visitor's own time zone, also in the game logs, and times are shown with AM and PM. The API has
 American days, so the website asks for a day more at both ends and sorts the games into days itself.
 
 ## Testing

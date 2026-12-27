@@ -33,18 +33,18 @@ export function monthGrid(day: string): (string | null)[] {
 export const showDay = (day: string, options: Intl.DateTimeFormatOptions) =>
   utc(day).toLocaleDateString("en-US", { ...options, timeZone: "UTC" })
 
-/** The start of a game in the visitor's own time zone. */
-export const showTime = (start: string | null) =>
-  start ? new Date(start).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "Time TBD"
+/** The start of a game in the visitor's own time zone, with AM or PM for everyone. */
+export const showTime = (start: string | null, timeZone?: string) =>
+  start ? new Date(start).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone }) : "Time TBD"
 
 /** The day a game starts in the visitor's own time zone, which can be the day after the American one. `day` is for games without a time. */
 export function localDay(start: string | null, day: string, timeZone?: string): string {
   return start ? new Intl.DateTimeFormat("en-CA", { dateStyle: "short", timeZone }).format(new Date(start)) : day
 }
 
-/** The start of a game as seen from `day`, for example "19:00", or "Mon 1:00" when it is on another day. */
+/** The start of a game as seen from `day`, for example "7:00 PM", or "Mon 1:00 AM" when it is on another day. */
 export function showStart(start: string | null, day: string, timeZone?: string): string {
   const local = localDay(start, day, timeZone)
-  const time = start && timeZone ? new Date(start).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZone }) : showTime(start)
+  const time = showTime(start, timeZone)
   return local === day ? time : `${showDay(local, { weekday: "short" })} ${time}`
 }
