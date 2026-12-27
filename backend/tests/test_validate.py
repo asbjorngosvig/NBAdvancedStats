@@ -42,6 +42,10 @@ def con(tmp_path):
                   [[g, t, p, 25 if t % 2 else 20] for g in range(15) for t in (2 * g + 1, 2 * g + 2)
                    for p in (1, 2, 3, 4)], S, "All", {})
     db.set_status(c, "schedule", S, "All", row_count=16)
+    for t in range(1, 31):
+        db.save_slice(c, "injury_reports", ["GAME_DATE", "REPORTED_AT"], [["2026-12-01", "2026-12-01T23:00:00+00:00"]],
+                      S, "All", {"TEAM_ID": t})
+    db.set_status(c, "injuries", S, "All", row_count=0)
     db.set_status(c, calculate.STATUS, S, ST, 15)
     have = {"team_games": 30, "player_games": 60, "standings": 30, "team_base_totals": 30}
     for d in build_catalog(list(range(1, 31))):
@@ -134,7 +138,7 @@ def test_playoffs_need_no_standings_and_fewer_teams(con):
             con.execute(f"DELETE FROM calc_team{last} WHERE TEAM_ID > 16")
             con.execute(f"DELETE FROM calc_player{last} WHERE PLAYER_ID > 169")
         con.execute("UPDATE dataset_status SET games = 8")
-        con.execute("UPDATE dataset_status SET season_type = 'All' WHERE dataset = 'schedule'")
+        con.execute("UPDATE dataset_status SET season_type = 'All' WHERE dataset IN ('schedule', 'injuries')")
         for t, n in (("team_games", 16), ("player_games", 32), ("team_base_totals", 16)):
             con.execute("UPDATE dataset_status SET row_count = ? WHERE dataset = ?", (n, t))
     assert validate(con, S, "Playoffs") == ([], [])
@@ -159,3 +163,24 @@ def test_wrong_path_is_reported_and_creates_nothing(tmp_path, capsys):
 def test_missing_season_is_an_error(con, tmp_path, capsys):
     assert main(["--db", str(tmp_path / "t.sqlite"), "--season", "1990-91"]) == 1
     assert "no game logs" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("sql, message", [
+    ("DELETE FROM injury_reports WHERE TEAM_ID > 28", "injuries: 2 teams have played since"),
+    ("UPDATE injury_reports SET GAME_DATE = '2026-11-30' WHERE TEAM_ID = 1", "injuries: 1 teams have played since"),
+    ("DROP TABLE injury_reports", "injuries: 30 teams have played since"),
+    ("DELETE FROM dataset_status WHERE dataset = 'injuries'", "injuries: never downloaded"),
+    ("UPDATE dataset_status SET error = 'timeout' WHERE dataset = 'injuries'", "injuries: timeout")])
+def test_old_injury_reports_are_a_warning(con, sql, message):
+    with con:
+        con.execute(sql)
+    errors, warnings = validate(con, S, ST)
+    assert errors == [] and len(warnings) == 1 and warnings[0].startswith(message)
+
+
+def test_guests_from_other_leagues_need_no_injury_report(con):
+    db.save_slice(con, "schedule", ["GAME_ID", "GAME_DATE", "STATUS", "HOME_TEAM_ID", "HOME_SCORE", "AWAY_TEAM_ID",
+                                    "AWAY_SCORE"], [["pre", "2026-10-05", "final", 50015, 80, 1, 100]], S, "Guests", {})
+    db.save_slice(con, "game_periods", ["GAME_ID", "TEAM_ID", "PERIOD", "PTS"],
+                  [["pre", 50015, 1, 80], ["pre", 1, 1, 100]], S, "Guests", {})
+    assert validate(con, S, ST) == ([], [])

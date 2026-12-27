@@ -128,6 +128,13 @@ def fill(con):
                 save("game_periods", [{"PERIOD": p + 1, "PTS": points[key] // parts + (p < points[key] % parts)}
                                       for p in range(parts)], season_type="All", GAME_ID=key[0], TEAM_ID=key[1])
     save("schedule", rows, season_type="All")
+    listed = [("Out", "Left Knee Surgery"), ("Questionable", "Right Ankle Sprain/Bone Bruise"), ("Probable", "Illness")]
+    for t in list(abbreviation)[:-1]:  # and the last team has no report
+        save("injury_reports", [{"GAME_DATE": today.isoformat(), "REPORTED_AT": f"{today}T17:30:00+00:00"}],
+             season_type="All", TEAM_ID=t)
+        save("injuries", [{"PLAYER_NAME": " ".join(player_name[100 * t + i]), "STATUS": status,
+                           "KIND": "Injury/Illness", "REASON": reason}
+                          for i, (status, reason) in enumerate(listed, 1)], season_type="All", TEAM_ID=t)
     assert calculate.run(con, SEASON, TYPE)
     for season in career.seasons_between(2023, SEASON):
         *logs, _ = make_league(round_robin(len(TEAMS), 2), seed=int(season[:4]))

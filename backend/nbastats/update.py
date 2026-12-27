@@ -10,7 +10,7 @@ import sys
 import time
 from datetime import date
 
-from . import calculate, db, history, periods
+from . import calculate, db, history, injuries, periods
 from .datasets import SCHEDULE, WHOLE_SEASON, build_catalog
 from .source import NbaSource, SourceError
 
@@ -138,6 +138,8 @@ def main(argv=None) -> int:
     if not a.only or a.only in SCHEDULE.key:
         failed += update_schedule(con, source, a.season, lambda m: print(m, flush=True), a.allow_fewer)
         failed += update_previous_schedule(con, source, a.season, lambda m: print(m, flush=True))
+    if a.season == current_season() and (not a.only or a.only in injuries.DATASET):
+        failed += injuries.update(con, source, a.season, log=lambda m: print(m, flush=True))
     if not a.only or a.only in periods.TABLE:
         failed += periods.fill(con, source, a.season, lambda m: print(m, flush=True))
     if not a.only:
