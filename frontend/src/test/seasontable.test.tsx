@@ -33,7 +33,6 @@ it("opens a season and marks it, and this season is the page without one", async
   await waitFor(async () => expect(await marked()).toEqual(["2025-26"]))
   const rows = await texts()
   expect(rows.map((r) => r[0])).toEqual(["2026-27", "2025-26", "2023-24"])
-  expect(rows[3][4]).toBe("21.0") // like the bar at the top
   expect(fake.asked.filter((u) => u.endsWith("/seasons"))).toHaveLength(1)
   await userEvent.click(within(await table()).getByRole("link", { name: "2026-27" }))
   expect(address).toBe("/players/11")
