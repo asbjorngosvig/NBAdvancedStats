@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from nbastats import api, calculate, career, db, history, update
 from nbastats.source import SourceError, Table
-from nbastats.validate import validate_careers
+from nbastats.validate import validate_careers, validate_earlier
 
 S, ST = "2026-27", "Regular Season"
 QUIET = {"log": lambda m: None}
@@ -222,6 +222,7 @@ def test_stops_when_nba_com_does_not_answer(con, source):
     source.broken = {"players": SourceError("timeout")}
     assert fill(con, source) == 3 and source.calls == ["players"]
     con.execute("UPDATE players SET FROM_YEAR = '2020' WHERE PERSON_ID = 101")
+    con.commit()
     source.broken = {f"{s} T": SourceError("timeout") for s in career.seasons_between(2020, S)}
     source.calls.clear()
     assert fill(con, source) == 6 and len(source.calls) == 4
@@ -343,12 +344,25 @@ def test_no_career_when_it_is_unknown_when_anyone_began(con, source, get):
     assert get("/players/101")["career"] is None and history.wanted(con) == []
 
 
-def test_career_seasons_cannot_be_chosen(con, source, get):
+def test_seasons_stored_before_they_had_stats_cannot_be_chosen_and_are_completed(con, source, get):
+    """Databases from before this could be chosen only have the careers."""
     before = get("/status")
     fill(con, source)
-    assert get("/status") == before
-    assert get("/players/101")["season"] == S
+    with con:
+        for table in ("calc_team", "calc_player"):
+            con.execute(f"DELETE FROM {table} WHERE SEASON < ?", (S,))
+        con.execute("DELETE FROM dataset_status WHERE dataset = 'calculated_stats' AND season < ?", (S,))
+        con.execute("DROP TABLE all_players")
+        db.new_data_version(con)
+    assert get("/status") == before and get("/players/101")["career"]["seasons"] == 4
     get("/players/101", 404, season="2025-26")
+    assert "3 have no stats" in validate_earlier(con, S)[1][0]
+    assert history.keep_complete(con, source, **QUIET) == 0
+    assert len(get("/status")["seasons"]) == 4 and history.wanted(con) == []
+
+
+def test_playoffs_have_no_career(con, source, get):
+    fill(con, source)
     db.save_slice(con, "players", ["PERSON_ID", "FROM_YEAR", "PLAYER_FIRST_NAME", "PLAYER_LAST_NAME"],
                   [[101, "2023", "P", "101"]], S, "Playoffs", {})
     db.set_status(con, "players", S, "Playoffs", 1, 1)
@@ -369,7 +383,13 @@ def test_stocks_are_ranked(con, get):
 def test_good_careers_pass(con, source):
     assert "3 earlier seasons are missing (2023-24 to 2025-26)" in validate_careers(con, S)[1][0]
     fill(con, source)
-    assert validate_careers(con, S) == ([], [])
+    assert validate_careers(con, S) == validate_earlier(con, S) == ([], [])
+    with con:
+        con.execute("DELETE FROM dataset_status WHERE dataset = 'calculated_stats' AND season = '2024-25'")
+        con.execute("DELETE FROM all_players WHERE PERSON_ID = 101")
+    assert validate_earlier(con, S) == ([], [
+        "earlier seasons: 1 have no stats (2024-25 to 2024-25), run nbastats.history",
+        "all_players: 1 players of earlier seasons are missing"])
 
 
 @pytest.mark.parametrize("sql, message", [
@@ -379,12 +399,18 @@ def test_good_careers_pass(con, source):
     ("UPDATE player_history SET BPM = BPM + 1 WHERE SEASON = '2024-25'", "BPM is 1.0"),
     ("UPDATE player_history SET PTS = -9999 WHERE PLAYER_ID = 101", "101 has less than this season"),
     ("UPDATE dataset_status SET error = 'timeout' WHERE season = '2024-25'", "2024-25: timeout"),
+    ("DELETE FROM calc_team WHERE SEASON = '2024-25' AND TEAM_ID = 1", "calc_team: 2024-25 does not add up"),
+    ("DELETE FROM calc_team WHERE SEASON = '2024-25'", "calc_team: 2024-25 does not add up"),
+    ("UPDATE calc_team SET FORM = NULL WHERE SEASON = '2024-25' AND TEAM_ID = 1", "1 teams without form"),
+    ("UPDATE calc_player SET PTS = PTS + 1 WHERE SEASON = '2024-25' AND PLAYER_ID = 101", "2024-25 has 1 players"),
+    ("DELETE FROM calc_player WHERE SEASON = '2024-25'", "2024-25 has 32 players"),
 ])
-def test_wrong_careers_are_found(con, source, sql, message):
+def test_wrong_careers_and_earlier_seasons_are_found(con, source, sql, message):
+    check = validate_earlier if "calc" in sql else validate_careers
     fill(con, source)
     with con:
         assert con.execute(sql).rowcount
-    errors, _ = validate_careers(con, S)
+    errors, _ = check(con, S)
     assert any(message in e for e in errors), errors
 
 

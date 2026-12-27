@@ -1,5 +1,6 @@
 import type { Stat, Team } from "../lib/api"
 import { ordinal } from "../lib/format"
+import { usePeriod } from "../lib/period"
 import { teamName } from "../lib/teams"
 import { RATING, tierOf } from "../lib/tiers"
 import { ProfileCard } from "./ProfileCard"
@@ -22,11 +23,13 @@ function Places({ offense, defense }: { offense: Stat | undefined; defense: Stat
 
 /** The top of a team's page, like the one of a player. */
 export function TeamCard({ team }: { team: Team }) {
-  const s = team.standing, name = teamName(team.name)
+  const s = team.standing, name = teamName(team.name), period = usePeriod()
+  const { W, L, GP } = team.stats, place = s && `${ordinal(s.conference_rank)} in the ${s.conference}`
+  const record = <strong>{W?.value}-{L?.value}</strong>
   return (
     <ProfileCard team={team.team} mark={team.team} name={name} compare={`/compare/teams?ids=${team.id}`}
-      about={s ? [<strong>{s.record}</strong>, `${ordinal(s.conference_rank)} in the ${s.conference}`] : []}
+      about={period.last10 ? [record, `Last ${GP?.value} games`] : s ? [<strong>{s.record}</strong>, place] : period.earlier ? [record, team.season] : []}
       rating={<><OverallRating stat={team.stats[RATING]} /><Places offense={team.stats.ORTG} defense={team.stats.DRTG} /></>}
-      facts={s ? [["Division", s.division], ["Home", s.home], ["Road", s.road], ["Last ten", s.last_10], ["Streak", s.streak]] : []} />
+      facts={!s ? [] : period.last10 ? [["Season", s.record], ["Place", place!], ["Division", s.division], ["Streak", s.streak]] : [["Division", s.division], ["Home", s.home], ["Road", s.road], ["Last ten", s.last_10], ["Streak", s.streak]]} />
   )
 }

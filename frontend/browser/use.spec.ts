@@ -124,3 +124,38 @@ test("the bar on a team's page scrolls to each section, and marks it", async ({ 
     }
   }
 })
+
+test("a chosen season survives a reload, follows links, and is undone by back", async ({ page }) => {
+  await page.goto("/players")
+  const choice = page.getByRole("combobox", { name: "Season" }), rows = page.getByRole("rowheader")
+  await rows.first().waitFor()
+  await choice.focus()
+  await page.keyboard.press("ArrowDown") // the keyboard is enough
+  await page.keyboard.press("Enter")
+  await expect(page).toHaveURL(/season=last-10/)
+  await expect(choice).toHaveValue("last-10")
+  await expect(choice).toBeFocused()
+  await choice.selectOption("2023-24")
+  await expect(page).toHaveURL(/season=2023-24/)
+  await page.reload()
+  await expect(choice).toHaveValue("2023-24")
+  await page.getByRole("link", { name: "Olaf Retiredsen" }).last().click()
+  await expect(page).toHaveURL(/\/players\/197\?season=2023-24$/)
+  await expect(page.getByRole("region", { name: "2023-24", exact: true })).toBeVisible()
+  await choice.selectOption({ label: "This season" })
+  await expect(page.getByText("Olaf Retiredsen has not played this season.")).toBeVisible()
+  await page.goBack()
+  await expect(page.getByRole("region", { name: "2023-24", exact: true })).toBeVisible()
+  await page.goBack()
+  await expect(rows.first()).toBeVisible()
+  await expect(choice).toHaveValue("2023-24")
+})
+
+test("the last ten games have their own numbers", async ({ page }) => {
+  await page.goto("/teams/1?season=last-10")
+  const log = page.getByRole("region", { name: "Game log" }).getByRole("row")
+  await expect(log).toHaveCount(11) // with the names of the columns
+  const { stats } = await (await page.request.get("/api/teams/1?last_10=true")).json()
+  await expect(page.getByRole("heading", { level: 1 }).locator("..")).toContainText(`${stats.W.value}-${stats.L.value}`)
+  expect(stats.W.value + stats.L.value).toBe(10)
+})

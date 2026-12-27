@@ -15,4 +15,5 @@ export { expect }
 
 export const PAGES = ["/", "/players", "/players?view=shooting&mode=total", "/teams", "/teams?view=strength", "/players/101", "/teams/1",
   "/leaders/players", "/leaders/teams", "/compare/players?ids=101,203,305,406", "/compare/teams?ids=1,2", "/standings", "/schedule", "/games/g000", "/games/0590",
-  "/ratings", "/glossary"]
+  "/ratings", "/glossary", "/players?season=last-10&view=shooting", "/players?season=2025-26", "/teams?season=2025-26", "/leaders/players?season=last-10",
+  "/players/101?season=last-10", "/players/101?season=2024-25", "/players/197", "/teams/1?season=last-10", "/teams/1?season=2025-26", "/compare/players?ids=101,203&season=2025-26"]

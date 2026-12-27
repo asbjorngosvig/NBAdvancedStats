@@ -31,12 +31,11 @@ def edit(con, *statements):
         db.new_data_version(con)
 
 
-@pytest.fixture
-def con(tmp_path, monkeypatch):
+@pytest.fixture(scope="module")
+def league(tmp_path_factory):
     """Four teams with eight players each, 30 games, calculated by the real code."""
-    path = tmp_path / "t.sqlite"
-    monkeypatch.setenv("NBA_DB", str(path))
-    con = db.connect()
+    path = tmp_path_factory.mktemp("league") / "t.sqlite"
+    con = db.connect(path)
     team_games, player_games, positions = make_league(round_robin())
     player_games.loc[player_games.PLAYER_ID == 108, "MIN"] = 1  # not enough to be ranked
     save(con, "team_games", team_games.to_dict("records"))
@@ -57,6 +56,15 @@ def con(tmp_path, monkeypatch):
                                 for p, d in ((101, 3.0), (102, 1.0), (103, 3.0), (104, None), (108, 9.0))])
     assert calculate.run(con, S, ST, lambda m: None)
     db.set_status(con, "team_games", S, ST, 30, 60)
+    con.close()
+    return path
+
+
+@pytest.fixture
+def con(league, tmp_path, monkeypatch):
+    path = shutil.copy(league, tmp_path)
+    monkeypatch.setenv("NBA_DB", str(path))
+    con = db.connect()
     yield con
     con.close()
 
@@ -224,6 +232,28 @@ def test_game(get, con, games):
     assert home["players"][0]["stats"]["FG_PCT"] == 0.15 and home["players"][1]["stats"]["FG_PCT"] is None
     assert home["stats"]["PTS"] == 101 and home["stats"]["NETRTG"] == -away["stats"]["NETRTG"] < 0
     assert home["top_scorers"] == [{"id": 102, "name": "Bo", "points": 30}]
+
+
+def test_game_has_the_latest_meetings_of_the_two_teams(get, con, games):
+    assert get("/games/g1")["meetings"] == []  # the others are not finished, or against others
+    columns = [r[1] for r in con.execute("PRAGMA table_info(schedule)")]
+
+    def add(number, season, day, **changes):
+        row = {**dict(con.execute("SELECT * FROM schedule WHERE GAME_ID = 'g1'").fetchone()), "SEASON": season,
+               "GAME_ID": number, "GAME_DATE": day, **changes}
+        con.execute(f"INSERT INTO schedule VALUES ({', '.join('?' * len(columns))})", [row[c] for c in columns])
+    add("old", "2025-26", "2026-05-01", GAME_TYPE="Playoffs", HOME_TEAM_ID=2, AWAY_TEAM_ID=1)
+    add("warm-up", S, "2026-10-05", GAME_TYPE="Preseason")
+    con.commit()
+    found = get("/games/g7")["meetings"]
+    assert [(m["id"], m["season"], m["home"]["id"]) for m in found] == [("g1", S, 1), ("old", "2025-26", 2)]
+    assert found[0]["home"]["score"] == 101 and found[0]["away"]["score"] == 102
+    for i in range(6):
+        add(f"x{i}", "2025-26", f"2026-04-0{i + 1}")
+    con.commit()
+    assert [m["id"] for m in get("/games/g1")["meetings"]] == ["old", "x5", "x4", "x3", "x2"]
+    edit(con, "UPDATE schedule SET HOME_TEAM_ID = NULL, AWAY_TEAM_ID = NULL WHERE GAME_ID = 'g7'")
+    assert get("/games/g7")["meetings"] == []  # teams that are not known yet
 
 
 def test_records_at_home_count_until_the_game(get, con, games):

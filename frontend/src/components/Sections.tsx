@@ -1,6 +1,7 @@
 import { useApi, type Kind, type Stats } from "../lib/api"
 import { localDay, showDay } from "../lib/dates"
 import { format, placeOf } from "../lib/format"
+import { usePeriod } from "../lib/period"
 import { titleOf } from "../lib/stats"
 import { Panel, PanelFailed } from "./Page"
 import { SmallTable } from "./SmallTable"
@@ -42,7 +43,7 @@ export function GameLog({ rows, kind }: { rows: GameRow[]; kind: Kind }) {
 }
 
 export function PlayTypes({ kind, id }: { kind: Kind; id: string }) {
-  const { data, error, retry } = useApi<{ rows: PlayType[] }>(`/${kind}/${id}/play-types`)
+  const { data, error, retry } = useApi<{ rows: PlayType[] }>(usePeriod().path(`/${kind}/${id}/play-types`))
   if (error) return <PanelFailed title="Play types on offense" error={error} retry={retry} />
   const rows = data?.rows.filter((r) => r.TYPE_GROUPING === "offensive").sort((a, b) => (b.POSS ?? 0) - (a.POSS ?? 0)) ?? []
   if (!rows.length) return null
@@ -63,13 +64,14 @@ const ZONES = [["RESTRICTED_AREA", "At the rim"], ["IN_THE_PAINT_NON_RA", "Paint
   ["CORNER_3", "Corner three"], ["ABOVE_THE_BREAK_3", "Other threes"]]
 
 export function ShotZones({ kind, id }: { kind: Kind; id: string }) {
-  const { data, error, retry } = useApi<{ stats: Stats }>(`/${kind}/${id}/stats/shot_zones`)
+  const { path, earlier, value } = usePeriod()
+  const { data, error, retry } = useApi<{ stats: Stats }>(path(`/${kind}/${id}/stats/shot_zones`))
   if (error) return <PanelFailed title="Shot zones" error={error} retry={retry} />
   const attempts = ZONES.map(([zone]) => data?.stats[`${zone}_FGA`]?.value ?? 0)
   const total = attempts.reduce((a, b) => a + b, 0)
   if (!data || !total) return null
   return (
-    <Panel title="Shot zones" note="This season">
+    <Panel title="Shot zones" note={earlier ? value : "This season"}>
       <SmallTable label="Shot zones" head={[["Zone", "Where the shot was taken"], ["Share%", "Share of all shots taken from here"], ["FGM", "Shots made from here"], ["FGA", "Shots taken from here"], ["FG%", "Share of shots from here that went in"], ["Rank", `Place in the league in FG% from here${kind === "players" ? ", among those with enough minutes and shots" : ""}`]]}
         rows={ZONES.map(([zone, name], i) => {
           const pct = data.stats[`${zone}_FG_PCT`]
@@ -81,13 +83,13 @@ export function ShotZones({ kind, id }: { kind: Kind; id: string }) {
 }
 
 export function OnOff({ kind, id }: { kind: Kind; id: string }) {
-  const { data, error, retry } = useApi<{ rows: OnOff[] }>(`/${kind}/${id}/on-off`)
+  const { data, error, retry } = useApi<{ rows: OnOff[] }>(usePeriod().path(`/${kind}/${id}/on-off`))
   if (error) return <PanelFailed title="With and without" error={error} retry={retry} />
   const rows = [...(data?.rows ?? [])].sort((a, b) => (b.net_difference ?? -999) - (a.net_difference ?? -999))
   if (!rows.length) return null
   return (
     <Panel title={kind === "players" ? "Team with and without this player" : "With and without each player"} note="Net rating: points better than opponents per 100 possessions">
-      <SmallTable tall label="On and off court" head={[[kind === "players" ? "Team" : "Player", ""], ["MIN", "Minutes with the player on the court this season"],
+      <SmallTable tall label="On and off court" head={[[kind === "players" ? "Team" : "Player", ""], ["MIN", "Minutes with the player on the court in the season"],
         ["On", "Points better than opponents per 100 possessions with the player on the court"], ["Off", "Points better than opponents per 100 possessions without the player"],
         ["Diff", "How much better the team is with the player than without"], ["Rank", "Place in the league in this difference, among those with at least 10 minutes per team game"]]}
         rows={rows.map((r) => ({ key: `${r.player_id}-${r.team_id}`, cells: [

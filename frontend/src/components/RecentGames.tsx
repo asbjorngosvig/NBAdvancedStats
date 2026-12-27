@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
 import { useApi, type Table } from "../lib/api"
+import { usePeriod } from "../lib/period"
 import type { GameRow } from "./Sections"
 import { GameLink } from "./Names"
 import { TeamMark } from "./TeamMark"
@@ -7,7 +8,7 @@ import { TeamMark } from "./TeamMark"
 /** The last five games of a team or a player, as short as possible: "vs LAL W 113-104". The winner's points come first.
  *  On wide screens it is to the left of the two `children`, which have the whole width when there is no game to show. */
 export function RecentGames({ rows, children }: { rows: GameRow[] | undefined; children: ReactNode }) {
-  const { data: teams } = useApi<Table>("/teams?columns=W")
+  const { data: teams } = useApi<Table>(usePeriod().path("/teams?columns=W"))
   const played = rows?.filter((r) => r.WL && r.TEAM_SCORE != null && r.OPP_SCORE != null).slice(0, 5)
   return (
     <div className={played?.length ? "lg:grid lg:grid-cols-[232px_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-4" : ""}>

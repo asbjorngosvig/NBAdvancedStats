@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { Navigate, useLocation, useSearchParams } from "react-router"
 import { gameState, won } from "../components/GamesBar"
-import { Failed, isMissing, Loading, Page } from "../components/Page"
+import { Failed, isMissing, Loading, MoreGames, Page } from "../components/Page"
 import { GameLink, NameLink } from "../components/Names"
 import { TeamMark } from "../components/TeamMark"
 import type { Game, Side } from "../lib/api"
@@ -96,8 +96,7 @@ function Weeks({ day }: { day: string }) {
     <>
       {starts.map((start) => <Week key={start} start={start} first={start === day} />)}
       {more && (
-        <button className="mx-auto mb-4 flex h-10 items-center rounded-full bg-accent px-6 font-bold text-on-accent hover:brightness-110"
-          onClick={() => { setWanted(starts.length + 1); if (error) retry() }}>Show more games</button>
+        <MoreGames onClick={() => { setWanted(starts.length + 1); if (error) retry() }} />
       )}
     </>
   )

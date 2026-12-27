@@ -1,10 +1,13 @@
 import { Fragment } from "react"
 import { Link, useSearchParams } from "react-router"
 import { Failed, Loading, PageHead, usePageTitle } from "../components/Page"
+import { PeriodChoice } from "../components/PeriodChoice"
+import { played } from "../components/Profile"
 import { Search } from "../components/Search"
 import { NameLink } from "../components/Names"
 import { TeamMark } from "../components/TeamMark"
 import { ReadMore, TierBadge } from "../components/Tier"
+import { usePeriod, usePeriodLink } from "../lib/period"
 import { useApiEach, type Kind, type Player, type Stats, type Team } from "../lib/api"
 import { format, unit } from "../lib/format"
 import { perGame, PLAYED, PROFILE } from "../lib/profile"
@@ -34,24 +37,26 @@ export function bestOf(stats: Stats[], c: Column): boolean[] {
 }
 
 export function ComparePage({ kind }: { kind: Kind }) {
-  usePageTitle(kind === "players" ? "Compare players" : "Compare teams")
+  const period = usePeriod(), link = usePeriodLink()
+  usePageTitle(period.title(kind === "players" ? "Compare players" : "Compare teams"))
   const one = kind === "players" ? "player" : "team"
   const [params, setParams] = useSearchParams()
   const ids = [...new Set((params.get("ids") ?? "").split(",").filter((id) => /^\d{1,12}$/.test(id)))].slice(0, MOST)
-  const setIds = (next: string[]) => setParams(next.length ? { ids: [...new Set(next)].join(",") } : {}) // the back button undoes it
-  const { data, error, loading, retry } = useApiEach<Player | Team>(ids.map((id) => `/${kind}/${id}`))
+  const setIds = (next: string[]) => setParams({ ...(next.length && { ids: [...new Set(next)].join(",") }), ...(period.value && { season: period.value }) }) // the back button undoes it
+  const { data, error, loading, retry } = useApiEach<Player | Team>(ids.map((id) => period.path(`/${kind}/${id}`)))
   // While someone is added or removed, keep showing those we already have.
   const chosen = ids.map((id) => data?.find((d) => String(d?.id) === id)).filter((d) => d != null)
   const missing = !loading && !!data && chosen.length < ids.length
+  const absent = chosen.filter((d) => !played(d.stats)).map((d) => d.name)
   const short = shortNames(chosen.map((d) => d.name))
   const columns = { gridTemplateColumns: `minmax(86px, 1.1fr) repeat(${chosen.length}, minmax(0, 2fr))` }
 
   return (
     <>
-      <PageHead title="Compare"
+      <PageHead title="Compare" feature={<PeriodChoice />}
         tabs={<nav aria-label="Compare" className="flex gap-6">
-          <Link to="/compare/players" className="tab" aria-current={kind === "players" ? "page" : undefined}>Players</Link>
-          <Link to="/compare/teams" className="tab" aria-current={kind === "teams" ? "page" : undefined}>Teams</Link>
+          <Link to={link("/compare/players")} className="tab" aria-current={kind === "players" ? "page" : undefined}>Players</Link>
+          <Link to={link("/compare/teams")} className="tab" aria-current={kind === "teams" ? "page" : undefined}>Teams</Link>
         </nav>} />
       <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {chosen.map((d) => (
@@ -59,9 +64,9 @@ export function ComparePage({ kind }: { kind: Kind }) {
             style={{ backgroundImage: `linear-gradient(110deg, color-mix(in oklab, ${teamColor(d.team)} 34%, transparent), transparent 85%)` }}>
             <div className="min-w-0 flex-1">
               <NameLink kind={kind} id={d.id} className="line-clamp-2 text-[16px] leading-tight font-bold">{d.name}</NameLink>
-              <p className="mt-1 flex items-center gap-2 text-soft"><TeamMark team={d.team} id={kind === "teams" ? d.id : (d as Player).team_id} />{"position" in d ? d.position : d.standing?.record}</p>
+              <p className="mt-1 flex items-center gap-2 text-soft">{d.team && <TeamMark team={d.team} id={kind === "teams" ? d.id : (d as Player).team_id} />}{"position" in d ? d.position : period.value ? `${d.stats.W?.value}-${d.stats.L?.value}` : d.standing?.record}</p>
             </div>
-            <TierBadge rating={d.stats[RATING]?.value} />
+            {(period.complete || d.stats[RATING]) && <TierBadge rating={d.stats[RATING]?.value} />}
             <button className="control px-2.5" aria-label={`Remove ${d.name}`} onClick={() => setIds(ids.filter((id) => id !== String(d.id)))}>×</button>
           </section>
         ))}
@@ -71,7 +76,8 @@ export function ComparePage({ kind }: { kind: Kind }) {
           </div>
         )}
       </div>
-      {missing && <p role="status" className="mb-4 text-soft">Someone in this address could not be found, and is left out.</p>}
+      {missing && <p role="status" className="mb-4 text-soft">{period.missing(kind === "teams" && period.earlier ? `Someone in this address did not play in ${period.value}, and is left out.` : "Someone in this address could not be found, and is left out.")}</p>}
+      {absent.length > 0 && <p role="status" className="mb-4 text-soft">{period.earlier ? `Did not play in ${period.value}` : "Has not played this season"}: {absent.join(", ")}.</p>}
       {error ? <Failed error={error} retry={retry} missing="" />
       : loading && !chosen.length && ids.length ? <Loading />
         : chosen.length < 2 ? <p className="py-16 text-center text-soft">{chosen.length ? <>Add another {one} to compare with <NameLink kind={kind} id={chosen[0].id}>{chosen[0].name}</NameLink>.</> : `Add two ${one}s to start.`}</p>
@@ -84,10 +90,10 @@ export function ComparePage({ kind }: { kind: Kind }) {
                   <NameLink kind={kind} id={d.id}>{kind === "players" ? short[i] : <><span className="max-sm:hidden">{d.name}</span><span className="sm:hidden">{d.team}</span></>}</NameLink>
                 </span>)}
               </div>
-              {[...PLAYED[kind], ...PROFILE[kind]].map((part) => (
+              {[...PLAYED[kind], ...PROFILE[kind].filter((part) => part.columns.some((c) => period.has(kind, c)))].map((part) => (
                 <Fragment key={part.name}>
                   <div role="row"><div role="columnheader" aria-colspan={chosen.length + 1}><h2 className="caps px-4 pt-5 pb-1.5">{part.name}</h2></div></div>
-                  {part.columns.map((c) => {
+                  {part.columns.filter((c) => period.has(kind, c)).map((c) => {
                     const best = bestOf(chosen.map((d) => d.stats), c)
                     return (
                       <div key={c.stat} role="row" className="grid items-center gap-x-3 px-4 py-1.5 hover:bg-raised sm:gap-x-8" style={columns}>

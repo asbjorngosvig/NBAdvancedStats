@@ -8,8 +8,8 @@ import type { GameRow } from "./Sections"
 const CHOICES: [string, string][] = [["PTS", "Points"], ["REB", "Rebounds"], ["AST", "Assists"], ["FG3M", "Threes made"],
   ["STL", "Steals"], ["BLK", "Blocks"], ["TOV", "Turnovers"], ["MIN", "Minutes"], ["PLUS_MINUS", "Plus/minus"]]
 
-/** One bar per game, oldest first, with the season average as a line. */
-export default function GameChart({ rows }: { rows: GameRow[] }) {
+/** One bar per game, oldest first, with the average as a line. */
+export default function GameChart({ rows, averageName }: { rows: GameRow[]; averageName: string }) {
   const [stat, setStat] = useState("PTS")
   const navigate = useNavigate()
   const name = CHOICES.find(([id]) => id === stat)![1]
@@ -22,7 +22,7 @@ export default function GameChart({ rows }: { rows: GameRow[] }) {
   return (
     <Panel title="Game by game" className="mb-4" note={
       <span className="flex items-center gap-3">
-        Season average {average.toFixed(1)}
+        {averageName} {average.toFixed(1)}
         <select className="control text-ink" aria-label="Stat in the chart" value={stat} onChange={(e) => setStat(e.target.value)}>
           {CHOICES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
         </select>

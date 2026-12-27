@@ -119,3 +119,19 @@ test("small tables fit beside each other and on phones", async ({ page }) => {
     }
   }
 })
+
+test("the button to compare covers no facts on a phone", async ({ page }) => {
+  await page.route("**/api/players/101?*", async (route) => { // no age, as in earlier seasons, and a long school
+    const response = await route.fetch(), body = await response.json()
+    await route.fulfill({ response, json: { ...body, age: null, college: "St. Vincent-St. Mary HS (OH)" } })
+  })
+  await page.setViewportSize({ width: 375, height: 800 })
+  await ready(page, "/players/101?season=2024-25")
+  const button = (await page.getByRole("link", { name: "Compare" }).last().boundingBox())!
+  const covered = await page.locator("header dl dd").evaluateAll((all, b) => all.filter((e) => {
+    const text = document.createRange()
+    text.selectNodeContents(e)
+    return [...text.getClientRects()].some((r) => r.right > b.x && r.left < b.x + b.width && r.bottom > b.y && r.top < b.y + b.height)
+  }).map((e) => e.textContent), button)
+  expect(covered).toEqual([])
+})

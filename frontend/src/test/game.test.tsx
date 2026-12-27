@@ -51,6 +51,46 @@ it("sorts the players of one team by the stat that is pressed, with the team sti
   expect(within(screen.getByRole("region", { name: "Box score of Team 2" })).getByRole("columnheader", { name: "MIN" }).getAttribute("aria-sort")).toBe("descending")
 })
 
+it("puts the leaders of both teams beside each other, with those who have as many", async () => {
+  const player = (id: number, name: string, stats: Record<string, number>) => ({ id, name, stats: { ...PLAYED.home.players[0].stats, ...stats } })
+  fake.game = { ...PLAYED,
+    away: { ...PLAYED.away, players: [player(1, "Ann Ek", { PTS: 20, REB: 3, AST: 7, STOCKS: 0 }), player(2, "Bo van Berg", { PTS: 28, FGM: 12, FGA: 21, FTM: 3, FTA: 6, REB: 9, OREB: 2, DREB: 7, AST: 1, STOCKS: 0 })] },
+    home: { ...PLAYED.home, players: [player(3, "Cy", { MIN: 38, PTS: 27, REB: 9, AST: 6, TOV: 2, STOCKS: 3, STL: 1, BLK: 2 }), player(4, "Di Roy", { PTS: 27, REB: 1, AST: 2, STOCKS: 1 })] } }
+  open(page)
+  const card = within(await screen.findByRole("list", { name: "Game leaders" }))
+  expect(card.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Points", "Assists", "Rebounds", "Stocks"])
+  const sides = (name: string) => texts(within(card.getByRole("listitem", { name })).getByRole("heading").parentElement!.nextElementSibling as HTMLElement)
+  expect(sides("Points")).toEqual(["BV28B. van Berg12-21 FG, 3-6 FT", "C27Cy+110-20 FG, 0-0 FT"])
+  expect(sides("Assists")).toEqual(["AE7A. Ek3 TOV, 30 MIN", "C6Cy2 TOV, 38 MIN"])
+  expect(sides("Rebounds")[0]).toBe("BV9B. van Berg7 DREB, 2 OREB")
+  expect(sides("Stocks")).toEqual(["–", "C3Cy1 STL, 2 BLK"]) // nobody leads with none
+  expect(card.getByTitle("As many: Di Roy")).toBeTruthy()
+  expect(card.getAllByRole("link", { name: "B. van Berg" })[0].getAttribute("href")).toBe("/players/2")
+  const strong = (name: string) => [...card.getByRole("listitem", { name }).querySelectorAll("strong")].map((e) => e.className.includes("font-extrabold"))
+  expect([strong("Points"), strong("Rebounds")]).toEqual([[true, false], [true, true]]) // the higher one, or both
+})
+
+it("shows the latest games between the two teams, which lead to their pages", async () => {
+  open(page)
+  const card = within(await screen.findByRole("list", { name: "Recent matchups" }))
+  expect(card.getAllByRole("listitem").map(texts)).toEqual([["Nov 2, 2026", "T1", "110", "at", "90", "T2"], ["May 1, 2026Playoffs", "T2", "80", "at", "88", "T1"]])
+  expect(screen.getByText("T1 won 2 of 2")).toBeTruthy()
+  await userEvent.click(card.getByRole("link", { name: "T1 110, T2 90, November 2, 2026" }))
+  expect(address).toBe("/games/g-2026-11-02")
+})
+
+it("shows recent matchups before a game too, and says when there are none", async () => {
+  const [last, before] = PLAYED.meetings
+  fake.game = unplayed({ meetings: [last, { ...before, home: { ...before.home, score: 70 } }] })
+  const { unmount } = open(page)
+  expect(await screen.findByText("1 win each")).toBeTruthy()
+  expect(screen.queryByRole("list", { name: "Game leaders" })).toBeNull()
+  unmount()
+  fake.game = unplayed({ id: "g-none", meetings: [] })
+  open("/games/g-none")
+  expect(await screen.findByText("No earlier games between these two teams.")).toBeTruthy()
+})
+
 it("compares the teams, where the better number is bold and fewer turnovers are better", async () => {
   open(page)
   const table = within(await screen.findByRole("table", { name: "Team stats" }))

@@ -14,12 +14,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "backend"), str(Path(__file__).parent)]
 
+import pandas as pd  # noqa: E402
 from calc_league import make_league, round_robin  # noqa: E402
 
 from nbastats import api, calculate, career, db, history  # noqa: E402
 from nbastats.datasets import PLAY_TYPES  # noqa: E402
 
 SEASON, TYPE = "2026-27", "Regular Season"
+RETIRED = 197  # played in the earliest season only, in the place of player 107
 TEAMS = [("BOS", "Boston Celtics"), ("NYK", "New York Knicks"), ("MIN", "Minnesota Timberwolves"),
          ("POR", "Portland Trail Blazers"), ("OKC", "Oklahoma City Thunder"), ("GSW", "Golden State Warriors")]
 FIRST = ["Bartholomew", "Al", "Jean-Christophe", "Žan", "Theo", "Maximiliano", "Kai", "Demetrius"]
@@ -128,8 +130,18 @@ def fill(con):
     assert calculate.run(con, SEASON, TYPE)
     for season in career.seasons_between(2023, SEASON):
         *logs, _ = make_league(round_robin(len(TEAMS), 2), seed=int(season[:4]))
-        earlier = history.season_rows(season, *logs, positions, allow_fewer=True)
-        history.store(con, season, earlier[earlier.PLAYER_ID.map(began) <= int(season[:4])])
+        for frame in logs:
+            frame["TEAM_ABBREVIATION"] = frame.TEAM_ID.map(abbreviation)
+        logs[0]["TEAM_NAME"] = logs[0].TEAM_ID.map(lambda t: TEAMS[t - 1][1])
+        logs[1]["PLAYER_NAME"] = logs[1].PLAYER_ID.map(lambda p: " ".join(player_name[p]))
+        # Somebody who left the league after the first of these seasons.
+        logs[1].loc[logs[1].PLAYER_ID == RETIRED - 90, ["PLAYER_ID", "PLAYER_NAME"]] = [RETIRED, "Olaf Retiredsen"]
+        team, player = history.season_stats(season, *logs, positions, allow_fewer=True)
+        history.store(con, season, team, player[[p == RETIRED or began(p) <= int(season[:4]) for p in player.index]])
+    history.store_index(con, pd.DataFrame([{
+        "PERSON_ID": p, "PLAYER_FIRST_NAME": first, "PLAYER_LAST_NAME": last, "POSITION": "F", "HEIGHT": "6-9",
+        "COUNTRY": "Denmark", "FROM_YEAR": str(2023 if p == RETIRED else began(p))}
+        for p, (first, last) in {**player_name, RETIRED: ("Olaf", "Retiredsen")}.items()]))
     db.set_status(con, "team_games", SEASON, TYPE, len(team_games) // 2, len(team_games))
     db.set_status(con, "schedule", SEASON, "All", row_count=len(rows))
 

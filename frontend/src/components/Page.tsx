@@ -72,3 +72,7 @@ export function Panel({ title, note, children, className = "" }: {
     </section>
   )
 }
+
+export const MoreGames = ({ onClick }: { onClick: () => void }) => (
+  <button className="mx-auto mb-4 flex h-10 items-center rounded-full bg-accent px-6 font-bold text-on-accent hover:brightness-110" onClick={onClick}>Show more games</button>
+)

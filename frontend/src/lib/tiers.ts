@@ -15,7 +15,7 @@ export const tierOf = (value: number | null | undefined): Tier | undefined =>
 
 /** The stat behind the badge of a player or team. */
 export const RATING = "RATING"
-const RATINGS = [RATING, "OFFENSE_RATING", "DEFENSE_RATING"]
+export const RATINGS = [RATING, "OFFENSE_RATING", "DEFENSE_RATING"]
 
 /** The tier that colours a stat. Ratings follow their value, so that they match the badge. */
 export const tierOfStat = (stat: string, value: unknown, percentile: number | null | undefined): Tier | undefined =>

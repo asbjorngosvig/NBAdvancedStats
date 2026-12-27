@@ -20,7 +20,8 @@ from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
-from . import awards, career, db, game, nicknames, periods, rating
+from . import awards, calculate, career, db, game, nicknames, periods, rating
+from .calc import recent
 from .datasets import SCHEDULE, WHOLE_SEASON, build_catalog
 
 SeasonType = Literal["Regular Season", "PlayIn", "Playoffs"]
@@ -28,7 +29,7 @@ KindName = Literal["teams", "players"]
 MAX_ID = 2**53
 
 # Not stats: identity, or text that describes the row.
-NOT_STATS = {"SEASON", "SEASON_TYPE", "GROUP_SET", "NICKNAME", "TEAM_COUNT"}
+NOT_STATS = {"SEASON", "SEASON_TYPE", "GROUP_SET", "NICKNAME", "TEAM_COUNT", "FORM"}
 # A smaller number is better. Everything else ranks from high to low.
 LOWER_IS_BETTER = {
     "L", "TOV", "PF", "BLKA", "DRTG", "ADJ_DRTG", "DEF_RATING", "E_DEF_RATING", "EXPECTED_L", "TOV_PCT",
@@ -87,6 +88,7 @@ def database_unavailable(request: Request, error: Exception):
 class Cache:
     """Keeps recently used tables in memory until anything is saved in the database."""
     SIZE = 200
+    SEASONS = 5  # a season takes about 6 MB, and the server is small
 
     def __init__(self):
         self.lock, self.entries = threading.RLock(), OrderedDict()
@@ -104,8 +106,16 @@ class Cache:
                 self.entries[key] = load()
                 if len(self.entries) > self.SIZE:
                     self.entries.popitem(last=False)
+                self.forget_seasons(key)
             self.entries.move_to_end(key)
             return self.entries[key]
+
+    def forget_seasons(self, newest: tuple):
+        """Keeps only the seasons that were used last. The season is the third part of a key, if it has one."""
+        used = dict.fromkeys(k[2] for k in [newest, *reversed(self.entries)] if len(k) > 2)
+        for season in list(used)[self.SEASONS:]:
+            for key in [k for k in self.entries if len(k) > 2 and k[2] == season]:
+                del self.entries[key]
 
 
 cache = Cache()
@@ -129,14 +139,27 @@ class Database:
 
 
 class Season:
-    """One part of one season, the scope of nearly every request."""
+    """One part of one season, the scope of nearly every request.
 
-    def __init__(self, database: Database, season: str, season_type: str):
+    With last_10 it has the calculated stats of the last ten games. Everything else only exists for whole seasons, so
+    then those tables are empty, except the list of players. `whole` is the season itself.
+    """
+
+    def __init__(self, database: Database, season: str, season_type: str, last_10: bool = False):
         self.database, self.con = database, database.con
-        self.season, self.season_type = season, season_type
+        self.season, self.season_type, self.last_10 = season, season_type, last_10
+
+    @property
+    def whole(self) -> Season:
+        return Season(self.database, self.season, self.season_type) if self.last_10 else self
+
+    @property
+    def has_games(self) -> bool:
+        """Whether NBA.com's own stats were downloaded, and not only what the calculated stats needed."""
+        return has_rows(self.con, "team_games", self.season, self.season_type)
 
     def cached(self, name: str, table: str, load):
-        return cache.get(self.database.version, (name, table, self.season, self.season_type), load)
+        return cache.get(self.database.version, (name, table, self.season, self.season_type, self.last_10), load)
 
     def table(self, table: str) -> list[dict]:
         """A whole table. Shared between requests, so never change it."""
@@ -144,14 +167,18 @@ class Season:
         return self.cached("rows", table, load or (lambda: self.rows(table)))
 
     def rated_teams(self) -> list[dict]:
-        teams = self.rows("calc_team")
-        ratings = rating.team_ratings(teams, self.rows("team_games"))
+        teams, games = self.rows("calc_team"), self.rows("team_games")
+        if self.last_10 or not (games or any(t.get("FORM") is not None for t in teams)):
+            return teams  # the ratings are about whole seasons, and need the last games
+        ratings = rating.team_ratings(teams, games)
         return [{**t, "RATING": ratings[t["TEAM_ID"]]} for t in teams]
 
     def rated_players(self) -> list[dict]:
-        """Only those who play enough to be ranked get a rating."""
-        games = {t["TEAM_ID"]: t["GP"] for t in self.table("calc_team")}
+        """Only those who play enough to be ranked get a rating, and only where on/off and defended shots exist."""
         players = self.rows("calc_player")
+        if self.last_10 or not self.has_games:
+            return players
+        games = {t["TEAM_ID"]: t["GP"] for t in self.table("calc_team")}
         regulars = [p for p in players if plays_enough(p, games.get(p["TEAM_ID"], 0))]
         ratings = rating.player_ratings(
             regulars, self.rows("player_on_off"), self.rows("player_shot_defense"))
@@ -163,6 +190,10 @@ class Season:
 
     def rows(self, table: str, where: str = "", args: tuple = ()) -> list[dict]:
         """Rows of this part of the season. `table` and `where` never contain user input."""
+        if self.last_10 and table != "players":
+            if table not in calculate.LAST_10:
+                return []
+            table = calculate.LAST_10[table]
         if not self.con.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (table,)).fetchone():
             return []
         found = self.con.execute(f"SELECT * FROM {db.q(table)} WHERE SEASON = ? AND SEASON_TYPE = ? {where}",
@@ -179,7 +210,13 @@ class Season:
 
     def answer(self, **content) -> JSONResponse:
         # Building the response here skips FastAPI's conversion, which is slow for big tables.
-        return JSONResponse({"season": self.season, "season_type": self.season_type, **content})
+        return JSONResponse({"season": self.season, "season_type": self.season_type, "last_10": self.last_10,
+                             **content})
+
+
+def has_rows(con, table: str, season: str, season_type: str) -> bool:
+    return bool(periods.has_table(con, table) and con.execute(
+        f"SELECT 1 FROM {table} WHERE SEASON = ? AND SEASON_TYPE = ? LIMIT 1", (season, season_type)).fetchone())
 
 
 def database():
@@ -192,7 +229,7 @@ OpenDatabase = Annotated[Database, Depends(database)]
 
 def seasons(con) -> list[sqlite3.Row]:
     """The seasons with stats, also while all of them are being refreshed and `games` is unknown.
-    Seasons that are only known as a part of careers do not count."""
+    Seasons that are only known as a part of careers do not count: those were stored before their stats were."""
     return con.execute("""SELECT season, season_type, MAX(games) games, MAX(updated_at) updated_at,
                                  SUM(error IS NOT NULL) failed FROM dataset_status
                           WHERE season_type != ? AND dataset != ? GROUP BY season, season_type
@@ -202,11 +239,17 @@ def seasons(con) -> list[sqlite3.Row]:
 
 def current(database: OpenDatabase,
             season: Annotated[str | None, Query(pattern=r"^\d{4}-\d{2}$", description="Default: the latest")] = None,
-            season_type: SeasonType = "Regular Season") -> Season:
+            season_type: SeasonType = "Regular Season",
+            last_10: Annotated[bool, Query(
+                description="Only the last ten games of every team, and the last ten that every player played. "
+                            "Only calculated stats")] = False) -> Season:
     known = [r["season"] for r in seasons(database.con) if r["season_type"] == season_type]
     if not known or (season and season not in known):
         raise HTTPException(404, f"No data for {season or 'any season'} {season_type}")
-    return Season(database, season or known[0], season_type)
+    season = season or known[0]
+    if last_10 and not calculate.has_last_10(database.con, season, season_type):
+        raise HTTPException(404, f"No stats for the last 10 games of {season} {season_type}")
+    return Season(database, season, season_type, last_10)
 
 
 CurrentSeason = Annotated[Season, Depends(current)]
@@ -214,6 +257,10 @@ Id = Annotated[int, Path(ge=1, le=MAX_ID)]
 
 
 def award_eligible(season: Season) -> set[int]:
+    season = season.whole
+    if not season.has_games:
+        raise HTTPException(422, f"award_eligible_only needs game logs, and there are none for {season.season}")
+
     def load():
         games = {t["TEAM_ID"]: t["GP"] for t in season.table("calc_team")}
         return awards.eligible(season.rows("player_games"), season.table("calc_player"), games)
@@ -336,9 +383,14 @@ STANDING = {"conference": "CONFERENCE", "division": "DIVISION", "conference_rank
 
 @app.get("/api/status")
 def status(database: OpenDatabase):
-    """Which seasons there are, how many games they contain and when they were last updated."""
+    """Which seasons there are, how many games they contain and when they were last updated.
+
+    `complete` seasons have every group of stats. The others only have the calculated ones, no game logs, and no
+    ratings of players. `last_10` tells if there are stats for the last ten games."""
     return {"seasons": [{"season": r["season"], "season_type": r["season_type"], "games": r["games"],
-                         "updated_at": r["updated_at"], "failed_datasets": r["failed"]}
+                         "updated_at": r["updated_at"], "failed_datasets": r["failed"],
+                         "complete": has_rows(database.con, "team_games", r["season"], r["season_type"]),
+                         "last_10": calculate.has_last_10(database.con, r["season"], r["season_type"])}
                         for r in seasons(database.con)]}
 
 
@@ -381,6 +433,13 @@ def similar(part: str, word: str) -> bool:
     return min(len(part), len(word)) >= 4 and SequenceMatcher(None, part[:len(word) + 1], word).ratio() >= 0.8
 
 
+def people(season: Season) -> list[dict]:
+    """The list of players. An earlier season has none, so then it is everyone who played."""
+    return season.table("players") or [
+        {"PERSON_ID": p["PLAYER_ID"], "PLAYER_FIRST_NAME": p["PLAYER_NAME"], "PLAYER_LAST_NAME": None,
+         "TEAM_ABBREVIATION": p["TEAM_ABBREVIATION"], "POSITION": p["POSITION"]} for p in season.table("calc_player")]
+
+
 def find(season: Season, words: list[str], same) -> tuple[list[dict], list[dict]]:
     """Teams and players, first those with exactly this nickname, and then those who play the most."""
     def matches(*names):
@@ -393,7 +452,7 @@ def find(season: Season, words: list[str], same) -> tuple[list[dict], list[dict]
     minutes = {p["PLAYER_ID"]: p["MIN"] for p in season.table("calc_player")}
     players = [{"id": p["PERSON_ID"], "name": full_name(p), "team": p["TEAM_ABBREVIATION"], "position": p["POSITION"],
                 "nickname": nickname(nicknames.PLAYERS.get(plain(full_name(p))))}
-               for p in season.table("players") if matches(full_name(p), nicknames.PLAYERS.get(plain(full_name(p))))]
+               for p in people(season) if matches(full_name(p), nicknames.PLAYERS.get(plain(full_name(p))))]
     players.sort(key=lambda p: (not p["nickname"], -minutes.get(p["id"], 0), p["name"]))
     teams = [{"id": t["TEAM_ID"], "name": t["TEAM_NAME"], "team": t["TEAM_ABBREVIATION"],
               "nickname": nickname(t["TEAM_ABBREVIATION"], nicknames.TEAMS.get(t["TEAM_ABBREVIATION"]))}
@@ -515,12 +574,22 @@ def record_at(con: sqlite3.Connection, game: dict, side: str) -> dict:
     return {"wins": row[0] or 0, "losses": row[1] or 0}
 
 
+def meetings(con: sqlite3.Connection, game: dict, limit=5) -> list[dict]:
+    """The latest finished games between the two teams, in all seasons there are and without this one."""
+    pair = (game["HOME_TEAM_ID"], game["AWAY_TEAM_ID"])
+    return [{"season": g["SEASON"], **scheduled_game(dict(g), {})} for g in con.execute(
+        f"""SELECT * FROM {SCHEDULE.table} WHERE STATUS = 'final' AND GAME_ID <> ?
+            AND GAME_TYPE NOT IN ('Preseason', 'All-Star')
+            AND ((HOME_TEAM_ID = ? AND AWAY_TEAM_ID = ?) OR (AWAY_TEAM_ID = ? AND HOME_TEAM_ID = ?))
+            ORDER BY GAME_DATE DESC, GAME_ID DESC LIMIT ?""", (game["GAME_ID"], *pair, *pair, limit))]
+
+
 @app.get("/api/games/{id}")
 def game_page(database: OpenDatabase, id: Annotated[str, Path(pattern=r"^[A-Za-z0-9]{1,20}$")]):
     """One game: the points of every period, and the stats of both teams and everyone who played.
 
     `periods` is empty until it is downloaded, and so are the stats of games that are not in the game logs,
-    such as preseason games. Players are sorted by minutes.
+    such as preseason games. Players are sorted by minutes. `meetings` are the latest other games between the teams.
     """
     con = database.con
     found = (con.execute(f"SELECT * FROM {SCHEDULE.table} WHERE GAME_ID = ?", (id,)).fetchone()
@@ -550,7 +619,7 @@ def game_page(database: OpenDatabase, id: Annotated[str, Path(pattern=r"^[A-Za-z
             "stats": game.team_stats(own, against) if own and against else None,
             "players": [{"id": p["PLAYER_ID"], "name": p["PLAYER_NAME"], "stats": game.player_stats(p, own)}
                         for p in squad]}
-    return JSONResponse({"season": g["SEASON"], **result})
+    return JSONResponse({"season": g["SEASON"], **result, "meetings": meetings(con, g)})
 
 
 # --- Teams and players ---
@@ -621,11 +690,23 @@ def team(season: CurrentSeason, id: Id):
     row = next((r for r in season.table("calc_team") if r["TEAM_ID"] == id), None)
     if not row:
         raise HTTPException(404, "No such team in this part of the season")
-    standing = next(iter(season.rows("standings", "AND TEAMID = ?", (id,))), None)
+    standing = next(iter(season.whole.rows("standings", "AND TEAMID = ?", (id,))), None)
     return season.answer(
         id=id, name=row["TEAM_NAME"], team=row["TEAM_ABBREVIATION"],
         standing=standing and {name: standing.get(c) for name, c in STANDING.items()},
         stats=ranked(season, KINDS["teams"], "calc_team", [id])[id])
+
+
+def seasons_of_players(season: Season) -> dict[int, list[str]]:
+    def load():
+        found = defaultdict(list)
+        for r in season.con.execute("SELECT PLAYER_ID, SEASON FROM calc_player WHERE SEASON_TYPE = ? "
+                                    "ORDER BY SEASON DESC", (season.season_type,)):
+            found[r["PLAYER_ID"]].append(r["SEASON"])
+        return dict(found)
+    if not periods.has_table(season.con, "calc_player"):
+        return {}
+    return cache.get(season.database.version, ("seasons of players", season.season_type), load)
 
 
 @app.get("/api/players/{id}")
@@ -633,14 +714,19 @@ def player(season: CurrentSeason, id: Id):
     """A player's details, calculated stats and career. Stats are empty for a player without games.
 
     The career covers the regular seasons until this one. It is empty if earlier seasons are not in the database.
+    `seasons` are those with stats of this player, the latest first.
     """
     info = next(iter(season.rows("players", "AND PERSON_ID = ?", (id,))), None)
     row = next((r for r in season.table("calc_player") if r["PLAYER_ID"] == id), None)
+    seasons = seasons_of_players(season).get(id, [])
+    if not info and seasons:  # not in the league in this season
+        info = career.known_player(season.con, id) or {}
     if not info and not row:
         raise HTTPException(404, "No such player in this part of the season")
     k, info = KINDS["players"], info or {}
-    base = next(iter(season.rows("player_base", "AND PLAYER_ID = ?", (id,))), {})
-    whole = (career.of_player(season.con, season.season, id, row) if season.season_type == career.SEASON_TYPE
+    base = next(iter(season.whole.rows("player_base", "AND PLAYER_ID = ?", (id,))), {})
+    all_games = next((r for r in season.whole.table("calc_player") if r["PLAYER_ID"] == id), None)
+    whole = (career.of_player(season.con, season.season, id, all_games) if season.season_type == career.SEASON_TYPE
              else None)
     return season.answer(
         id=id, name=row["PLAYER_NAME"] if row else full_name(info),
@@ -652,7 +738,7 @@ def player(season: CurrentSeason, id: Id):
         college=info.get("COLLEGE"), country=info.get("COUNTRY"),
         draft={"year": info.get("DRAFT_YEAR"), "round": info.get("DRAFT_ROUND"), "pick": info.get("DRAFT_NUMBER")},
         qualified=qualifier(season, k)(id), stats=player_stats(season, id) if row else {},
-        career=whole)
+        career=whole, seasons=seasons)
 
 
 @app.get("/api/{kind}/{id}/stats/{group}")
@@ -682,8 +768,11 @@ def games(season: CurrentSeason, kind: KindName, id: Id):
         return {**r, "START_UTC": g.get("START_UTC"), "TEAM_SCORE": ours, "OPP_SCORE": theirs}
 
     rows = [with_game(r)
-            for r in season.rows(f"{kind.removesuffix('s')}_games", f"AND {KINDS[kind].id} = ?", (id,))]
-    return season.answer(rows=sorted(rows, key=lambda r: r["GAME_DATE"], reverse=True))
+            for r in season.whole.rows(f"{kind.removesuffix('s')}_games", f"AND {KINDS[kind].id} = ?", (id,))]
+    rows.sort(key=lambda r: (r["GAME_DATE"], r["GAME_ID"]), reverse=True)
+    if season.last_10:
+        rows = [r for r in rows if r["WL"]][:recent.GAMES]
+    return season.answer(rows=rows)
 
 
 @app.get("/api/{kind}/{id}/play-types")

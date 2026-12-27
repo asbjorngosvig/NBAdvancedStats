@@ -163,9 +163,10 @@ def form(teams: list[dict], games: list[dict]) -> dict[int, float]:
 
 
 def team_ratings(teams: list[dict], games: list[dict]) -> dict[int, float]:
+    """Of an earlier season there are no games, but its teams have a FORM that was calculated from them."""
     if not teams:
         return {}
-    recent = form(teams, games)
+    recent = form(teams, games) if games else {t["TEAM_ID"]: t.get("FORM") for t in teams}
     ratings = combine({
         "strength": [t.get("ADJ_NETRTG") for t in teams],
         "record": [t.get("W_PCT") for t in teams],

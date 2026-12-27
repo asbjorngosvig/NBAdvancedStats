@@ -24,7 +24,9 @@ const playedSide = (id: number, score: number, periods: number[], who: [id: numb
   players: who.map(([player, name, PTS, PLUS_MINUS]) => ({ id: player, name, stats: { ...LINE, PTS, PLUS_MINUS, USG_PCT: 25.5 } })) })
 /** The page of the finished game in GAMES. */
 export const PLAYED: GameDetails = { ...GAMES[0], season: "2026-27",
-  away: playedSide(2, 99, [20, 20, 25, 25, 9], [[12, "Bo Berg", 24, -2]], { TOV: 12, FG_PCT: 0.45 }), home: playedSide(1, 101, [30, 20, 20, 20, 11], [[11, "Ann Čapek", 31, 6]], { TOV: 9 }) }
+  away: playedSide(2, 99, [20, 20, 25, 25, 9], [[12, "Bo Berg", 24, -2]], { TOV: 12, FG_PCT: 0.45 }), home: playedSide(1, 101, [30, 20, 20, 20, 11], [[11, "Ann Čapek", 31, 6]], { TOV: 9 }),
+  meetings: [{ ...game("2026-11-02", { status: "final", home: side(2, 90), away: side(1, 110) }), season: "2026-27" },
+    { ...game("2026-05-01", { status: "final", type: "Playoffs", home: side(1, 88), away: side(2, 80) }), season: "2025-26" }] }
 export const stat = (value: number, percentile: number | null) => ({ value, rank: percentile == null ? null : 1, of: 30, percentile })
 export const PLAYERS = [
   { id: 11, name: "Ann Čapek", team_id: 1, team: "T1", position: "G", PTS_PG: 20, PTS_PER36: 21, TOV_PG: 3, PTS: 917, BPM: 5, RATING: 91.6, OFFENSE_RATING: 95, DEFENSE_RATING: 83.7, GP: 30, FG3_PCT: 0.4, percentiles: { PTS_PG: 100, TOV_PG: 0, BPM: 98, GP: 60, FG3_PCT: 70, RATING: 98, OFFENSE_RATING: 97, DEFENSE_RATING: 90 } },
@@ -38,10 +40,36 @@ export const fake = {
   game: null as GameDetails | null, noScores: false, // games that are in the log but not in the schedule yet
 }
 
+export const SEASONS = [["2026-27", true], ["2025-26", false], ["2003-04", false]].map(([season, now]) => ({ season, season_type: "Regular Season", complete: now, last_10: now }))
+const OLD = { id: 14, name: "Old Timer", team_id: 1, team: "T1", position: "F", PTS_PG: 28, BPM: 9, GP: 80, percentiles: { PTS_PG: 100, BPM: 99, GP: 95 } }
+/** The last ten games, and earlier seasons. Only the calculated stats exist, and players have no rating. */
+function otherGames(path: string, q: URLSearchParams, season: { season: string | null; last_10?: boolean }): unknown {
+  if (q.get("group") && q.get("group") !== "calculated") return undefined
+  if (/\bRATING\b/.test(q.get("columns") ?? "") && (season.last_10 || path === "/api/players")) return undefined
+  const about = { ...season, qualified: true, seasons: ["2026-27", "2025-26"], teams_this_season: ["T1"], draft: { year: 2020, round: 1, pick: 3 } }
+  switch (path) {
+    case "/api/players": return { ...season, rows: season.last_10 ? [{ ...PLAYERS[0], RATING: undefined, PTS_PG: 41, GP: 10 }] : [OLD] }
+    case "/api/teams": return { ...season, rows: [{ ...side(1), NETRTG: 1.5, W: 8, RATING: season.last_10 ? undefined : 90 }] }
+    case "/api/search": return { teams: [], players: season.last_10 ? [PLAYERS[0]] : [OLD].filter((p) => p.name.toLowerCase().includes(q.get("q")!)) }
+    case "/api/players/11": return season.season === "2003-04" ? { ...about, id: 11, name: "Ann Čapek", team: null, team_id: null, position: "G", teams_this_season: [], stats: {} }
+      : { ...PLAYERS[0], RATING: undefined, ...about, stats: { GP: stat(10, 60), MIN_PG: stat(33, 80), PTS_PG: { ...stat(41, 100), rank: 1, of: 300 } }, career: { seasons: 6, games: 400, stats: { PTS_PG: 21, PTS: 9000 } } }
+    case "/api/players/14": return { ...OLD, ...about, seasons: ["2025-26"], team: season.last_10 ? null : "T1", team_id: season.last_10 ? null : 1, stats: season.last_10 ? {} : { GP: stat(80, 95), PTS_PG: stat(28, 100) } }
+    case "/api/teams/1": return { ...side(1), ...season, standing: season.last_10 ? { conference: "East", division: "Atlantic", conference_rank: 2, record: "9-6", home: "5-2", road: "4-4", last_10: "6-4", streak: "W 2" } : null,
+      stats: { GP: stat(10, 50), W: stat(8, 90), L: stat(2, 90), NETRTG: stat(1.5, 60), ...(!season.last_10 && { RATING: stat(90, 97) }) } }
+    case "/api/players/11/games": case "/api/teams/1/games": return { rows: season.last_10 ? [{ GAME_ID: "2", GAME_DATE: "2026-12-23", START_UTC: null, MATCHUP: "T1 vs. T2", WL: "W", PTS: 31, TEAM_SCORE: 120, OPP_SCORE: 111, MIN: 30, FGM: 10, FGA: 20, PLUS_MINUS: 12 }] : [] }
+  }
+  return undefined
+}
+
 function answer(url: string): unknown {
   const { pathname: path, searchParams: q } = new URL(url, "http://site")
   const season = { season: "2026-27", season_type: "Regular Season" }
   if (path === `/api/games/${fake.game?.id}`) return fake.game
+  if (path === "/api/status") return { seasons: SEASONS }
+  const last = q.get("last_10") === "true", asked = q.get("season")
+  if (path.startsWith("/api/schedule") || path.startsWith("/api/standings")) { if (last || asked) return undefined }
+  else if (asked && !SEASONS.some((s) => s.season === asked)) return undefined
+  else if (last || (asked && asked !== "2026-27")) return otherGames(path, q, last ? { ...season, last_10: true } : { ...season, season: asked })
   switch (path) {
     case "/api/schedule": {
       const rows = [...(fake.noGames ? [] : GAMES), ...fake.extraGames].filter((g) => g.date >= q.get("start")! && g.date <= q.get("end")! && (!q.get("status") || g.status === q.get("status")))
@@ -65,6 +93,7 @@ function answer(url: string): unknown {
       stats: { GP: stat(30, 60), PTS_PG: { ...stat(20, 97), rank: 102, of: 303 }, TOV_PG: stat(3, 3), BPM: stat(5, null), RATING: stat(91.6, 98), OFFENSE_RATING: stat(95, 97), DEFENSE_RATING: stat(83.7, 90), FG3_PCT: stat(0.4, 70), BLK_PG: stat(1, null), STOCKS_PG: stat(2.5, 80) },
       career: { seasons: 7, games: 1500, stats: { PTS: 33000, PTS_PG: 22, STOCKS: 3000, STOCKS_PG: 2, FG_PCT: 0.5, FGM: 12000, FG3_PCT: null, FG3M: 0, TS_PCT: 0.6, BPM: -1.25 } } }
     case "/api/players/12": return { ...season, ...PLAYERS[1], teams_this_season: ["T2"], qualified: true, draft: { year: 2022, round: 2, pick: 40 }, stats: { GP: stat(17, 20), PTS_PG: stat(30, 99), TOV_PG: stat(1, 100), BPM: stat(5, 60), FG3_PCT: stat(0.35, 40) } }
+    case "/api/players/14": return { ...season, ...OLD, team: null, team_id: null, seasons: ["2025-26"], teams_this_season: [], qualified: false, draft: { year: null, round: null, pick: null }, stats: {} }
     case "/api/players/13": return { ...season, ...PLAYERS[1], id: 13, name: "Cy Dahl", teams_this_season: ["T2"], qualified: false, draft: { year: null, round: null, pick: null }, career: { seasons: 1, games: 1, stats: {} }, stats: { MIN_PG: { value: 4, rank: null, of: null, percentile: null, would_be: 0.7 }, FG3_PCT: stat(1, null), BLK_PG: stat(2, null), PTS_PG: { ...stat(33.3, null), would_be: 98.7 } } }
     case "/api/teams/2": return { ...side(2), standing: null, stats: { W: stat(6, 20), NETRTG: stat(-3, 20) } }
     case "/api/teams/1": return { ...side(1), standing: { conference: "East", division: "Atlantic", conference_rank: 2, record: "9-6", home: "5-2", road: "4-4", last_10: "6-4", streak: "W 2" },

@@ -11,7 +11,7 @@ const playing = (g: Game) => gameState(g) === "In progress"
 /** The games a team has left, with the one being played now first. */
 export function useNextGames(team: number) {
   const today = visitorDay()
-  const { games, ...rest } = useSchedule(addDays(today, -1), addDays(today, 60), `team_id=${team}&limit=12`)
+  const { games, ...rest } = useSchedule(addDays(today, -1), addDays(today, 300), `team_id=${team}&limit=120`)
   // A game that began before midnight can still be played.
   return { ...rest, games: games?.filter((g) => g.status !== "final" && (g.date >= today || playing(g))) }
 }

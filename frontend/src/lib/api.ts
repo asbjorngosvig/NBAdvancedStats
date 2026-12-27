@@ -26,7 +26,7 @@ export type GameSide = Side & {
   record: { wins: number; losses: number }; periods: number[]; stats: Record<string, number | null> | null
   players: { id: number; name: string; stats: Record<string, number | null> }[]
 }
-export type GameDetails = Omit<Game, "home" | "away"> & { season: string; home: GameSide; away: GameSide }
+export type GameDetails = Omit<Game, "home" | "away"> & { season: string; home: GameSide; away: GameSide; meetings: (Game & { season: string })[] }
 export type Schedule = { season: string; updated_at: string; total: number; rows: Game[] }
 /** Regular seasons until this one, with plain numbers instead of ranks. */
 export type Career = { seasons: number; games: number; stats: Record<string, number | null> }
@@ -35,6 +35,7 @@ export type Player = {
   position: string | null; age: number | null; number: string | null; height: string | null; weight: string | null
   college: string | null; country: string | null; qualified: boolean; season: string; stats: Stats
   draft: { year: number | null; round: number | null; pick: number | null }
+  last_10?: boolean; seasons?: string[] // those with stats of this player, the latest first
   career?: Career | null // missing when earlier seasons are not in the database
 }
 export type Standing = {

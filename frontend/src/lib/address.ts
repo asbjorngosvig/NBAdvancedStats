@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router"
 
 /** The settings after the question mark, and a way to change some of them. Empty values are removed.
  *  The page needs a moment to show a change, so quick changes build on the newest one and not on what is shown.
+ *  The back button leaves the page, unless a change is made with `undo`: then it takes that back.
  *  `onOutside` hears of changes made elsewhere, such as by a link or the back button. */
 export function useAddress(onOutside?: (params: URLSearchParams) => void) {
   const [params, setParams] = useSearchParams()
@@ -17,13 +18,13 @@ export function useAddress(onOutside?: (params: URLSearchParams) => void) {
     coming.current = []
     outside.current?.(params)
   }, [params])
-  const set = useCallback((changes: Record<string, string | null>) => {
+  const set = useCallback((changes: Record<string, string | null>, undo = false) => {
     const next = new URLSearchParams(newest.current)
     for (const [k, v] of Object.entries(changes)) if (v) next.set(k, v); else next.delete(k)
     if (String(next) === String(newest.current)) return
     newest.current = next
     coming.current.push(String(next))
-    send.current(next, { replace: true })
+    send.current(next, { replace: !undo })
   }, []) // always the same function, so that effects can use it without running again for every change
   return [params, set] as const
 }

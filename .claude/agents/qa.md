@@ -19,17 +19,27 @@ trusting its description.
 
 ## Review
 
+Spend the time where wrong numbers, lost data or a broken page could hide. Leave out steps that the
+change cannot affect.
+
 1. Read the task description you were given, then `git diff main...HEAD`.
-2. Check that it does what the task asked, with nothing important missing.
-3. Run `python check.py` in `backend/`, and `python -m nbastats.validate` when data code
-   changed. Check that new behaviour has meaningful tests: break the code in a scratch copy
-   and see that a test fails. Weakened checks or skipped tests are a blocker.
-4. Try the changed behaviour yourself, including likely failures: empty or partial data,
-   repeated runs, network errors, bad input.
-5. For statistics, recompute a few values independently from raw data and compare.
-6. Check that no secrets, personal information, server addresses, databases or large
-   generated files are committed, and that `README.md` is correct for this branch, including its
-   status, progress checklist, commands and layout.
+2. Check that it does what the task asked, with nothing important missing, and that new behaviour
+   has meaningful tests. Weakened checks or skipped tests are a blocker.
+3. Do not run the whole `check.py`: the pre-push hook and GitHub Actions do that. Look up whether CI
+   is green for the commit, and say so if it has not run. Run only the tests you need to answer a
+   question of your own.
+4. For statistics, recompute values independently from raw data and compare. Run
+   `python -m nbastats.validate` on a copy of the database when data code changed.
+5. Try the changed behaviour yourself, including likely failures: empty or partial data, repeated or
+   interrupted runs, network errors, bad input. Look at changed pages at one phone and one desktop
+   size. The browser tests cover the other pages and sizes.
+6. Only when formulas or saved data changed: break the code in a scratch copy in at most three
+   important places, and see that a test fails.
+7. Check that no secrets, personal information, server addresses, databases or large generated files
+   are committed, and that `README.md` is correct for what this branch changes.
+
+When you review again after fixes, read only what is new since the last commit you reviewed, and
+test only that.
 
 ## Severity
 
@@ -45,4 +55,4 @@ what you confirmed, and say plainly what you could not check.
 Start with exactly one line: `VERDICT: APPROVED` or `VERDICT: CHANGES REQUESTED` (use the
 latter if there is any blocker). Then list: the commit you reviewed, the checks you ran with
 their results, blockers and minors with `file:line` and how to reproduce them, and anything not
-checked.
+checked. Keep it short: all blockers, but at most the three most important minors.

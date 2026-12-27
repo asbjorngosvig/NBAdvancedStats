@@ -1,5 +1,5 @@
-"""Everything a change must pass. Used by the pre-push hook, GitHub Actions and QA:  python check.py
-`python check.py backend`, `website` and `browser` run one part."""
+"""Everything a change must pass. GitHub Actions runs all of it:  python check.py
+`python check.py backend`, `website` and `browser` run one part. `python check.py quick` is for before a push."""
 import os
 import shutil
 import subprocess
@@ -22,21 +22,28 @@ CHECKS = {
 }
 
 
+# About a minute: the style of all code, and the types, tests and build of the website.
+QUICK = {"backend": {"lint": CHECKS["backend"]["lint"]}, "website": CHECKS["website"]}
+
+
 def main(parts: list[str]) -> int:
+    checks = QUICK if parts == ["quick"] else CHECKS
+    if checks is QUICK:
+        parts = []
     if unknown := set(parts) - CHECKS.keys():
-        sys.exit(f"Unknown part: {', '.join(unknown)}. Choose from {', '.join(CHECKS)}")
+        sys.exit(f"Unknown part: {', '.join(unknown)}. Choose from quick, {', '.join(CHECKS)}")
     failed = []
-    for part in parts or CHECKS:
+    for part in parts or checks:
         if part != "backend" and not (WEBSITE / "node_modules").exists():
             print(f"== {part}: run `npm ci` in frontend/ first", flush=True)
             failed.append(part)
             continue
-        for name, command in CHECKS[part].items():
+        for name, command in checks[part].items():
             print(f"== {name}", flush=True)
             if subprocess.run(command, cwd=BACKEND if part == "backend" else WEBSITE,
                               env={**os.environ, "PYTHON": sys.executable}).returncode:
                 failed.append(name)
-    print("FAILED: " + ", ".join(failed) if failed else "All checks passed")
+    print("FAILED: " + ", ".join(failed) if failed else f"All {'quick ' if checks is QUICK else ''}checks passed")
     return bool(failed)
 
 

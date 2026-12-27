@@ -37,12 +37,11 @@ def rate_parts(p, t) -> dict:
     }
 
 
-def calc_stints(games: pd.DataFrame, team: pd.DataFrame, positions: pd.Series) -> pd.DataFrame:
+def calc_stints(games: pd.DataFrame, team: pd.DataFrame, positions: pd.Series, league: pd.Series) -> pd.DataFrame:
     """One row per player and team, with the parts that calc_player adds up."""
     s = games.groupby(["PLAYER_ID", "TEAM_ID"], as_index=False)[["MIN", *BOX]].sum()
     s["POSITION"] = s.PLAYER_ID.map(positions)
     t = team.loc[s.TEAM_ID].set_index(s.index)
-    league = league_totals(team)
     s["POSS"] = s.MIN * t.PACE / 48
     for name, (top, bottom) in rate_parts(s, t).items():
         s[name + "_TOP"], s[name + "_BOTTOM"] = top, bottom
@@ -50,15 +49,26 @@ def calc_stints(games: pd.DataFrame, team: pd.DataFrame, positions: pd.Series) -
     s["OWS"], s["DWS"] = win_shares(s, t, league)
     league_ortg = 100 * league.PTS / league.POSS
     played = s[s.MIN > 0]
-    return s.join(pd.concat([team_bpm(p, team.loc[team_id], league_ortg)
-                             for team_id, p in played.groupby("TEAM_ID")]))
+    return s.join(team_bpm(played, t.loc[played.index], league_ortg, played.TEAM_ID))
 
 
 def calc_player(games: pd.DataFrame, team: pd.DataFrame, positions: pd.Series) -> pd.DataFrame:
     """games: player rows of finished games. team: calc_team() for exactly those games.
     positions: listed position by PLAYER_ID. Returns a frame indexed by PLAYER_ID."""
+    stints = calc_stints(games, team, positions, league_totals(team))
+    return add_up(games, stints, positions, average_per(stints))
+
+
+def average_per(stints: pd.DataFrame) -> float:
+    """PER_MIN per minute over the whole league, which is a PER of 15."""
+    p = stints.groupby("PLAYER_ID")[["PER_MIN", "MIN"]].sum()
+    return p.PER_MIN[p.MIN > 0].sum() / p.MIN.sum()
+
+
+def add_up(games: pd.DataFrame, stints: pd.DataFrame, positions: pd.Series, league_per: float) -> pd.DataFrame:
+    """One row per player from their games and stints. league_per: see average_per()."""
     games = games.sort_values(["GAME_DATE", "GAME_ID"])
-    stints = calc_stints(games, team, positions)
+    stints = stints.copy()
     # Weighted averages are added up as value x weight and divided at the end.
     for columns, weight in ((BY_MINUTES, "MIN"), (BY_POSSESSIONS, "POSS")):
         stints[columns] = stints[columns].mul(stints[weight], axis=0)
@@ -77,7 +87,6 @@ def calc_player(games: pd.DataFrame, team: pd.DataFrame, positions: pd.Series) -
     # min_count: a player without any minutes gets a missing value instead of 0.
     total = by_player[[c for c in stints if c.endswith(("_TOP", "_BOTTOM"))]
                       + BY_MINUTES + BY_POSSESSIONS + ["POSS", "PER_MIN", "OWS", "DWS", "VORP"]].sum(min_count=1)
-    league_per = total.PER_MIN[p.MIN > 0].sum() / p.MIN.sum()
     ws = total.OWS + total.DWS
     rates = [c[:-len("_TOP")] for c in total if c.endswith("_TOP")]
     return add_columns(p, {
