@@ -1,5 +1,6 @@
 import type { Kind } from "./api"
-import { CATEGORIES, statName, type Column } from "./stats"
+import { format } from "./format"
+import { CATEGORIES, statName, STOCKS, type Column } from "./stats"
 
 const pick = (kind: Kind, category: string, stats: string[]): Column[] => {
   const all = CATEGORIES[kind].flatMap((c) => c.sections.flatMap((s) => s.columns.map((column) => ({ id: c.id, column }))))
@@ -13,8 +14,14 @@ const pick = (kind: Kind, category: string, stats: string[]): Column[] => {
 
 /** The big numbers at the top of a page, and the percentile bars below them. All from the calculated group. */
 export const HEADLINE: Record<Kind, Column[]> = {
-  players: pick("players", "overview", ["PTS", "REB", "AST", "TS_PCT", "USG_PCT", "BPM", "VORP"]),
+  players: [...pick("players", "overview", ["PTS", "AST", "REB"]), STOCKS, ...pick("players", "overview", ["FG_PCT", "FG3_PCT", "FT_PCT", "TS_PCT", "BPM"])],
   teams: pick("teams", "overview", ["ORTG", "DRTG", "NETRTG", "SRS", "PACE", "PTS", "OPP_PTS"]),
+}
+/** Below the numbers of a career: how many points and so on, and how many shots were made. */
+export function careerTotal(c: Column, stats: Record<string, number | null>): string {
+  const made = ({ FG_PCT: "FGM", FG3_PCT: "FG3M", FT_PCT: "FTM" } as Record<string, string>)[c.stat]
+  if (made) return `${format(stats[made], "whole")} made`
+  return c.scaled ? `${format(stats[c.stat], "whole")} total` : ""
 }
 export const PROFILE: Record<Kind, { name: string; columns: Column[] }[]> = {
   players: [

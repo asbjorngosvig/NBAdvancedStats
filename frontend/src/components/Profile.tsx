@@ -1,24 +1,59 @@
-import type { Kind, Stats } from "../lib/api"
+import type { Kind, Player, Stat, Stats } from "../lib/api"
 import { format, ordinal, unit } from "../lib/format"
-import { HEADLINE, perGame, PROFILE } from "../lib/profile"
+import { careerTotal, HEADLINE, perGame, PROFILE } from "../lib/profile"
+import type { Column } from "../lib/stats"
 import { tierOfStat } from "../lib/tiers"
 import { Panel } from "./Page"
 import { TierLegend } from "./Tier"
 
-export function Headline({ kind, stats }: { kind: Kind; stats: Stats }) {
+const rankOf = (s?: Stat) => (s?.rank ? `${ordinal(s.rank)} of ${s.of}` : "Not ranked")
+
+function Numbers({ columns, value, below, className }: {
+  columns: Column[]; value: (c: Column) => number | null | undefined; below: (c: Column) => string; className: string
+}) {
   return (
-    <dl className="panel mb-4 grid grid-cols-3 overflow-hidden sm:grid-cols-4 lg:grid-cols-7">
-      {HEADLINE[kind].map((c) => {
-        const s = stats[perGame(c)]
-        return (
-          <div key={c.stat} className="flex flex-col px-4 py-3 shadow-[0_0_0_0.5px_var(--line)]" title={c.title}>
-            <dt className="caps">{c.label}</dt>
-            <dd className="text-[24px] leading-tight font-bold tabular-nums">{format(s?.value, c.format)}</dd>
-            <dd className="text-[12px] text-soft">{s?.rank ? `${ordinal(s.rank)} of ${s.of}` : "Not ranked"}</dd>
-          </div>
-        )
-      })}
+    <dl className={`grid grid-cols-3 overflow-hidden ${className}`}>
+      {columns.map((c) => (
+        <div key={c.stat} className="flex flex-col px-4 py-3 shadow-[0_0_0_0.5px_var(--line)]" title={c.title}>
+          <dt className="caps">{c.label}</dt>
+          <dd className="text-[24px] leading-tight font-bold tabular-nums">{format(value(c), c.format)}</dd>
+          {below(c) && <dd className="text-[12px] text-soft">{below(c)}</dd>}
+        </div>
+      ))}
     </dl>
+  )
+}
+
+/** The big numbers at the top of a team's page. */
+export const Headline = ({ stats }: { stats: Stats }) => (
+  <Numbers columns={HEADLINE.teams} value={(c) => stats[perGame(c)]?.value} below={(c) => rankOf(stats[perGame(c)])}
+    className="panel mb-4 sm:grid-cols-4 lg:grid-cols-7" />
+)
+
+function PlayerBar({ title, note, ...numbers }: {
+  title: string; note?: string; value: (c: Column) => number | null | undefined; below: (c: Column) => string
+}) {
+  return (
+    <section className="panel mb-4 overflow-hidden" aria-label={title}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 border-b border-line px-4 py-2">
+        <h2>{title}</h2>
+        {note && <span className="text-[13px] text-soft">{note}</span>}
+      </div>
+      <Numbers columns={HEADLINE.players} className="lg:grid-cols-9" {...numbers} />
+    </section>
+  )
+}
+
+const count = (n: number, one: string) => `${format(n, "whole")} ${one}${n === 1 ? "" : "s"}`
+
+/** The big numbers at the top of a player's page: this season with ranks, and the career with totals. */
+export function PlayerBars({ player: { season, stats, career } }: { player: Player }) {
+  return (
+    <>
+      <PlayerBar title={season} value={(c) => stats[perGame(c)]?.value} below={(c) => rankOf(stats[perGame(c)])} />
+      {career && <PlayerBar title="Career" note={`${count(career.seasons, "season")}, ${count(career.games, "game")}`}
+        value={(c) => career.stats[perGame(c)]} below={(c) => careerTotal(c, career.stats)} />}
+    </>
   )
 }
 

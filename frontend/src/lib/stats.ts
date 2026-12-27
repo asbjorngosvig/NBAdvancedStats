@@ -29,6 +29,8 @@ const from = (group: string) => (stat: string, label: string, title: string, for
   col(stat, label, title, format, { group, ...extra })
 
 const PTS = box("PTS", "PTS", "Points scored")
+/** Not in the tables, which show both parts. Only at the top of a player's page. */
+export const STOCKS = box("STOCKS", "STOCKS", "Steals and blocks added together")
 const RATING = col("RATING", "RTG", "Overall, from 0 to 100. Combines adjusted net rating, record and the last ten games", "whole")
 const RATINGS = [
   col("RATING", "RTG", "Overall, from 0 to 100. Combines the offense and defense ratings", "whole"),

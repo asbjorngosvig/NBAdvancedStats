@@ -48,6 +48,27 @@ test("a game being played is readable in both themes", async ({ page }) => {
   }
 })
 
+test("the bars of a player fit from phone to desktop, also with a long career", async ({ page }) => {
+  await page.route("**/api/players/101", async (route) => {
+    const response = await route.fetch(), body = await response.json()
+    const stats = { ...body.career.stats, PTS: 43874, PTS_PG: 26.7, REB: 12254, FGM: 16124, BPM: -10.1 }
+    await route.fulfill({ response, json: { ...body, career: { seasons: 24, games: 1646, stats } } })
+  })
+  await ready(page, "/players/101")
+  for (const width of [360, 375, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 800 })
+    for (const name of ["2026-27", "Career"]) {
+      const cells = page.getByRole("region", { name, exact: true }).locator("dl > div")
+      await expect(cells).toHaveCount(9)
+      const bad = await cells.evaluateAll((all) => all.filter((e) => e.scrollWidth > e.clientWidth || e.lastElementChild!.getBoundingClientRect().height > 40).map((e) => e.textContent))
+      expect(bad, `${name} at ${width}`).toEqual([])
+    }
+  }
+  await ready(page, "/players/108") // began before the seasons that are stored
+  await expect(page.getByRole("region", { name: "2026-27", exact: true })).toBeVisible()
+  await expect(page.getByRole("region", { name: "Career" })).toHaveCount(0)
+})
+
 test("small tables fit beside each other and on phones", async ({ page }) => {
   await ready(page, "/teams/1")
   for (const width of [375, 1024]) {

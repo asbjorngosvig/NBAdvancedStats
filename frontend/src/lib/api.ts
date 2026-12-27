@@ -20,11 +20,14 @@ export type Game = {
   arena: string | null; city: string | null; neutral: boolean; national_tv: string | null; home: Side; away: Side
 }
 export type Schedule = { season: string; updated_at: string; total: number; rows: Game[] }
+/** Regular seasons until this one, with plain numbers instead of ranks. */
+export type Career = { seasons: number; games: number; stats: Record<string, number | null> }
 export type Player = {
   id: number; name: string; team_id: number | null; team: string | null; teams_this_season: string[]
   position: string | null; age: number | null; number: string | null; height: string | null; weight: string | null
   college: string | null; country: string | null; qualified: boolean; season: string; stats: Stats
   draft: { year: number | null; round: number | null; pick: number | null }
+  career?: Career | null // missing when earlier seasons are not in the database
 }
 export type Standing = {
   conference: string; division: string; conference_rank: number; record: string; home: string; road: string

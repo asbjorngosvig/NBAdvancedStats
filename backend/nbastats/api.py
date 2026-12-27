@@ -20,7 +20,7 @@ from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
-from . import awards, db, nicknames, rating
+from . import awards, career, db, nicknames, rating
 from .datasets import SCHEDULE, WHOLE_SEASON, build_catalog
 
 SeasonType = Literal["Regular Season", "PlayIn", "Playoffs"]
@@ -191,12 +191,13 @@ OpenDatabase = Annotated[Database, Depends(database)]
 
 
 def seasons(con) -> list[sqlite3.Row]:
-    """The seasons with stats, also while all of them are being refreshed and `games` is unknown."""
+    """The seasons with stats, also while all of them are being refreshed and `games` is unknown.
+    Seasons that are only known as a part of careers do not count."""
     return con.execute("""SELECT season, season_type, MAX(games) games, MAX(updated_at) updated_at,
                                  SUM(error IS NOT NULL) failed FROM dataset_status
-                          WHERE season_type != ? GROUP BY season, season_type
+                          WHERE season_type != ? AND dataset != ? GROUP BY season, season_type
                           HAVING MAX(games) > 0 OR MAX(row_count) > 0
-                          ORDER BY season DESC, season_type DESC""", (WHOLE_SEASON,)).fetchall()
+                          ORDER BY season DESC, season_type DESC""", (WHOLE_SEASON, career.HISTORY)).fetchall()
 
 
 def current(database: OpenDatabase,
@@ -539,13 +540,18 @@ def team(season: CurrentSeason, id: Id):
 
 @app.get("/api/players/{id}")
 def player(season: CurrentSeason, id: Id):
-    """A player's details and calculated stats. Stats are empty for a player without games."""
+    """A player's details, calculated stats and career. Stats are empty for a player without games.
+
+    The career covers the regular seasons until this one. It is empty if earlier seasons are not in the database.
+    """
     info = next(iter(season.rows("players", "AND PERSON_ID = ?", (id,))), None)
     row = next((r for r in season.table("calc_player") if r["PLAYER_ID"] == id), None)
     if not info and not row:
         raise HTTPException(404, "No such player in this part of the season")
     k, info = KINDS["players"], info or {}
     base = next(iter(season.rows("player_base", "AND PLAYER_ID = ?", (id,))), {})
+    whole = (career.of_player(season.con, season.season, id, row) if season.season_type == career.SEASON_TYPE
+             else None)
     return season.answer(
         id=id, name=row["PLAYER_NAME"] if row else full_name(info),
         team_id=info.get("TEAM_ID") or (row and row["TEAM_ID"]),
@@ -555,7 +561,8 @@ def player(season: CurrentSeason, id: Id):
         number=info.get("JERSEY_NUMBER"), height=info.get("HEIGHT"), weight=info.get("WEIGHT"),
         college=info.get("COLLEGE"), country=info.get("COUNTRY"),
         draft={"year": info.get("DRAFT_YEAR"), "round": info.get("DRAFT_ROUND"), "pick": info.get("DRAFT_NUMBER")},
-        qualified=qualifier(season, k)(id), stats=ranked(season, k, "calc_player", [id])[id] if row else {})
+        qualified=qualifier(season, k)(id), stats=ranked(season, k, "calc_player", [id])[id] if row else {},
+        career=whole)
 
 
 @app.get("/api/{kind}/{id}/stats/{group}")

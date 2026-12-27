@@ -10,7 +10,7 @@ import sys
 import time
 from datetime import date
 
-from . import calculate, db
+from . import calculate, db, history
 from .datasets import SCHEDULE, WHOLE_SEASON, build_catalog
 from .source import NbaSource, SourceError
 
@@ -127,6 +127,8 @@ def main(argv=None) -> int:
     # Last, so that every game in the game logs is also final in the schedule.
     if not a.only or a.only in SCHEDULE.key:
         failed += update_schedule(con, source, a.season, lambda m: print(m, flush=True), a.allow_fewer)
+    if not a.only:
+        failed += history.keep_complete(con, source, lambda m: print(m, flush=True))
     return 1 if failed else 0
 
 
