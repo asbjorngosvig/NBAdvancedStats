@@ -7,7 +7,6 @@ import { Failed, Loading, PageHead, usePageTitle } from "../components/Page"
 import { join, StatsTable } from "../components/StatsTable"
 import { NameLink } from "../components/Names"
 import { TeamMark } from "../components/TeamMark"
-import { ReadMore } from "../components/Tier"
 import { useApi, useApiAll, type Kind, type StandingRow, type Table } from "../lib/api"
 import { useAddress } from "../lib/address"
 import { usePeriod, withColumns } from "../lib/period"
@@ -132,7 +131,7 @@ export function StatsPage({ kind }: { kind: Kind }) {
             {teams.data?.rows.filter((t) => !conference || !conferenceOf.size || conferenceOf.get(String(t.id)) === conference).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
           {thisSeason && <AgeChoice youngest={youngest} oldest={oldest} set={set} />}
-          <label className="flex items-center gap-2 px-1" title="Regulars average at least 10 minutes per team game. Only they get percentiles.">
+          <label className="flex items-center gap-2 px-1" title="Players who average at least 10 minutes per team game">
             <input type="checkbox" className="size-4 accent-(--accent)" checked={!everyone} onChange={(e) => set({ all: e.target.checked ? null : "1" })} />
             Regulars only
           </label>
@@ -151,7 +150,6 @@ export function StatsPage({ kind }: { kind: Kind }) {
               hidden={isPlayers ? [...(everyone ? [] : ["Regulars only"]), ...(awards ? ["Award eligible only"] : [])] : []}
               onSort={([s]) => set({ sort: s.id, order: s.desc ? "desc" : "asc" })} />
           </div>}
-        <div className="border-t border-line px-4 py-3"><ReadMore /></div>
       </div>
     </>
   )

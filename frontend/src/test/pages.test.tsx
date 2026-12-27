@@ -79,7 +79,7 @@ it("shows the season with ranks and the career with totals", async () => {
   expect(bar("Career")).toEqual([["PTS", "22.0", "33,000 total"], ["AST", "–", "– total"], ["REB", "–", "– total"], ["STOCKS", "2.0", "3,000 total"],
     ["FG%", "50.0", "12,000 made"], ["3P%", "–", "0 made"], ["FT%", "–", "– made"], ["TS%", "60.0"], ["BPM", "−1.3"]])
   expect(screen.getByText("7 seasons, 1,500 games")).toBeTruthy()
-  const stocks = screen.getAllByTitle("Steals and blocks added together")
+  const stocks = screen.getAllByTitle("Steals plus blocks")
   expect(stocks.length).toBe(2)
 })
 
@@ -103,15 +103,15 @@ it("gives the bars the colour of their tier", async () => {
   expect([line(/^Times the ball was lost/).width, line(/^Times the ball was lost/).background]).toEqual(["3%", "var(--tier-f)"])
 })
 
-it.each([["/players/11", /^Points scored/, "102nd"], ["/teams/1", /^Points better than opponents/, "1st"]] as const)("shows the rank next to the percentile on %s", async (path, title, rank) => {
+it.each([["/players/11", /^Points scored/, "102nd"], ["/teams/1", /^Point differential/, "1st"]] as const)("shows the rank next to the percentile on %s", async (path, title, rank) => {
   open(path)
   await screen.findByRole("heading", { name: "Stats" }, { timeout: 5000 })
   const row = (stat: RegExp) => screen.getAllByTitle(stat).find((e) => e.tagName === "LI")!
   const numbers = (stat: RegExp) => [...row(stat).children].slice(3).map((e) => e.textContent)
   expect(numbers(title)).toEqual([`Rank ${rank}`, `${path === "/teams/1" ? 80 : 97} percentile`])
   expect(row(title).title).toContain(path === "/teams/1" ? "1st of 30" : "102nd of 303")
-  if (path === "/players/11") expect(numbers(/^Points added per 100/)).toEqual(["–", "–"]) // BPM, not ranked
-  expect(screen.getAllByTitle(/^Place in the league/)).toHaveLength(screen.getAllByText("Pctl").length)
+  if (path === "/players/11") expect(numbers(/^Box score impact per 100/)).toEqual(["–", "–"]) // BPM, not ranked
+  expect(screen.getAllByTitle(/^League rank/)).toHaveLength(screen.getAllByText("Pctl").length)
 })
 
 it.each(["/players/11", "/teams/1"])("says which parts of %s could not be loaded, and tries them again", async (path) => {
@@ -262,7 +262,7 @@ it("shows the plain stat when its everyday name is searched for, and which way i
   expect(screen.getAllByRole("term").map((t) => t.textContent)).toContain("STL")
   await userEvent.clear(screen.getByLabelText("Find a stat"))
   await userEvent.type(screen.getByLabelText("Find a stat"), "turnovers per")
-  expect(screen.getAllByText(/Low is good/).length).toBeGreaterThan(0)
+  expect(screen.getAllByText(/Lower is better/).length).toBeGreaterThan(0)
 })
 
 it("opens what is typed now, not what was found before", async () => {
