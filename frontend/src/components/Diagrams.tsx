@@ -256,7 +256,6 @@ export function PictureSvg({ picture: { title, subtitle, notes, draw }, width, s
       <g transform={`translate(${pad} ${top})`}>{body}</g>
       {small.map((t, i) => <Text key={i} x={pad} y={after + 10 + i * 16}>{t}</Text>)}
       <Text x={pad} y={height - 15} size={14} weight={800} fill={INK}>NBAdvancedStats</Text>
-      <Text x={width - pad} y={height - 15} anchor="end">Data: NBA.com</Text>
     </svg>
   )
 }

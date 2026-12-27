@@ -144,7 +144,7 @@ it("has the title, the season and the site in the image, at any length", () => {
   expect(Number(e.getAttribute("width"))).toBe(1600)
   const texts = words(e)
   expect(texts.slice(0, 2).join(" ")).toBe(picture.title)
-  expect(texts.slice(2)).toEqual(["2026-27 · 30 teams", "A low number is good.", "NBAdvancedStats", "Data: NBA.com"])
+  expect(texts.slice(2)).toEqual(["2026-27 · 30 teams", "A low number is good.", "NBAdvancedStats"])
   expect(e.style.getPropertyValue("--ink")).toBe("#123456")
   expect(fileName("Nikola Jokić: 3P%")).toBe("nbadvancedstats-nikola-jokic-3p.png")
 })

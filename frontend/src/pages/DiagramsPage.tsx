@@ -56,7 +56,7 @@ export default function DiagramsPage() {
   const other = (to: Kind) => set({ ...Object.fromEntries(["ids", "x", "y", "stat", "stats", "mode", "order", "all"].map((k) => [k, null])), of: to === "teams" ? null : to }, true)
   return (
     <>
-      <PageHead title="Diagrams" text="Pick players or teams and the stats you want, and download the diagram as an image."
+      <PageHead title="Diagrams"
         feature={<Choices<Kind> label="Diagram of" options={[["teams", "Teams"], ["players", "Players"]]} value={kind} onChange={other} />}
         tabs={<div role="tablist" aria-label="Type of diagram" className="flex gap-6">
           {TYPES.map(([id, name]) => <button key={id} role="tab" aria-selected={id === type} className="tab" onClick={() => set({ type: id === "scatter" ? null : id }, true)}>{name}</button>)}
