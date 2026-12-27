@@ -30,7 +30,7 @@ export function StandingsPage() {
                   <tbody>
                     {data.rows.filter((r) => r.conference === conference).map((r) => (
                       // The top six go to the playoffs, the next four to the play-in.
-                      <tr key={r.id} className={`text-right whitespace-nowrap hover:bg-raised ${[7, 11].includes(r.conference_rank) ? "[&>*]:border-t-2 [&>*]:border-(--bar)" : "[&>*]:border-t [&>*]:border-line"}`}>
+                      <tr key={r.id} className={`text-right whitespace-nowrap hover:bg-raised ${[7, 11].includes(r.conference_rank) ? "[&>*]:border-t-2 [&>*]:border-(--bar)" : "[&>*]:border-t [&>*]:border-row"}`}>
                         <th scope="row" className="px-2 py-2 text-left font-normal">
                           <span className="flex items-center gap-2">
                             <span className="w-5 text-right text-soft">{r.conference_rank}</span>

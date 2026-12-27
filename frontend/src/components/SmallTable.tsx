@@ -22,8 +22,8 @@ export function SmallTable({ label, head, rows, tall = false }: {
           {rows.map((r) => (
             <tr key={r.key} className="hover:bg-raised">
               {r.cells.map((cell, i) => i === 0
-                ? <th key={i} scope="row" className="border-b border-line px-2 py-1.5 text-left font-medium whitespace-normal max-sm:px-1">{cell}</th>
-                : <td key={i} className="border-b border-line px-2 py-1.5 text-right max-sm:px-1">{cell}</td>)}
+                ? <th key={i} scope="row" className="border-b border-row px-2 py-1.5 text-left font-medium whitespace-normal max-sm:px-1">{cell}</th>
+                : <td key={i} className="border-b border-row px-2 py-1.5 text-right max-sm:px-1">{cell}</td>)}
             </tr>
           ))}
         </tbody>

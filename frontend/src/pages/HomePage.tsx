@@ -25,7 +25,7 @@ function Card({ title, to, edge, loaded, children }: { title: string; to: string
   )
 }
 
-const ROW = "relative flex items-center gap-3 px-4 py-2 not-last:border-b border-line hover:bg-raised"
+const ROW = "relative flex items-center gap-3 px-4 py-2 not-last:border-b border-row hover:bg-raised"
 
 function Line({ kind, row, value }: { kind: Kind; row: Row; value: string }) {
   return (

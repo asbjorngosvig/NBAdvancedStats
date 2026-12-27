@@ -48,22 +48,19 @@ export function RatingParts({ offense, defense }: { offense: Stat | undefined; d
   )
 }
 
-/** A number that stands out only if it is exceptional. With `always` it shows its tier in any case. */
-export function Rated({ percentile, tier = tierOf(percentile), always = false, children }: { percentile?: number | null; tier?: Tier; always?: boolean; children: ReactNode }) {
+/** A number in the colour of its tier. The middle tiers are plain, so that good and bad ones stand out. */
+export function Rated({ percentile, tier = tierOf(percentile), children }: { percentile?: number | null; tier?: Tier; children: ReactNode }) {
   if (!tier) return <>{children}</>
-  if (always || tier.from >= 90) {
-    return <span className="-mr-1.5 inline-block rounded px-1.5 py-0.5 max-sm:-mr-1 max-sm:px-1 font-semibold" style={{ background: `color-mix(in oklab, ${tier.color} 30%, transparent)` }}>{children}</span>
-  }
-  return tier.from === 0 ? <span className="text-soft">{children}</span> : <>{children}</>
+  return <span className={tier.from >= 70 ? "font-bold" : "font-medium"} style={{ color: tier.text }}>{children}</span>
 }
 
-/** What the colours of single stats mean. */
-export function TierLegend() {
+/** What the colours of single stats mean. Numbers have other shades than bars, because they must be easy to read. */
+export function TierLegend({ of = "bars" }: { of?: "bars" | "numbers" }) {
   return (
     <ul aria-label="Colours of the stats" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-soft">
       {TIERS.map((t, i) => (
         <li key={t.name} className="flex items-center gap-1.5">
-          <span aria-hidden className="size-2.5 rounded-[3px]" style={{ background: t.color }} />
+          <span aria-hidden className="size-2.5 rounded-[3px]" style={{ background: of === "numbers" ? t.text : t.color }} />
           <strong className="text-ink">{t.name}</strong> {t.from ? `top ${100 - t.from}%` : `bottom ${TIERS[i - 1].from}%`}
         </li>
       ))}

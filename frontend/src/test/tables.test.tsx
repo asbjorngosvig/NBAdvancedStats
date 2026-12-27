@@ -207,3 +207,12 @@ it("sorts the player overview by the overall rating, next to offense and defense
   expect(screen.getByRole("button", { name: /^RTG/ }).closest("th")!.getAttribute("aria-sort")).toBe("descending")
   expect(cells(/Ann/).slice(1, 4)).toEqual(["92", "95", "84"])
 })
+
+it("colours the numbers by how good they are, with the same colours in the legend", async () => {
+  open("/players?sort=PTS")
+  await waitFor(() => expect(names()).toHaveLength(2))
+  const color = (player: RegExp, stat: RegExp) => within(screen.getByRole("row", { name: player })).getByTitle(stat).querySelector("span")!.style.color
+  expect([color(/Ann/, /^PTS /), color(/Bo Berg/, /^PTS /), color(/Ann/, /^TOV /)]).toEqual(["var(--text-z)", "var(--text-b)", "var(--text-f)"])
+  const legend = within(screen.getByRole("list", { name: "Colours of the stats" })).getAllByRole("listitem").slice(0, 7)
+  expect(legend.map((l) => (l.firstElementChild as HTMLElement).style.background)).toEqual([..."zsabcdf"].map((t) => `var(--text-${t})`))
+})

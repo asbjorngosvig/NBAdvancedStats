@@ -51,7 +51,7 @@ export function PlayTypes({ kind, id }: { kind: Kind; id: string }) {
         ["Poss", "Possessions per game that ended with this play"], ["PPP", "Points scored per possession with this play"], ["eFG%", titleOf(kind, "EFG_PCT")]]}
         rows={rows.map((r) => ({ key: `${r.PLAY_TYPE}-${r.TEAM_ID}`,
           cells: [<>{TITLES[r.PLAY_TYPE] ?? r.PLAY_TYPE}{teams > 1 && <> (<NameLink kind="teams" id={r.TEAM_ID}>{r.TEAM_ABBREVIATION}</NameLink>)</>}</>,
-            format(r.POSS_PCT, "share"), format(r.POSS, "one"), <Rated always percentile={r.PERCENTILE == null ? null : r.PERCENTILE * 100}>{format(r.PPP, "two")}</Rated>, format(r.EFG_PCT, "share")],
+            format(r.POSS_PCT, "share"), format(r.POSS, "one"), <Rated percentile={r.PERCENTILE == null ? null : r.PERCENTILE * 100}>{format(r.PPP, "two")}</Rated>, format(r.EFG_PCT, "share")],
         }))} />
     </Panel>
   )
@@ -72,7 +72,7 @@ export function ShotZones({ kind, id }: { kind: Kind; id: string }) {
         rows={ZONES.map(([zone, name], i) => {
           const pct = data.stats[`${zone}_FG_PCT`]
           return { key: zone, cells: [name, format(attempts[i] / total, "share"), format(data.stats[`${zone}_FGM`]?.value, "whole"),
-              format(attempts[i], "whole"), attempts[i] ? <Rated always percentile={pct?.percentile}>{format(pct?.value, "share")}</Rated> : "–"] }
+              format(attempts[i], "whole"), attempts[i] ? <Rated percentile={pct?.percentile}>{format(pct?.value, "share")}</Rated> : "–"] }
         })} />
     </Panel>
   )

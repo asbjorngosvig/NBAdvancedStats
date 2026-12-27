@@ -125,7 +125,7 @@ export function StatsPage({ kind }: { kind: Kind }) {
               hidden={isPlayers ? [...(everyone ? [] : ["Regulars only"]), ...(awards ? ["Award eligible only"] : [])] : []}
               onSort={([s]) => set({ sort: s.id, order: s.desc ? "desc" : "asc" })} />
           </div>}
-        <div className="border-t border-line px-4 py-3"><TierLegend /></div>
+        <div className="border-t border-line px-4 py-3"><TierLegend of="numbers" /></div>
       </div>
     </>
   )

@@ -1,10 +1,11 @@
 /** Where each tier starts, best first. The badge of a player or team follows their overall rating from 0 to 100.
- *  The colour of a single stat follows the percentile in that stat. Both are rounded as they are shown. */
+ *  The colour of a single stat follows the percentile in that stat. Both are rounded as they are shown.
+ *  `color` is for badges and bars, `text` for numbers. */
 export const TIERS = [
-  { name: "Z", from: 97, color: "var(--tier-z)" }, { name: "S", from: 90, color: "var(--tier-s)" },
-  { name: "A", from: 70, color: "var(--tier-a)" }, { name: "B", from: 50, color: "var(--tier-b)" },
-  { name: "C", from: 40, color: "var(--tier-c)" }, { name: "D", from: 30, color: "var(--tier-d)" },
-  { name: "F", from: 0, color: "var(--tier-f)" },
+  { name: "Z", from: 97, color: "var(--tier-z)", text: "var(--text-z)" }, { name: "S", from: 90, color: "var(--tier-s)", text: "var(--text-s)" },
+  { name: "A", from: 70, color: "var(--tier-a)", text: "var(--text-a)" }, { name: "B", from: 50, color: "var(--tier-b)", text: "var(--text-b)" },
+  { name: "C", from: 40, color: "var(--tier-c)", text: "var(--text-c)" }, { name: "D", from: 30, color: "var(--tier-d)", text: "var(--text-d)" },
+  { name: "F", from: 0, color: "var(--tier-f)", text: "var(--text-f)" },
 ] as const
 export type Tier = (typeof TIERS)[number]
 
