@@ -35,6 +35,7 @@ export type Player = {
   position: string | null; age: number | null; number: string | null; height: string | null; weight: string | null
   college: string | null; country: string | null; qualified: boolean; season: string; stats: Stats
   draft: { year: number | null; round: number | null; pick: number | null }
+  last_10?: boolean; seasons?: string[] // those with stats of this player, the latest first
   career?: Career | null // missing when earlier seasons are not in the database
 }
 export type Standing = {

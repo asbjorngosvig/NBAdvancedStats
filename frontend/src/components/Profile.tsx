@@ -1,6 +1,7 @@
 import type { Kind, Player, Stat, Stats } from "../lib/api"
 import { format, ordinal, unit } from "../lib/format"
 import { careerTotal, HEADLINE, perGame, PROFILE } from "../lib/profile"
+import { usePeriod } from "../lib/period"
 import type { Column } from "../lib/stats"
 import { tierOfStat } from "../lib/tiers"
 import { Panel } from "./Page"
@@ -44,14 +45,18 @@ function PlayerBar({ title, note, ...numbers }: {
   )
 }
 
+/** Whether there are any stats. Someone who is injured or has left has none. */
+export const played = (stats: Stats) => Object.keys(stats).length > 0
+
 const count = (n: number, one: string) => `${format(n, "whole")} ${one}${n === 1 ? "" : "s"}`
 
-/** The big numbers at the top of a player's page: this season with ranks, and the career with totals. */
+/** The big numbers at the top of a player's page: this season, or what is chosen, with ranks, and the career with totals. */
 export function PlayerBars({ player: { season, stats, career } }: { player: Player }) {
+  const { last10, earlier } = usePeriod()
   return (
     <>
-      <PlayerBar title={season} value={(c) => stats[perGame(c)]?.value} below={(c) => rankOf(stats[perGame(c)])} />
-      {career && <PlayerBar title="Career" note={`${count(career.seasons, "season")}, ${count(career.games, "game")}`}
+      {played(stats) && <PlayerBar title={last10 ? "Last 10 games" : season} value={(c) => stats[perGame(c)]?.value} below={(c) => rankOf(stats[perGame(c)])} />}
+      {career && <PlayerBar title={earlier ? `Career through ${season}` : "Career"} note={`${count(career.seasons, "season")}, ${count(career.games, "game")}`}
         value={(c) => career.stats[perGame(c)]} below={(c) => careerTotal(c, career.stats)} />}
     </>
   )
@@ -61,9 +66,11 @@ const ROW = "grid grid-cols-[84px_1fr_52px_40px_32px] items-center gap-2" // nam
 
 /** One bar per stat. The length is the percentile, so a full bar always means best in the league. */
 export function Percentiles({ kind, stats }: { kind: Kind; stats: Stats }) {
+  const { has } = usePeriod()
+  const parts = PROFILE[kind].map((part) => ({ ...part, columns: part.columns.filter((c) => has(kind, c)) })).filter((part) => part.columns.length)
   return (
     <div className="grid grid-cols-1 gap-x-10 gap-y-6 md:grid-cols-2 xl:grid-cols-3">
-      {PROFILE[kind].map((part) => (
+      {parts.map((part) => (
         <section key={part.name}>
           <div className={`${ROW} mb-2`}>
             <h3 className="caps col-span-3">{part.name}</h3>

@@ -21,7 +21,8 @@ version of the website work. It is not online yet.
 - [x] Website, first version: sortable stats tables, schedule, standings, team and player pages, search
 - [x] A page for each game: score, points per quarter, box scores and team stats
 - [x] Website: leaderboards, and comparison of players or teams
-- [ ] Website: earlier seasons and playoffs
+- [x] Website: earlier regular seasons, and the last ten games
+- [ ] Website: playoffs
 - [ ] Automatic updates after games
 - [ ] Deployment
 
@@ -105,22 +106,25 @@ To calculate without downloading:
 It uses the latest season in the database and every part of it, unless you pass `--season`,
 `--season-type` or `--db`.
 
-### Careers
+### Earlier seasons and careers
 
-The page of a player also shows the career, which needs the earlier seasons. Download them once, after the
-first download of the current season:
+The website can show earlier seasons, and the career on the page of a player. Both need the earlier seasons. Download
+them once, after the first download of the current season:
 
 ```powershell
 .venv\Scripts\python -m nbastats.history
 ```
 
 It goes back to the season where the longest career in the league began. That is 23 seasons, 47 requests and about
-four minutes. Each season is calculated in memory from its game logs, and only one small row per player is stored,
-which adds about 1.5 MB. It can be stopped and started again, skips seasons that are done, and refuses a season
+four minutes. Each season is calculated in memory from its game logs, and only the season stats of teams and players are stored,
+not the games. The whole database is then about 30 MB. It can be stopped and started again, skips seasons that are done, and refuses a season
 where games or players are missing. `--season 2012-13` repeats one season, `--allow-fewer` accepts a season with fewer games
 than expected, and `--db` works as above.
 
-After that the download job keeps careers complete by itself: it gets a season that is over when a new one begins, and older
+A database from before the stats of earlier seasons were kept only has careers. Run the command again, or let the
+download job do it: it gets every season again once.
+
+After that the download job keeps the seasons complete by itself: it gets a season that is over when a new one begins, and older
 seasons if someone returns who began before all others. Without the earlier seasons, only rookies have a career.
 
 ### API
@@ -137,7 +141,7 @@ http://localhost:8000/api/docs shows every option and lets you try it out.
 
 | Address | Contents |
 |---|---|
-| `/api/status` | Seasons in the database, number of games, last update |
+| `/api/status` | Seasons in the database, number of games, last update. `complete` seasons have everything, others only the calculated stats. `last_10` says whether the last ten games can be chosen |
 | `/api/groups` | The groups of stats and the stats in each |
 | `/api/schedule` | Upcoming and played games, by date, team or status, with the top scorers of finished games |
 | `/api/games/{id}` | One game: points per quarter, records, team stats and everyone who played |
@@ -145,7 +149,7 @@ http://localhost:8000/api/docs shows every option and lets you try it out.
 | `/api/search?q=jokic` | Teams and players by name, accents optional |
 | `/api/teams`, `/api/players` | Everyone with their stats. Can be sorted and filtered, for tables and leaderboards, with `percentiles=true` for the percentile of every stat, and `award_eligible_only=true` for players on pace for season awards |
 | `/api/compare/players?ids=1,2` | Two to ten players, or `teams`, side by side |
-| `/api/teams/{id}`, `/api/players/{id}` | Details and calculated stats, and for players the career until this season |
+| `/api/teams/{id}`, `/api/players/{id}` | Details and calculated stats, and for players the career until this season and `seasons`, those with stats. A player who did not play in the season has empty `stats` |
 | `/api/players/{id}/stats/{group}` | Another group, such as `shot_zones` or `track_drives`. Also for teams |
 | `/api/players/{id}/games`, `/play-types`, `/on-off` | Game log, play types and on/off, the last two with the place in the league. Also for teams |
 | `/api/players/{id}/shot-defense` | How opponents shoot against a player |
@@ -158,16 +162,31 @@ Every address except `/api/status`, `/api/schedule` and `/api/games/{id}` takes 
 default the latest regular season. The schedule covers the whole season, starting from today
 unless you ask for other dates. Stats have the same names and units as in the database.
 
+The same addresses take `last_10=true`, for the last ten games: those of each team, and for a player the last ten that this
+player played, also when others played in between or the player has changed teams. The team's numbers that a player's stats need
+are from the same games. How strong the opponents are, and what an average player does, still come from the whole season.
+`last_10` works for seasons with game logs. What exists depends on the choice:
+
+| | This season | Last ten games | Earlier seasons |
+|---|---|---|---|
+| Calculated stats, ranks, percentiles | Yes | Yes | Yes |
+| Ratings of teams | Yes | No | Yes |
+| Ratings of players | Yes | No | No, on/off and shot defense are missing |
+| Game log | Yes | Those ten | No |
+| Shot zones, tracking, play types, on/off, lineups and other stats from NBA.com | Yes | No | No |
+| Standings | Yes | No | No |
+
 A rank of 1 is best, so for stats such as `DRTG` and `TOV` the lowest number ranks first. The
 percentile is the share of others that are worse. Players are ranked when they average at least
 10 minutes per team game, and in `FG_PCT`, `EFG_PCT`, `TS_PCT`, `FG3_PCT` and `FT_PCT` when they are also on
 pace for the NBA's minimum number of made shots: 300 field goals, 82 threes or 125 free throws
-in 82 games. Percentages for one kind of shot, such as `DRIVE_FG_PCT`, need one attempt per team game. `/api/players/{id}` gives players with
+in 82 games. With `last_10` the same minimums count for ten games: 100 minutes, and for example 37 field goals. Percentages for one kind of shot, such as `DRIVE_FG_PCT`, need one attempt per team game. `/api/players/{id}` gives players with
 too few minutes `would_be` instead: the percentile they would have next to the ranked players.
 
 MVP, Defensive Player of the Year, Most Improved Player, All-NBA and All-Defense need 65 games of at least 20
 minutes, where two games of 15 to 20 minutes also count. `award_eligible_only` leaves out players who can't reach
-that anymore, or won't if they keep missing games as often as so far. It uses the whole minutes of the game log. It
+that anymore, or won't if they keep missing games as often as so far. It always looks at the whole season, also with
+`last_10`, and needs the game log, so it does not work for earlier seasons. It uses the whole minutes of the game log. It
 does not know the exception for injuries that end a season after 62 games. Rookie and Sixth Man of the Year don't
 have the rule.
 
@@ -217,6 +236,10 @@ to the API and answer every other unknown address with `index.html`.
 | `/ratings` | How the ratings and the tiers work |
 | `/standings`, `/schedule` | Both conferences, and a week of games with the top scorers of finished ones and a button for more |
 | `/games/{id}` | One game. Every place that shows a game leads here |
+
+The tables, leaders, comparison and the pages of players and teams have a choice of season: this one, the last ten games, or an
+earlier one. The address holds it as `season=2015-16` or `season=last-10`, and links between these pages keep it. Stats that
+don't exist for the choice are left out. The page of a player offers the seasons in which that player played.
 
 The badge next to a player or team comes from their overall rating: S+ from 97, S from 90, A from 70,
 B from 50, C from 40, D from 30 and F below, so that S is rare and S+ very rare. There is no fixed number of
@@ -270,11 +293,11 @@ failed, incomplete or outdated datasets. It exits with code 1 if the data has er
 | `backend/nbastats/update.py` | Download job |
 | `backend/nbastats/db.py` | Database storage |
 | `backend/nbastats/calculate.py` | Calculates season stats and stores them |
-| `backend/nbastats/history.py` | Downloads what careers need from earlier seasons |
+| `backend/nbastats/history.py` | Downloads and calculates earlier seasons |
 | `backend/nbastats/periods.py` | Points per quarter, part of the download job |
 | `backend/nbastats/game.py` | Team and player stats of one game |
 | `backend/nbastats/career.py` | Adds up careers |
-| `backend/nbastats/calc/` | The formulas, without database access |
+| `backend/nbastats/calc/` | The formulas, without database access. `recent.py` is for the last ten games |
 | `backend/nbastats/api.py` | The API |
 | `backend/nbastats/nicknames.py` | Nicknames of teams and players, for the search |
 | `backend/nbastats/rating.py` | The ratings of players and teams |
@@ -283,6 +306,7 @@ failed, incomplete or outdated datasets. It exits with code 1 if the data has er
 | `backend/check.py` | Runs all code checks, also for the website |
 | `backend/tests/` | Tests |
 | `frontend/src/lib/stats.ts` | The categories and columns of the stats tables |
+| `frontend/src/lib/period.ts` | The chosen season, and which stats exist for it |
 | `frontend/src/lib/` | Loading from the API, dates, number formats, tiers, team colours |
 | `frontend/src/components/`, `frontend/src/pages/` | The parts of the site and its pages |
 | `frontend/src/test/` | Website tests. `groups.json` lists the stats the API really offers, and where low is good |
@@ -321,6 +345,7 @@ failed, incomplete or outdated datasets. It exits with code 1 if the data has er
 `calc_team` has one row per team and `calc_player` one row per player, per season and season
 type. Only finished games count. Traded players have a single row: `TEAMS` lists their teams,
 and everything that depends on the team is calculated per team and then combined.
+`calc_team_last_10` and `calc_player_last_10` are the same for the last ten games, and only exist for seasons with game logs.
 
 | Columns | Meaning and unit |
 |---|---|
@@ -340,8 +365,9 @@ and everything that depends on the team is calculated per team and then combined
 | `BPM_POSITION`, `BPM_ROLE` | Estimates used by BPM: 1 is point guard or creator, 5 is center or receiver |
 
 `player_history` has one row per player for each earlier regular season: games, minutes, possessions, box score totals
-and BPM. It has everyone who played, so that a player who returns to the league has a career at once. These seasons
-cannot be chosen in the API. Careers are regular season only and are added up when they are shown: percentages come from the total
+and BPM. It has everyone who played, so that a player who returns to the league has a career at once. The seasons
+are also in `calc_team` and `calc_player`, where `FORM` is what the rating of a team needs from its last ten games. `all_players`
+has the name, position, size and draft of everyone who ever played. Careers are regular season only and are added up when they are shown: percentages come from the total
 number of shots, and BPM is the average weighted by possessions. If one of a player's seasons is missing, no career is shown.
 Career minutes can differ from NBA.com's by a few, because the game logs have whole minutes.
 

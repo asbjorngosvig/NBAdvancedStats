@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { AwardsToggle } from "../components/AwardsToggle"
 import { Choices } from "../components/Choices"
+import { PeriodChoice } from "../components/PeriodChoice"
 import { Failed, Loading, PageHead, usePageTitle } from "../components/Page"
 import { join, StatsTable } from "../components/StatsTable"
 import { NameLink } from "../components/Names"
@@ -8,22 +9,29 @@ import { TeamMark } from "../components/TeamMark"
 import { ReadMore } from "../components/Tier"
 import { useApi, useApiAll, type Kind, type Table } from "../lib/api"
 import { useAddress } from "../lib/address"
+import { usePeriod, withColumns } from "../lib/period"
 import { RATING } from "../lib/tiers"
 import { format, unit } from "../lib/format"
+import { columnFor } from "../lib/leaders"
 import { CATEGORIES, columnsOf, formatOf, groupsNeeded, MODES, MODES_FOR, statName, type Mode } from "../lib/stats"
 
 export function StatsPage({ kind }: { kind: Kind }) {
   const isPlayers = kind === "players"
-  usePageTitle(isPlayers ? "Player stats" : "Team stats")
+  const period = usePeriod(), { complete, last10 } = period
+  usePageTitle(period.title(isPlayers ? "Player stats" : "Team stats"))
   const [params, set] = useAddress((p) => setName(p.get("q") ?? ""))
   const [name, setName] = useState(params.get("q") ?? "")
   const [numbers, setNumbers] = useState(false)
 
   // Everything that changes the table is in the address, so a view can be shared.
-  const category = CATEGORIES[kind].find((c) => c.id === params.get("view")) ?? CATEGORIES[kind][0]
+  const chosen = CATEGORIES[kind].find((c) => c.id === params.get("view")) ?? CATEGORIES[kind][0]
+  // Only the stats that exist for these games. What they are follows from complete and last10.
+  const category = useMemo(() => (complete ? chosen : withColumns(chosen, (c) => period.has(kind, c))), [chosen, kind, complete, last10])
+  const rated = period.has(kind, columnFor(kind, "overview", RATING))
   const mode = MODES_FOR[kind].find((m) => m === params.get("mode")) ?? "game"
-  const team = params.get("team") ?? "", position = params.get("position") ?? "", everyone = params.get("all") === "1", awards = params.get("awards") === "1"
-  const sorted = columnsOf(category).find((c) => c.stat === params.get("sort")) ?? columnsOf(category).find((c) => c.stat === category.sort)!
+  const team = params.get("team") ?? "", position = params.get("position") ?? "", everyone = params.get("all") === "1", canAward = isPlayers && (complete || last10), awards = canAward && params.get("awards") === "1"
+  const sorted = columnsOf(category).find((c) => c.stat === params.get("sort")) ?? columnsOf(category).find((c) => c.stat === category.sort)
+    ?? columnsOf(category).find((c) => c.stat === "PTS") ?? columnsOf(category)[0]
   const order = params.get("order")
   const sorting = [{ id: sorted.stat, desc: order ? order === "desc" : !sorted.low }]
   // Browsers limit how often the address may change, so wait until the typing stops.
@@ -34,17 +42,17 @@ export function StatsPage({ kind }: { kind: Kind }) {
 
   const filters = new URLSearchParams({ percentiles: "true" })
   if (isPlayers && !everyone) filters.set("qualified", "true")
-  if (isPlayers && awards) filters.set("award_eligible_only", "true")
+  if (awards) filters.set("award_eligible_only", "true")
   if (/^\d+$/.test(team)) filters.set("team_id", team)
   if (/^[GFC]$/.test(position)) filters.set("position", position)
   const needed: Record<string, string[]> = groupsNeeded(category, mode)
   const { data, error, loading, retry } = useApiAll<Table>(
     // "calculated" comes first, because it decides who is in the table.
     Object.entries({ calculated: [], ...needed }).map(([group, columns]) => {
-      const names = group === "calculated" ? [...new Set([...columns, RATING])] : columns
-      return `/${kind}?group=${group}&columns=${names.join(",")}&${filters}`
+      const names = group === "calculated" ? [...new Set([...columns, ...(rated ? [RATING] : [])])] : columns
+      return period.path(`/${kind}?group=${group}&columns=${names.join(",")}&${filters}`)
     }))
-  const teams = useApi<Table>(isPlayers ? "/teams?columns=W" : null)
+  const teams = useApi<Table>(isPlayers ? period.path("/teams?columns=W") : null)
 
   const all = useMemo(() => (data ? join(data[0].rows, data.slice(1).map((t) => t.rows)) : []), [data])
   const exact = useMemo(() => {
@@ -58,7 +66,7 @@ export function StatsPage({ kind }: { kind: Kind }) {
   }, [all, name, teams.data])
   // The search also knows nicknames and forgives typing mistakes. Ask it only when the typing has stopped.
   const asked = name.trim(), guess = useApi<Record<Kind, { id: number }[]>>(
-    data && plain(asked) && !exact.length && params.get("q") === asked ? `/search?q=${encodeURIComponent(asked.slice(0, 50))}&limit=20` : null)
+    data && plain(asked) && !exact.length && params.get("q") === asked ? period.path(`/search?q=${encodeURIComponent(asked.slice(0, 50))}&limit=20`) : null)
   const rows = useMemo(() => {
     if (!guess.data) return exact
     const ids = guess.data[kind].map((g) => g.id), teamIds = guess.data.teams.map((t) => t.id)
@@ -87,11 +95,12 @@ export function StatsPage({ kind }: { kind: Kind }) {
         )}
         tabs={<div role="tablist" aria-label="Category" className="flex gap-6">
           {CATEGORIES[kind].map((c) => (
-            <button key={c.id} role="tab" aria-selected={c === category} className="tab" onClick={() => set({ view: c.id, sort: null, order: null })}>{c.name}</button>
+            <button key={c.id} role="tab" aria-selected={c === chosen} className="tab" onClick={() => set({ view: c.id, sort: null, order: null })}>{c.name}</button>
           ))}
         </div>} />
       <div className="panel overflow-hidden">
       <div className="flex flex-wrap items-center gap-2 border-b border-line p-3">
+        <PeriodChoice set={set} />
         <input className="control w-44 placeholder:text-soft" type="search" value={name} onChange={(e) => setName(e.target.value)}
           placeholder={isPlayers ? "Filter by name" : "Filter by team"} aria-label={isPlayers ? "Filter by name" : "Filter by team"} />
         <Choices<Mode> label="Box score numbers" options={MODES_FOR[kind].map((m) => [m, MODES[m].label])} value={mode}
@@ -101,23 +110,24 @@ export function StatsPage({ kind }: { kind: Kind }) {
             onChange={(p) => set({ position: p || null })} />
           <select className="control" aria-label="Team" value={team} onChange={(e) => set({ team: e.target.value || null })}>
             <option value="">All teams</option>
+            {team && teams.data?.rows.every((t) => String(t.id) !== team) && <option value={team}>Unknown team</option>}
             {teams.data?.rows.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
           <label className="flex items-center gap-2 px-1" title="Regulars average at least 10 minutes per team game. Only they get percentiles.">
             <input type="checkbox" className="size-4 accent-(--accent)" checked={!everyone} onChange={(e) => set({ all: e.target.checked ? null : "1" })} />
             Regulars only
           </label>
-          <AwardsToggle on={awards} change={(value) => set({ awards: value })} />
+          {canAward && <AwardsToggle on={awards} change={(value) => set({ awards: value })} />}
         </>}
         <label className="flex items-center gap-2 px-1">
           <input type="checkbox" className="size-4 accent-(--accent)" checked={numbers} onChange={(e) => setNumbers(e.target.checked)} />
           Show percentiles
         </label>
       </div>
-      {error ? <Failed error={error} retry={retry} missing="There are no stats for this part of the season yet." />
+      {error ? <Failed error={error} retry={retry} missing={period.missing("There are no stats for this part of the season yet.")} />
         : !data || (loading && !rows.length && !name) ? <Loading />
         : <div className={loading ? "opacity-60" : ""} aria-busy={loading}>
-            <StatsTable key={kind} kind={kind} rows={rows} category={category} mode={mode} sorting={sorting} numbers={numbers}
+            <StatsTable key={kind} kind={kind} rows={rows} category={category} mode={mode} sorting={sorting} numbers={numbers} tiers={rated}
               hidden={isPlayers ? [...(everyone ? [] : ["Regulars only"]), ...(awards ? ["Award eligible only"] : [])] : []}
               onSort={([s]) => set({ sort: s.id, order: s.desc ? "desc" : "asc" })} />
           </div>}

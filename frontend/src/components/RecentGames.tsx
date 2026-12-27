@@ -1,11 +1,12 @@
 import { useApi, type Table } from "../lib/api"
+import { usePeriod } from "../lib/period"
 import type { GameRow } from "./Sections"
 import { GameLink } from "./Names"
 import { TeamMark } from "./TeamMark"
 
 /** The last five games of a team, as short as possible: "vs LAL W 113-104". The winner's points come first. */
 export function RecentGames({ rows }: { rows: GameRow[] | undefined }) {
-  const { data: teams } = useApi<Table>("/teams?columns=W")
+  const { data: teams } = useApi<Table>(usePeriod().path("/teams?columns=W"))
   const played = rows?.filter((r) => r.WL && r.PTS != null && r.PLUS_MINUS != null).slice(0, 5)
   if (!played?.length) return null
   return (

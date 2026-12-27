@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react"
 import { Link, NavLink, useLocation } from "react-router"
+import { usePeriodLink } from "../lib/period"
 import { Search } from "./Search"
 
 const PAGES = [["/players", "Players"], ["/teams", "Teams"], ["/leaders", "Leaders"], ["/compare", "Compare"], ["/standings", "Standings"], ["/schedule", "Schedule"]]
+const ONLY_NOW = ["/standings", "/schedule"] // the others keep the chosen season
 
 /** Shows what a click leads to: a moon in light mode, a sun in dark mode. */
 function ThemeButton() {
@@ -36,7 +38,7 @@ export function Logo({ className = "size-6" }: { className?: string }) {
 }
 
 export function Header() {
-  const { pathname } = useLocation(), home = pathname === "/"
+  const { pathname } = useLocation(), home = pathname === "/", link = usePeriodLink()
   // On phones the menu is wider than the screen, so bring the current page into view.
   const menu = useRef<HTMLElement>(null)
   useEffect(() => {
@@ -59,7 +61,7 @@ export function Header() {
           <div className="max-sm:ml-auto"><ThemeButton /></div>
         </div>
         <nav ref={menu} aria-label="Main" className="flex gap-6 overflow-x-auto [scrollbar-width:none]">
-          {PAGES.map(([to, name]) => <NavLink key={to} to={to} className="tab">{name}</NavLink>)}
+          {PAGES.map(([to, name]) => <NavLink key={to} to={ONLY_NOW.includes(to) ? to : link(to)} className="tab">{name}</NavLink>)}
         </nav>
       </div>
     </header>

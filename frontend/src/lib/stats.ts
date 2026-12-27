@@ -116,7 +116,7 @@ export const CATEGORIES: Record<Kind, Category[]> = {
       { name: "Efficiency", columns: [FG, FG3, FT, TS, USG] },
       { name: "Impact", columns: [col("PER", "PER", "Everything in the box score as one number per minute, 15 is average", "one"),
         col("BPM", "BPM", "Points added per 100 possessions compared to an average player", "signed"),
-        col("VORP", "VORP", "Value added this season over an easily found replacement, from BPM and minutes", "one"), col("WS", "WS", "Number of the team's wins the player has earned", "one")] }] },
+        col("VORP", "VORP", "Value added over an easily found replacement, from BPM and minutes", "one"), col("WS", "WS", "Number of the team's wins the player has earned", "one")] }] },
     { id: "scoring", name: "Scoring", sort: "PTS", sections: [
       { name: "Volume", columns: [PTS, box("FGA", "FGA", "Shots taken, twos and threes"),
         box("FTA", "FTA", "Free throws taken"), USG] },
@@ -149,7 +149,7 @@ export const CATEGORIES: Record<Kind, Category[]> = {
         col("BPM", "BPM", "Points added per 100 possessions compared to an average player", "signed"),
         col("OBPM", "OBPM", "Points added on offense per 100 possessions compared to an average player", "signed"),
         col("DBPM", "DBPM", "Points saved on defense per 100 possessions compared to an average player", "signed"),
-        col("VORP", "VORP", "Value added this season over an easily found replacement, from BPM and minutes", "one")] },
+        col("VORP", "VORP", "Value added over an easily found replacement, from BPM and minutes", "one")] },
       { name: "Win Shares", columns: [col("WS", "WS", "Number of the team's wins the player has earned", "one"),
         col("OWS", "OWS", "Number of the team's wins the player has earned on offense", "one"), col("DWS", "DWS", "Number of the team's wins the player has earned on defense", "one"),
         col("WS_PER48", "WS/48", "Team wins earned per 48 minutes, .100 is average", "fraction")] },

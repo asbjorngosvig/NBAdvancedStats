@@ -24,7 +24,7 @@ function GameBox({ game }: { game: Game }) {
   const state = gameState(game), playing = state === "In progress"
   const line = (side: Side, other: Side) => (
     <span className="flex items-center gap-2 tabular-nums">
-      <TeamMark team={side.team} id={side.id} />
+      <TeamMark now team={side.team} id={side.id} />
       {side.score == null ? <span className="ml-auto text-[13px] text-soft">{side.wins == null ? "" : `${side.wins}-${side.losses}`}</span>
         : <span className={`relative ml-auto text-[15px] leading-none ${won(side, other) ? "font-bold" : "text-soft"}`}>{side.score}
           {won(side, other) && <span aria-hidden className="absolute top-1/2 -right-3 -translate-y-1/2 border-y-[5px] border-r-[6px] border-y-transparent border-r-accent" />}

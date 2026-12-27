@@ -23,10 +23,10 @@ export function join(rows: Row[], extra: Row[][]): Row[] {
 
 const number = (row: Row, stat: string) => (typeof row[stat] === "number" ? row[stat] : undefined)
 
-/** `hidden`: the names of the switches that hide players, for when nobody is left. */
-export function StatsTable({ kind, rows, category, mode, sorting, onSort, numbers, hidden = [] }: {
+/** `hidden`: the names of the switches that hide players, for when nobody is left. `tiers`: whether there are ratings. */
+export function StatsTable({ kind, rows, category, mode, sorting, onSort, numbers, hidden = [], tiers = true }: {
   kind: Kind; rows: Row[]; category: Category; mode: Mode; sorting: SortingState
-  onSort: (s: SortingState) => void; numbers: boolean; hidden?: string[]
+  onSort: (s: SortingState) => void; numbers: boolean; hidden?: string[]; tiers?: boolean
 }) {
   const [shown, setShown] = useState(PAGE)
   const columns = useMemo<ColumnDef<Row>[]>(() => columnsOf(category).map((c) => ({
@@ -61,7 +61,7 @@ export function StatsTable({ kind, rows, category, mode, sorting, onSort, number
           <thead className="sticky top-0 z-20 bg-raised">
             <tr className="caps">
               <td className="sticky left-0 z-10 bg-raised" />
-              <td />
+              {tiers && <td />}
               {category.sections.map((s) => (
                 <th key={s.name} scope="colgroup" colSpan={s.columns.length} className="border-l border-line px-2.5 pt-2.5 text-left whitespace-nowrap">{s.name}</th>
               ))}
@@ -70,7 +70,7 @@ export function StatsTable({ kind, rows, category, mode, sorting, onSort, number
               <th scope="col" className="sticky left-0 z-10 border-b border-line caps bg-raised px-3 py-1.5 text-left">
                 {kind === "players" ? "Player" : "Team"}
               </th>
-              <th scope="col" title="From the overall rating" className="caps border-b border-line px-2 text-center">Tier</th>
+              {tiers && <th scope="col" title="From the overall rating" className="caps border-b border-line px-2 text-center">Tier</th>}
               {table.getFlatHeaders().map((h) => {
                 const c = h.column.columnDef.meta as Column
                 const direction = h.column.getIsSorted()
@@ -98,9 +98,9 @@ export function StatsTable({ kind, rows, category, mode, sorting, onSort, number
                     {kind === "players" && <span className="ml-auto pl-2 text-[12px] text-soft max-sm:hidden">{row.original.position}</span>}
                   </span>
                 </th>
-                <td className="border-b border-b-row px-2 text-center group-hover:bg-raised">
+                {tiers && <td className="border-b border-b-row px-2 text-center group-hover:bg-raised">
                   <TierBadge rating={number(row.original, RATING)} />
-                </td>
+                </td>}
                 {row.getVisibleCells().map((cell) => {
                   const c = cell.column.columnDef.meta as Column
                   const p = row.original.percentiles?.[statName(c, mode)]
