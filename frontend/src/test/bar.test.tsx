@@ -165,6 +165,13 @@ it.each(["/players/11", "/teams/1"])("shows the closest game on %s, but not one 
   expect(region.getByRole("link", { name: "Team 7" }).getAttribute("href")).toBe("/teams/7")
 })
 
+it("goes on to the next game when one from earlier today should be over", async () => {
+  fake.extraGames = [game(today, { id: "over", start: new Date(Date.now() - 4 * 3_600_000).toISOString(), away: side(8) }),
+    game(addDays(today, 1), { id: "next", start: noon(1), away: side(7) })]
+  open("/players/11")
+  expect(await nextGame()).toMatch(/Team 7.*Tomorrow/)
+})
+
 it("says when the next game is being played, has no time yet, or has teams that are not known", async () => {
   fake.extraGames = [game(today, { id: "now", start: new Date(Date.now() - 3_600_000).toISOString() })]
   open("/players/11")

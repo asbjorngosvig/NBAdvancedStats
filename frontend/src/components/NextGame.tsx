@@ -39,7 +39,8 @@ function Team({ side, home = false }: { side: Side; home?: boolean }) {
 export function NextGame({ team }: { team: number }) {
   const { games, error, retry } = useNextGames(team)
   if (error) return <div className="mb-4"><PanelFailed title="Next game" error={error} retry={retry} /></div>
-  const game = games?.find((g) => g.status !== "postponed")
+  // The result of a game from earlier today can still be missing, but that game is not the next one.
+  const game = games?.find((g) => g.status !== "postponed" && gameState(g) !== "Result to come")
   if (!game) return null
   const now = playing(game)
   return (
