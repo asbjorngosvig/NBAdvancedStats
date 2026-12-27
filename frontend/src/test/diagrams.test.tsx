@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeAll, beforeEach, expect, it, vi } from "vitest"
+import { DiagramView } from "../components/DiagramView"
 import { bars, course, PictureSvg, radar, scatter, type Drawn } from "../components/Diagrams"
 import type { GameRow } from "../components/Sections"
 import type { Row } from "../lib/api"
@@ -310,6 +311,18 @@ it("downloads what is shown, and says when that fails", async () => {
   expect((await screen.findByRole("alert")).textContent).toContain("The image could not be made")
   await userEvent.click(screen.getByRole("button", { name: "Download image" }))
   expect(screen.queryByRole("alert")).toBeNull()
+})
+
+it("keeps the mark of a key that is pressed at once, and drops it for a new drawing", () => {
+  const drawing = (name: string) => () => ({ height: 100, body: null, spots: [{ x: 1, y: 1, name, text: [] }] })
+  const first = drawing("First"), { rerender } = render(<DiagramView draw={first} label="One" />), said = () => screen.getByRole("status").textContent
+  fireEvent.keyDown(screen.getByRole("group"), { key: "ArrowDown" })
+  rerender(<DiagramView draw={first} label="Same" />)
+  expect(said()).toBe("First")
+  rerender(<DiagramView draw={drawing("Second")} label="Two" />)
+  expect(said()).toBe("")
+  fireEvent.keyDown(screen.getByRole("group"), { key: "ArrowDown" })
+  expect(said()).toBe("Second")
 })
 
 it("goes through the numbers with the arrow keys", async () => {
