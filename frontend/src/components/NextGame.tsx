@@ -4,7 +4,7 @@ import { useSchedule } from "../lib/schedule"
 import { gameState } from "./GamesBar"
 import { GameLink, NameLink } from "./Names"
 import { Panel, PanelFailed } from "./Page"
-import { TeamMark } from "./TeamMark"
+import { TeamLogo } from "./TeamMark"
 
 const playing = (g: Game) => gameState(g) === "In progress"
 
@@ -26,7 +26,7 @@ function dayName(day: string): string {
 function Team({ side, home = false }: { side: Side; home?: boolean }) {
   return (
     <div className={`flex min-w-0 items-center gap-3 max-sm:flex-col max-sm:gap-1.5 max-sm:text-center ${home ? "" : "flex-row-reverse text-right"}`}>
-      <TeamMark team={side.team} id={side.id} />
+      <TeamLogo team={side.team} className="size-12 max-sm:size-10" />
       <div className="min-w-0">
         {side.id ? <NameLink kind="teams" id={side.id} className="relative z-1 text-[17px] leading-tight font-bold max-sm:text-[14px]">{side.name}</NameLink> : <span className="text-soft">To be decided</span>}
         {side.wins != null && <p className="text-[13px] text-soft tabular-nums">{side.wins}-{side.losses}</p>}

@@ -3,7 +3,7 @@ import { localDay, showDay } from "../lib/dates"
 import { won } from "./GamesBar"
 import { GameLink } from "./Names"
 import { Panel } from "./Page"
-import { TeamMark } from "./TeamMark"
+import { TeamLogo, TeamMark } from "./TeamMark"
 
 /** The latest finished games between the two teams of a game, also of last season. The visiting team is to the left. */
 export function Matchups({ game }: { game: GameDetails }) {
@@ -12,7 +12,7 @@ export function Matchups({ game }: { game: GameDetails }) {
   const wins = (team: Side) => meetings.filter((m) => [[m.home, m.away], [m.away, m.home]].some(([a, b]) => a.id === team.id && won(a, b))).length
   const [first, second] = [away, home].toSorted((a, b) => wins(b) - wins(a)), equal = wins(first) === wins(second)
   return (
-    <Panel title="Recent matchups" className="mb-4 flex flex-col" note={meetings.length > 1 && (equal ? `${wins(first)} ${wins(first) === 1 ? "win" : "wins"} each` : `${first.team} won ${wins(first)} of ${meetings.length}`)}>
+    <Panel title="Recent matchups" className="mb-4 flex flex-col" note={meetings.length > 1 && (equal ? `${wins(first)} ${wins(first) === 1 ? "win" : "wins"} each` : <><TeamLogo team={first.team} className="mr-1 size-4.5 align-[-4px]" />{first.team} won {wins(first)} of {meetings.length}</>)}>
       {!meetings.length ? <p className="text-soft">No earlier games between these two teams.</p> : (
         <ul aria-label="Recent matchups" className="flex flex-1 flex-col">
           {meetings.map((m) => {

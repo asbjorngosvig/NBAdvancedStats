@@ -4,6 +4,7 @@ import { NameLink } from "../components/Names"
 import { TeamMark } from "../components/TeamMark"
 import { useApi, type StandingRow, type Table } from "../lib/api"
 import { format } from "../lib/format"
+import { teamName } from "../lib/teams"
 
 const HEAD = [["W", "Games won"], ["L", "Games lost"], ["W%", "Share of games won"], ["GB", "Games behind the first in the conference"], ["Home", "Wins and losses at home"],
   ["Road", "Wins and losses away"], ["Last 10", "Wins and losses in the last ten games"], ["Streak", "Games won (W) or lost (L) in a row"],
@@ -11,6 +12,12 @@ const HEAD = [["W", "Games won"], ["L", "Games lost"], ["W%", "Share of games wo
 
 /** What the lines in the table say, by the first place below them. The top six are in the playoffs. */
 const BELOW: Record<number, string> = { 7: "Play-in", 11: "Out of the playoffs" }
+
+/** Only the nickname where the two tables are beside each other, because there is no room for the city. */
+function TeamTitle({ name }: { name: string }) {
+  const [city, nickname] = teamName(name)
+  return <>{city && <span className="xl:hidden">{city} </span>}{nickname}</>
+}
 
 export function StandingsPage() {
   const { data, error, retry } = useApi<{ rows: StandingRow[] }>("/standings")
@@ -45,7 +52,7 @@ export function StandingsPage() {
                           <th scope="row" className="px-2 py-2 text-left font-normal">
                             <span className="flex items-center gap-2">
                               <span className="w-5 text-right text-soft">{r.conference_rank}</span>
-                              <TeamMark team={r.team} id={r.id} /><NameLink kind="teams" id={r.id} className="font-semibold max-sm:hidden">{r.name}</NameLink>
+                              <TeamMark team={r.team} id={r.id} /><NameLink kind="teams" id={r.id} className="font-semibold max-sm:hidden"><TeamTitle name={r.name} /></NameLink>
                             </span>
                           </th>
                           <td className="px-1 font-semibold">{r.wins}</td><td className="px-1 font-semibold">{r.losses}</td>

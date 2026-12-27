@@ -180,7 +180,7 @@ it("says when the next game is being played, has no time yet, or has teams that 
   clearAnswers()
   fake.extraGames = [game(addDays(today, 1), { id: "open", start: null, away: { ...side(7), id: null, team: null, name: null, wins: null } })]
   open("/players/11")
-  expect(await nextGame()).toMatch(/TBD.*To be decided.*Time TBD/)
+  expect(await nextGame()).toMatch(/^To be decided.*Time TBD/)
 })
 
 it("has no next game section when nothing is left to play", async () => {
