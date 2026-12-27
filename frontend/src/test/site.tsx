@@ -25,7 +25,7 @@ export const PLAYERS = [
 const EXTRA = [{ id: 12, name: "Bo Berg", team_id: 2, team: "T2", PASSES_MADE: 50, percentiles: { PASSES_MADE: 90 } }] // 11 is not in it
 /** What the tests can change about the made-up API. */
 export const fake = {
-  asked: [] as string[], down: false, extraGames: [] as Game[],
+  asked: [] as string[], down: false, extraGames: [] as Game[], noGames: false,
   broken: /^$/, // addresses that fail
 }
 
@@ -34,8 +34,8 @@ function answer(url: string): unknown {
   const season = { season: "2026-27", season_type: "Regular Season" }
   switch (path) {
     case "/api/schedule": {
-      const rows = [...GAMES, ...fake.extraGames].filter((g) => g.date >= q.get("start")! && g.date <= q.get("end")! && (!q.get("status") || g.status === q.get("status")))
-        .sort((a, b) => a.start!.localeCompare(b.start!))
+      const rows = [...(fake.noGames ? [] : GAMES), ...fake.extraGames].filter((g) => g.date >= q.get("start")! && g.date <= q.get("end")! && (!q.get("status") || g.status === q.get("status")))
+        .sort((a, b) => (a.start ?? a.date).localeCompare(b.start ?? b.date))
       return { season: "2026-27", total: rows.length, rows }
     }
     case "/api/status": return { seasons: [{ ...season, games: 452, updated_at: "2026-12-25T17:00:00Z" }] }
@@ -97,7 +97,7 @@ beforeAll(() => import("../pages/PlayerPage"), 60_000)
 
 beforeEach(() => {
   clearAnswers()
-  Object.assign(fake, { asked: [], down: false, extraGames: [], broken: /^$/ })
+  Object.assign(fake, { asked: [], down: false, extraGames: [], noGames: false, broken: /^$/ })
   window.scrollTo = () => {}
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
   vi.stubGlobal("fetch", async (url: string) => {

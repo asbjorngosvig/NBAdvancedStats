@@ -69,7 +69,7 @@ it("gives the bars the colour of their tier", async () => {
 it.each(["/players/11", "/teams/1"])("says which parts of %s could not be loaded, and tries them again", async (path) => {
   fake.broken = /\/(games|play-types|on-off|lineups|stats\/shot_zones)|team_id=1/
   open(path)
-  const parts = path === "/teams/1" ? 7 : 4
+  const parts = path === "/teams/1" ? 7 : 5
   await waitFor(() => expect(screen.getAllByText(/This part could not be loaded/)).toHaveLength(parts), { timeout: 5000 })
   fake.broken = /^$/
   for (const button of screen.getAllByRole("button", { name: "Try again" })) await userEvent.click(button)

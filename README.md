@@ -199,6 +199,8 @@ B from 50, C from 40, D from 30 and F below, so that S is rare and Z very rare. 
 places in a tier. The colours of single stats use the same limits on the percentile instead, so Z is the top
 3%, S the top 10% and so on.
 
+Player and team pages show the next game of the team, with the day, time and channel.
+
 The bar at the top shows a week with a mark for every game. A day unfolds its scores, the month opens
 a calendar, and on wide screens the game being played now or next is shown to the right. All days and times are in the visitor's own time zone, also in the game logs. The API has
 American days, so the website asks for a day more at both ends and sorts the games into days itself.

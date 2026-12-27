@@ -4,6 +4,7 @@ import { Failed, Loading, PageHead, PanelFailed, usePageTitle } from "../compone
 import { Headline, ProfilePanel } from "../components/Profile"
 import { GameLog, OnOff, PlayTypes, ShotZones, type GameRow } from "../components/Sections"
 import { TeamNames } from "../components/Names"
+import { NextGame } from "../components/NextGame"
 import { TeamMark } from "../components/TeamMark"
 import { useApi, type Player } from "../lib/api"
 import { format, ordinal } from "../lib/format"
@@ -39,6 +40,7 @@ export default function PlayerPage() {
           {earlier.length > 0 && <span>Also played for <TeamNames teams={earlier} /> this season</span>}
         </p>} />
       <Headline kind="players" stats={player.stats} />
+      {player.team_id && <NextGame team={player.team_id} />}
       <ProfilePanel kind="players" stats={player.stats}
         note={player.qualified ? undefined : "No rating or percentiles yet. They need at least 10 minutes per team game."} />
       {games.error && <div className="mb-4"><PanelFailed title="Games" error={games.error} retry={games.retry} /></div>}

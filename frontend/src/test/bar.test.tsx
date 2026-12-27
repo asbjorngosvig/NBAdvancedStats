@@ -185,3 +185,35 @@ it("does not go past the season in the calendar", async () => {
     expect(calendar.getByText(new RegExp(`^${last} `))).toBeTruthy()
   }
 })
+
+const nextGame = async () => (await screen.findByRole("region", { name: "Next game" })).textContent
+const noon = (days: number) => new Date(`${addDays(today, days)}T12:00:00`).toISOString()
+
+it.each(["/players/11", "/teams/1"])("shows the closest game on %s, but not one that was postponed", async (page) => {
+  fake.extraGames = [game(addDays(today, 1), { id: "off", start: noon(1), status: "postponed", away: side(8) }),
+    game(addDays(today, 1), { id: "next", start: noon(1), away: side(7), national_tv: "NBA TV" })]
+  open(page)
+  const text = await nextGame()
+  expect(text).toMatch(/Team 79-6.*Tomorrow0?12[:.]00.*US TV: NBA TV.*Team 19-6/)
+  expect(text).not.toContain("Team 8")
+  const region = within(screen.getByRole("region", { name: "Next game" }))
+  expect(region.getByRole("link", { name: "Team 7" }).getAttribute("href")).toBe("/teams/7")
+})
+
+it("says when the next game is being played, has no time yet, or has teams that are not known", async () => {
+  fake.extraGames = [game(today, { id: "now", start: new Date(Date.now() - 3_600_000).toISOString() })]
+  open("/players/11")
+  expect(await nextGame()).toContain("In progress")
+  cleanup()
+  clearAnswers()
+  fake.extraGames = [game(addDays(today, 1), { id: "open", start: null, away: { ...side(7), id: null, team: null, name: null, wins: null } })]
+  open("/players/11")
+  expect(await nextGame()).toMatch(/TBD.*To be decided.*Time TBD/)
+})
+
+it("has no next game section when nothing is left to play", async () => {
+  fake.noGames = true
+  open("/players/11")
+  await screen.findByRole("region", { name: "Game log" })
+  expect(screen.queryByRole("region", { name: "Next game" })).toBeNull()
+})
