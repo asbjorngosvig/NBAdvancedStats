@@ -103,3 +103,19 @@ it("undoes the last added with the back button", async () => {
   back()
   expect(address).toBe("/compare/players?ids=11")
 })
+
+it("shows where a player with too few minutes would be, only in the comparison", async () => {
+  open("/compare/players?ids=12,13")
+  await screen.findByRole("table", { name: "Comparison" })
+  const cell = (label: string) => within(screen.getByRole("rowheader", { name: label }).parentElement!).getAllByRole("cell")[1]
+  const width = (label: string) => cell(label).querySelector<HTMLElement>(".grow-bar")?.style.width
+  expect(width("PTS")).toBe("98.4%")
+  expect(cell("PTS").title).toBe("Cy Dahl: better than 98% of ranked players, but has too few minutes to be ranked")
+  expect(width("3P%")).toBeUndefined() // too few shots
+  expect(cell("3P%").title).toBe("Cy Dahl: not ranked")
+  cleanup()
+  open("/players/13")
+  await screen.findByText(/^No rating or percentiles yet/)
+  expect(document.querySelector(".grow-bar")).toBeNull()
+  expect(document.body.textContent).not.toContain("98")
+})

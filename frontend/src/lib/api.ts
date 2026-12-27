@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react"
 
 export type Kind = "players" | "teams"
-export type Stat = { value: number | null; rank: number | null; of: number; percentile: number | null }
+/** `would_be` is the percentile of a player with too few minutes to be ranked. Only the comparison shows it. */
+export type Stat = { value: number | null; rank: number | null; of: number; percentile: number | null; would_be?: number }
 export type Stats = Record<string, Stat>
 export type Season = { season: string; season_type: string; games: number; updated_at: string }
 export type Row = {

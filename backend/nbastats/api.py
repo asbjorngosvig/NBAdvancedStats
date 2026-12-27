@@ -306,6 +306,26 @@ def ranked(season: Season, kind: Kind, table: str, ids: list[int]) -> dict[int, 
             for r in season.table(table) if r[kind.id] in ids}
 
 
+def player_stats(season: Season, id_: int) -> dict:
+    """The calculated stats of a player with ranks. Those who play too little to be ranked get `would_be`
+    instead: their percentile next to the ranked players, whose own ranks and percentiles stay the same.
+
+    A percentage needs as many made shots a game as for the ranking, but only in the games they played."""
+    kind = KINDS["players"]
+    stats = ranked(season, kind, "calc_player", [id_])[id_]
+    if qualifier(season, kind)(id_):
+        return stats
+    values, games = ranked_values(season, kind, "calc_player"), stats["GP"]["value"] or 0
+    for column, entry in stats.items():
+        made, minimum = QUALIFYING_MADE.get(column, (None, 0))
+        enough = games and (not made or (stats[made]["value"] or 0) * 82 >= minimum * games)
+        if enough and entry["value"] is not None and (others := values[column]):
+            lower, higher = bisect_left(others, entry["value"]), len(others) - bisect_right(others, entry["value"])
+            worse = higher if lower_is_better(column) else lower
+            entry["would_be"] = round(100 * worse / len(others), 1)
+    return stats
+
+
 # The standings columns worth showing, by the name they get in answers.
 STANDING = {"conference": "CONFERENCE", "division": "DIVISION", "conference_rank": "PLAYOFFRANK", "record": "RECORD",
             "home": "HOME", "road": "ROAD", "last_10": "L10", "streak": "STRCURRENTSTREAK",
@@ -579,7 +599,7 @@ def player(season: CurrentSeason, id: Id):
         number=info.get("JERSEY_NUMBER"), height=info.get("HEIGHT"), weight=info.get("WEIGHT"),
         college=info.get("COLLEGE"), country=info.get("COUNTRY"),
         draft={"year": info.get("DRAFT_YEAR"), "round": info.get("DRAFT_ROUND"), "pick": info.get("DRAFT_NUMBER")},
-        qualified=qualifier(season, k)(id), stats=ranked(season, k, "calc_player", [id])[id] if row else {},
+        qualified=qualifier(season, k)(id), stats=player_stats(season, id) if row else {},
         career=whole)
 
 

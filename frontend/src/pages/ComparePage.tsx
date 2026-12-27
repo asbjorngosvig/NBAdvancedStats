@@ -94,11 +94,14 @@ export function ComparePage({ kind }: { kind: Kind }) {
                         <span role="rowheader" title={c.title} className="font-semibold">{c.label}</span>
                         {chosen.map((d, i) => {
                           const s = d.stats[perGame(c)]
-                          const tier = c.plain ? undefined : tierOfStat(c.stat, s?.value, s?.percentile)
+                          const percentile = s?.percentile ?? s?.would_be
+                          const tier = c.plain || percentile == null ? undefined : tierOfStat(c.stat, s?.value, percentile)
+                          const place = s?.rank ? `${s.rank} of ${s.of}`
+                            : s?.would_be == null ? "not ranked" : `better than ${Math.round(s.would_be)}% of ranked players, but has too few minutes to be ranked`
                           return (
-                            <span key={d.id} role="cell" title={s?.rank ? `${d.name}: ${s.rank} of ${s.of}` : `${d.name}: not ranked`} className="flex items-center justify-end gap-3">
+                            <span key={d.id} role="cell" title={`${d.name}: ${place}`} className="flex items-center justify-end gap-3">
                               {!c.plain && <span aria-hidden className="h-2 flex-1 overflow-hidden rounded-full bg-raised max-sm:hidden">
-                                {tier && <span className="grow-bar block h-full rounded-full" style={{ width: `${Math.max(s.percentile!, 1.5)}%`, background: tier.color }} />}
+                                {tier && <span className="grow-bar block h-full rounded-full" style={{ width: `${Math.max(percentile!, 1.5)}%`, background: tier.color }} />}
                               </span>}
                               <span className={`w-16 rounded px-1.5 py-0.5 text-right tabular-nums ${best[i] ? "bg-accent font-bold text-on-accent" : "text-soft"}`}>
                                 {format(s?.value, c.format)}{s?.value == null ? "" : unit(c.format)}{best[i] && <span className="sr-only"> best</span>}

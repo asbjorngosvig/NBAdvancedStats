@@ -550,6 +550,27 @@ def test_compare(get):
     assert len(get("/compare/teams", ids="1,2,3")["rows"]) == 3
 
 
+def test_players_with_too_few_minutes_get_the_percentile_they_would_have(get, con):
+    ranked = [i for (i,) in con.execute("SELECT PLAYER_ID FROM calc_player WHERE PLAYER_ID != 101").fetchall()
+              if get(f"/players/{i}")["qualified"]]
+    # The others score 1, 2, 3 and so on, and lose the ball as often.
+    edit(con, *(f"UPDATE calc_player SET PTS_PG = {n}, TOV_PG = {n} WHERE PLAYER_ID = {i}"
+                for n, i in enumerate(ranked, 1)))
+    everyone = get("/players/102")["stats"]
+    assert not any("would_be" in s for s in everyone.values())
+    edit(con, "UPDATE calc_player SET MIN = 30, GP = 2, PTS_PG = 8, TOV_PG = 8, FG3M = 2, FG3_PCT = 0.9 "
+              "WHERE PLAYER_ID = 101")
+    stats, others = get("/players/101")["stats"], len(ranked)
+    assert (stats["PTS_PG"]["rank"], stats["PTS_PG"]["percentile"], stats["PTS_PG"]["of"]) == (None, None, others)
+    assert stats["PTS_PG"]["would_be"] == round(100 * 7 / others, 1)  # better than those with 1 to 7
+    assert stats["TOV_PG"]["would_be"] == round(100 * (others - 8) / others, 1)  # and than those with 9 or more
+    assert stats["FG3_PCT"]["would_be"] == 100  # two in two games are enough, one is not
+    edit(con, "UPDATE calc_player SET FG3M = 1 WHERE PLAYER_ID = 101")
+    assert "would_be" not in get("/players/101")["stats"]["FG3_PCT"]
+    # The ranked players are only compared with each other.
+    assert get("/players/102")["stats"]["PTS_PG"]["of"] == others == everyone["PTS_PG"]["of"] - 1
+
+
 def test_game_log_is_newest_first(get):
     for url in ("/teams/1/games", "/players/101/games"):
         dates = [g["GAME_DATE"] for g in get(url)["rows"]]

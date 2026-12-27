@@ -159,7 +159,8 @@ A rank of 1 is best, so for stats such as `DRTG` and `TOV` the lowest number ran
 percentile is the share of others that are worse. Players are ranked when they average at least
 10 minutes per team game, and in `FG_PCT`, `EFG_PCT`, `TS_PCT`, `FG3_PCT` and `FT_PCT` when they are also on
 pace for the NBA's minimum number of made shots: 300 field goals, 82 threes or 125 free throws
-in 82 games. Percentages for one kind of shot, such as `DRIVE_FG_PCT`, need one attempt per team game.
+in 82 games. Percentages for one kind of shot, such as `DRIVE_FG_PCT`, need one attempt per team game. `/api/players/{id}` gives players with
+too few minutes `would_be` instead: the percentile they would have next to the ranked players.
 
 MVP, Defensive Player of the Year, Most Improved Player, All-NBA and All-Defense need 65 games of at least 20
 minutes, where two games of 15 to 20 minutes also count. `award_eligible_only` leaves out players who can't reach
@@ -208,7 +209,7 @@ to the API and answer every other unknown address with `index.html`.
 | `/players`, `/teams` | Tables divided into categories, with tiers from Z to F. The address holds the category, sorting and filters, so a view can be shared |
 | `/players/{id}`, `/teams/{id}` | This season and the career of a player. Percentiles, games, shot zones, play types, on/off, and for teams lineups and players |
 | `/leaders/players`, `/leaders/teams` | The five best in twelve stats |
-| `/compare/players?ids=1,2`, `/compare/teams?ids=1,2` | Up to four side by side, with the best number in each row marked |
+| `/compare/players?ids=1,2`, `/compare/teams?ids=1,2` | Up to four side by side, with the best number in each row marked. Players with too few minutes also get bars |
 | `/glossary` | Every stat in plain words |
 | `/ratings` | How the ratings and the tiers work |
 | `/standings`, `/schedule` | Both conferences, and a week of games with the top scorers of finished ones |
