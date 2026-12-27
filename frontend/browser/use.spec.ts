@@ -166,6 +166,8 @@ test("the filters of the players open and fit on a phone", async ({ page }) => {
   await page.goto("/players")
   await page.getByRole("rowheader").first().waitFor()
   await expect(page.getByRole("group", { name: "Conference" })).toBeHidden()
+  await expect(page.getByLabel("Season")).toBeHidden()
+  expect((await page.getByRole("rowheader").first().boundingBox())!.y).toBeLessThan(560) // the numbers are not far down
   await page.getByRole("button", { name: "Filters", exact: true }).click()
   await page.getByRole("group", { name: "Conference" }).getByRole("button", { name: "East" }).click()
   await page.getByLabel("Youngest").selectOption("30")

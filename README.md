@@ -22,6 +22,8 @@ version of the website work. It is not online yet.
 - [x] A page for each game: score, points per quarter, box scores and team stats
 - [x] Website: leaderboards, and comparison of players or teams
 - [x] Website: earlier regular seasons, and the last ten games
+- [x] Website: every season of a player in one table
+- [x] Website: the best games of the latest day
 - [x] Website: diagrams of players and teams, which can be downloaded as images
 - [x] Website: scores of games being played, up to about ten minutes old
 - [ ] Website: playoffs
@@ -158,6 +160,7 @@ http://localhost:8000/api/docs shows every option and lets you try it out.
 | `/api/groups` | The groups of stats and the stats in each |
 | `/api/schedule` | Upcoming and played games, by date, team or status, with the top scorers of finished games |
 | `/api/games/{id}` | One game: points per quarter, records, team stats and everyone who played |
+| `/api/best-games` | The best performances of the latest day with games, by Game Score |
 | `/api/live` | The scores of games being played, each with the time it is from |
 | `/api/standings` | Both conferences |
 | `/api/search?q=jokic` | Teams and players by name, accents optional, the highest rated first |
@@ -166,6 +169,7 @@ http://localhost:8000/api/docs shows every option and lets you try it out.
 | `/api/teams/{id}`, `/api/players/{id}` | Details and calculated stats, and for players the career until this season and `seasons`, those with stats. A player who did not play in the season has empty `stats` |
 | `/api/players/{id}/stats/{group}` | Another group, such as `shot_zones` or `track_drives`. Also for teams |
 | `/api/players/{id}/games`, `/play-types`, `/on-off` | Game log, play types and on/off, the last two with the place in the league. Also for teams |
+| `/api/players/{id}/seasons` | One row for every season of a player, the latest first, with the teams and the main stats. The same whichever season is chosen |
 | `/api/players/{id}/shot-defense` | How opponents shoot against a player |
 | `/api/teams/{id}/injuries` | Injured players, their status and injury, and when the list is from |
 | `/api/teams/{id}/depth` | The players at each position, the starter first |
@@ -174,7 +178,7 @@ http://localhost:8000/api/docs shows every option and lets you try it out.
 To put another database in place, such as a backup, first stop the API and all jobs. Then delete
 `nba.sqlite-wal` and `nba.sqlite-shm` if they exist, or SQLite may mix them with the new file.
 
-Every address except `/api/status`, `/api/schedule`, `/api/live` and `/api/games/{id}` takes `season` and `season_type`, by
+Every address except `/api/status`, `/api/schedule`, `/api/best-games`, `/api/live` and `/api/games/{id}` takes `season` and `season_type`, by
 default the latest regular season. The schedule covers the whole season, starting from today
 unless you ask for other dates. Stats have the same names and units as in the database.
 
@@ -245,7 +249,7 @@ to the API and answer every other unknown address with `index.html`.
 |---|---|
 | `/` | Search, the five best players in overall, offensive and defensive rating, points, assists and rebounds, the best teams, and the top of the standings |
 | `/players`, `/teams` | Tables divided into categories, with tiers from S+ to F. The address holds the category, sorting and filters, so a view can be shared. Players can be filtered by position, conference, team and age |
-| `/players/{id}`, `/teams/{id}` | This season and the career of a player. Percentiles, games, shot zones, play types, on/off, and for teams lineups, players, injuries and depth |
+| `/players/{id}`, `/teams/{id}` | This season and the career of a player, with a table of all seasons where each leads to its page. Percentiles, games, shot zones, play types, on/off, and for teams lineups, players, injuries and depth |
 | `/leaders/players`, `/leaders/teams` | The five best in twelve stats, and in every stat of a category |
 | `/compare/players?ids=1,2`, `/compare/teams?ids=1,2` | Up to four side by side, two of them with the stats between them, and with the best number in each row marked. Players with too few minutes also get bars |
 | `/diagrams` | Make a diagram of players or teams: scatter plot, bars, radar or the trend of a stat through the season. The address holds everything that is chosen |

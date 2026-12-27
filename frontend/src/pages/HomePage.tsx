@@ -3,12 +3,14 @@ import { Link } from "react-router"
 import { Logo } from "../components/Header"
 import { usePageTitle } from "../components/Page"
 import { Search } from "../components/Search"
-import { NameLink } from "../components/Names"
+import { GameLink, NameLink } from "../components/Names"
 import { TeamMark } from "../components/TeamMark"
 import { TierBadge } from "../components/Tier"
 import { useApi, type Kind, type Loaded, type Row, type StandingRow, type Table } from "../lib/api"
+import { showDay } from "../lib/dates"
 import { format, unit } from "../lib/format"
 import { columnFor, leaders } from "../lib/leaders"
+import { GAME_SCORE } from "../lib/names"
 import { statName, titleOf } from "../lib/stats"
 import { RATING } from "../lib/tiers"
 
@@ -69,6 +71,31 @@ function BestPlayers() {
   ))
 }
 
+type BestGame = {
+  id: number; name: string; team_id: number; team: string; game_id: string; opponent: string; home: boolean; won: boolean
+  game_score: number; PTS: number; REB: number; AST: number; STL: number; BLK: number
+}
+
+/** The best performances of the latest day with games. */
+function BestGames() {
+  const { data, error, retry } = useApi<{ date: string | null; rows: BestGame[] }>("/best-games")
+  if (data && !data.rows.length) return null
+  return (
+    <section className="panel mb-5 overflow-hidden" aria-label="Best games">
+      <h2 className="border-b border-line px-4 py-2.5 text-center">Best games{data?.date && `, ${showDay(data.date, { weekday: "long", month: "long", day: "numeric" })}`}</h2>
+      {error ? <p role="alert" className="p-6 text-center text-soft">Could not be loaded. <button className="control ml-1 text-ink" onClick={retry}>Try again</button></p>
+        : <ol className="grid grid-cols-1 lg:min-h-[108px] lg:grid-cols-5">{data?.rows.map((g) => (
+          <li key={`${g.id} ${g.game_id}`} className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 border-row px-4 py-2.5 not-last:border-b hover:bg-raised lg:content-center lg:border-line lg:py-4 lg:not-last:border-r lg:not-last:border-b-0">
+            <NameLink kind="players" id={g.id} className="relative z-1 justify-self-start max-w-full truncate">{g.name}</NameLink>
+            <strong title={`Game Score. ${GAME_SCORE}`} className="relative z-1 row-span-2 text-[20px] tabular-nums lg:row-span-1">{format(g.game_score, "one")}</strong>
+            <span className="text-[13.5px] tabular-nums lg:col-span-2 lg:mt-1">{([["PTS", 0], ["REB", 0], ["AST", 0], ["STL", 3], ["BLK", 3]] as const).filter(([stat, least]) => g[stat] >= least).map(([stat]) => `${g[stat]} ${stat.toLowerCase()}`).join(", ")}</span>
+            <GameLink id={g.game_id} className="text-[13px] text-soft max-lg:col-span-2 lg:col-span-2">
+              <strong className={g.won ? "text-good" : "text-bad"}>{g.won ? "W" : "L"}</strong> {g.team} {g.home ? "vs." : "at"} {g.opponent}</GameLink>
+          </li>))}</ol>}
+    </section>
+  )
+}
+
 function BestTeams() {
   const loaded = useApi<Table>(`/teams?columns=${RATING}&sort=${RATING}&limit=5`)
   return (
@@ -109,6 +136,7 @@ export function HomePage() {
         <h1 className="mb-6 flex items-center justify-center gap-3 text-[34px] font-extrabold sm:text-[46px]"><Logo className="size-10 sm:size-13" />NBAdvancedStats</h1>
         <Search big />
       </div>
+      <BestGames />
       <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3"><BestPlayers /></div>
       <div className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2"><BestTeams /><TopOfConference /></div>
     </>

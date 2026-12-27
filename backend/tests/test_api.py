@@ -15,6 +15,7 @@ from calc_league import make_league, round_robin
 from fastapi.testclient import TestClient
 
 from nbastats import api, calculate, db, nicknames
+from nbastats.calc.common import BOX
 
 S, ST = "2026-27", "Regular Season"
 
@@ -217,6 +218,39 @@ def test_schedule_has_the_top_scorers_of_finished_games(get, con, games):
     assert [p["name"] for p in first["away"]["top_scorers"]] == ["Ed", "Di"]
     assert [p["name"] for p in second["home"]["top_scorers"]] == ["Flo"] and second["away"]["top_scorers"] == []
     assert live["home"]["top_scorers"] == []
+
+
+def save_player_games(con, *lines):
+    nothing = dict.fromkeys(["MIN", *BOX], 0)
+    rows = [{"PLAYER_ID": 1, "PLAYER_NAME": "Ann", "TEAM_ID": 1, "TEAM_ABBREVIATION": "T1", "GAME_ID": "g1",
+             "GAME_DATE": "2026-12-26", "MATCHUP": "T1 vs. T2", "WL": "W", **nothing, **line} for line in lines]
+    db.save_slice(con, "player_games", list(rows[0]), [list(r.values()) for r in rows], S, ST, {})
+
+
+def test_best_games_of_the_latest_day(get, con):
+    everything = {"PTS": 30, "FGM": 10, "FGA": 20, "FTM": 7, "FTA": 10, "OREB": 2, "DREB": 10, "REB": 12, "STL": 3,
+                  "AST": 10, "BLK": 1, "PF": 5, "TOV": 4}
+    save_player_games(
+        con, {**everything},
+        {"PLAYER_ID": 2, "PLAYER_NAME": "Bo", "TEAM_ID": 2, "TEAM_ABBREVIATION": "T2", "MATCHUP": "T2 @ T1", "WL": "L",
+         "PTS": 40},
+        {"PLAYER_ID": 3, "TOV": 2}, {"PLAYER_ID": 4, "PTS": None},
+        {"PLAYER_ID": 5, "PTS": 60, "GAME_DATE": "2026-12-25"},
+        {"PLAYER_ID": 6, "PTS": 70, "GAME_DATE": "2026-12-27", "WL": None})  # not finished
+    result = get("/best-games")
+    assert result["date"] == "2026-12-26" and [r["id"] for r in result["rows"]] == [2, 1, 3]
+    # 30 + 4 - 14 - 1.2 + 1.4 + 3 + 3 + 7 + 0.7 - 2 - 4 = 27.9
+    assert [r["game_score"] for r in result["rows"]] == [40, 27.9, -2]
+    best, second, _ = result["rows"]
+    assert (best["home"], best["won"], best["opponent"], best["team"]) == (False, False, "T1", "T2")
+    assert (second["home"], second["won"], second["PTS"], second["STL"]) == (True, True, 30, 3)
+    assert [r["id"] for r in get("/best-games", limit=1)["rows"]] == [2]
+
+
+def test_no_best_games_before_the_first_game(get, con):
+    con.execute("DROP TABLE IF EXISTS player_games")
+    con.commit()
+    assert get("/best-games") == {"date": None, "rows": []}
 
 
 def test_game(get, con, games):

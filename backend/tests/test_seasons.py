@@ -275,6 +275,68 @@ def test_career_until_the_chosen_season(get):
     assert get("/players/102")["career"]["games"] == 30
 
 
+def season_logs(points, shots=10, threes=2, minutes=48, traded=False):
+    """Three games of T1 against T2, where the first player of T1 has these numbers and all others have the usual."""
+    teams, players = zip(*(game(n, {1: (24, 20), 2: (20, 24)}) for n in (1, 2, 3)), strict=True)
+    teams, players = pd.DataFrame(sum(teams, [])), pd.DataFrame(sum(players, []))
+    mine = players.PLAYER_ID == 10
+    players.loc[mine, ["PTS", "FGA", "FGM", "FG3A", "FG3M", "MIN", "REB", "AST"]] = [
+        [p, shots, shots // 2, threes, threes // 2, minutes, 6, n] for n, p in enumerate(points)]
+    if traded:  # the last game is for the other team, in the place of one of its players
+        last = players.GAME_ID == "g03"
+        players = players[~(last & (players.PLAYER_ID == 20))]
+        players.loc[last & mine, ["TEAM_ID", "TEAM_ABBREVIATION", "WL"]] = [2, "T2", "L"]
+    return teams, players, pd.Series("G", index=sorted(players.PLAYER_ID.unique()))
+
+
+def test_season_by_season_calculated_by_hand(get):
+    """Player 10 plays in 2023-24 for two teams, not in 2024-25, and in 2025-26 without a shot."""
+    con = db.connect()
+    for season, logs in (("2023-24", season_logs([10, 20, 33], traded=True)),
+                         ("2025-26", season_logs([0, 0, 3], shots=0, threes=0, minutes=20))):
+        history.store(con, season, *calculate.season_stats(*logs, log=lambda m: None))
+    con.close()
+    late, early = get("/players/10/seasons")["rows"]
+    assert (late["season"], late["teams"]) == ("2025-26", ["T1"])
+    assert (early["season"], early["teams"]) == ("2023-24", ["T1", "T2"])
+    s = early["stats"]
+    assert [s[c] for c in ("GP", "MIN_PG", "PTS_PG", "REB_PG", "AST_PG")] == [3, 48, 21, 6, 1]
+    assert (s["FG_PCT"], s["FG3_PCT"]) == (0.5, 0.5)  # 15 of 30, and 3 of 6
+    assert s["TS_PCT"] == pytest.approx(63 / (2 * 30))  # no free throws
+    s = late["stats"]
+    assert [s[c] for c in ("GP", "MIN_PG", "PTS_PG")] == [3, 20, 1]
+    assert [s[c] for c in ("FG_PCT", "FG3_PCT", "TS_PCT")] == [None] * 3  # and not 0%
+
+
+def test_season_by_season_agrees_with_the_pages_of_the_seasons_and_the_career(get):
+    rows = get("/players/102/seasons")["rows"]
+    assert [r["season"] for r in rows] == [S, OLD]
+    for r in rows:
+        page = get("/players/102", season=r["season"])
+        assert r["stats"] == {c: page["stats"][c]["value"] for c in r["stats"]}
+    career = get("/players/102")["career"]
+    assert set(rows[0]["stats"]) <= set(career["stats"]) and sum(r["stats"]["GP"] for r in rows) == career["games"]
+    first = get("/players/102", season=OLD)["career"]["stats"]  # one season is a career until then
+    assert rows[1]["stats"] == pytest.approx({c: first[c] for c in rows[1]["stats"]}, abs=1e-3)
+
+
+def test_season_by_season_is_the_same_whatever_is_chosen(get):
+    rows = get("/players/102/seasons")["rows"]
+    assert get("/players/102/seasons", season=OLD)["rows"] == get("/players/102/seasons", last_10=True)["rows"] == rows
+    assert [r["season"] for r in get("/players/408/seasons")["rows"]] == [OLD]  # has left
+    assert [r["season"] for r in get("/players/407/seasons")["rows"]] == [S]  # a rookie
+    assert get("/players/999/seasons")["rows"] == []
+    get("/players/0/seasons", 422)
+    con = db.connect()
+    with con:  # only the regular season counts
+        con.execute("UPDATE calc_player SET SEASON_TYPE = 'Playoffs' WHERE SEASON = ?", (OLD,))
+    assert [r["season"] for r in get("/players/102/seasons")["rows"]] == [S]
+    with con:
+        con.execute("DROP TABLE calc_player")
+    assert get("/players/102/seasons")["rows"] == []
+    con.close()
+
+
 def test_databases_without_last_ten_games(get):
     con = db.connect()
     with con:

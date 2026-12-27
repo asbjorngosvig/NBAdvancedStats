@@ -41,6 +41,7 @@ export function StatsPage({ kind }: { kind: Kind }) {
   const conference = conferenceOf.has(team) && conferenceOf.get(team) !== wanted ? "" : wanted
   const [youngest, oldest] = ["youngest", "oldest"].map((k) => (thisSeason && /^[1-9]\d$/.test(params.get(k) ?? "") ? params.get(k)! : ""))
   const active = [team, position, conference, youngest || oldest, awards, everyone].filter(Boolean).length
+  const hidden = active + [period.value, mode !== "game", numbers].filter(Boolean).length // what the button on phones covers
   const sorted = columnsOf(category).find((c) => c.stat === params.get("sort")) ?? columnsOf(category).find((c) => c.stat === category.sort)
     ?? columnsOf(category).find((c) => c.stat === "PTS") ?? columnsOf(category)[0]
   const order = params.get("order")
@@ -98,7 +99,7 @@ export function StatsPage({ kind }: { kind: Kind }) {
     <>
       <PageHead title={isPlayers ? "Player stats" : "Team stats"}
         feature={first && (
-          <div title={sorted.title} className="relative text-right">
+          <div title={sorted.title} className="relative text-right max-sm:hidden">
             <span className="caps block">{sorted.plain ? (sorting[0].desc ? "Highest" : "Lowest") : sorting[0].desc === !sorted.low ? "Best in" : "Last in"} {sorted.label}</span>
             <span className="mt-1 flex items-center gap-2.5">
               <TeamMark letters={kind === "players"} team={first.team} id={kind === "teams" ? first.id : first.team_id} />
@@ -114,13 +115,14 @@ export function StatsPage({ kind }: { kind: Kind }) {
         </div>} />
       <div className="panel overflow-hidden">
       <div className="flex flex-wrap items-center gap-2 border-b border-line p-3">
-        <PeriodChoice set={set} />
-        <input className="control w-44 placeholder:text-soft" type="search" value={name} onChange={(e) => setName(e.target.value)}
+        <input className="control placeholder:text-soft max-sm:min-w-0 max-sm:flex-1 sm:w-44" type="search" value={name} onChange={(e) => setName(e.target.value)}
           placeholder={isPlayers ? "Search player" : "Search team"} aria-label={isPlayers ? "Search player" : "Search team"} />
-        <Choices<Mode> label="Box score numbers" options={MODES_FOR[kind].map((m) => [m, MODES[m].label])} value={mode}
-          onChange={(m) => set({ mode: m === "game" ? null : m })} />
-        {isPlayers && <button className="control sm:hidden" aria-expanded={open} aria-controls="filters" onClick={() => setOpen(!open)}>Filters{active > 0 && ` (${active})`}</button>}
-        {isPlayers && <div id="filters" className={`flex flex-wrap items-center gap-2 sm:contents ${open ? "" : "max-sm:hidden"}`}>
+        <button className="control sm:hidden" aria-expanded={open} aria-controls="filters" onClick={() => setOpen(!open)}>Filters{hidden > 0 && ` (${hidden})`}</button>
+        <div id="filters" className={`flex w-full flex-wrap items-center gap-2 sm:contents ${open ? "" : "max-sm:hidden"}`}>
+          <div className="sm:-order-1"><PeriodChoice set={set} /></div>
+          <Choices<Mode> label="Box score numbers" options={MODES_FOR[kind].map((m) => [m, MODES[m].label])} value={mode}
+            onChange={(m) => set({ mode: m === "game" ? null : m })} />
+          {isPlayers && <>
           <Choices label="Position" options={[["", "All"], ["G", "G"], ["F", "F"], ["C", "C"]]} value={position}
             onChange={(p) => set({ position: p || null })} />
           {hasConferences && <Choices label="Conference" options={[["", "All"], ["East", "East"], ["West", "West"]]} value={conference}
@@ -136,11 +138,12 @@ export function StatsPage({ kind }: { kind: Kind }) {
             Regulars only
           </label>
           {thisSeason && <AwardsToggle on={awards} change={(value) => set({ awards: value })} />}
-        </div>}
-        <label className="flex items-center gap-2 px-1">
-          <input type="checkbox" className="size-4 accent-(--accent)" checked={numbers} onChange={(e) => setNumbers(e.target.checked)} />
-          Show percentiles
-        </label>
+          </>}
+          <label className="flex items-center gap-2 px-1">
+            <input type="checkbox" className="size-4 accent-(--accent)" checked={numbers} onChange={(e) => setNumbers(e.target.checked)} />
+            Show percentiles
+          </label>
+        </div>
         {isPlayers && active > 0 && <button className="px-1 text-soft underline hover:text-ink" onClick={() => set(NO_FILTERS)}>Clear filters</button>}
       </div>
       {error ? <Failed error={error} retry={retry} missing={period.missing("There are no stats for this part of the season yet.")} />

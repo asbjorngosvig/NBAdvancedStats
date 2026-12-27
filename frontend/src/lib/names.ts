@@ -34,6 +34,8 @@ export const FULL_NAMES: Record<string, string> = {
 }
 
 /** Used in the smaller tables, on the pages of players and teams and in the standings. */
+export const GAME_SCORE = "How much a player did in one game, from everything in the box score. 10 is average, 40 is outstanding"
+
 export const OTHER_STATS: { label: string; name?: string; title: string }[] = [
   { label: "On", name: "On court", title: "Team's net rating with the player on the court" },
   { label: "Off", name: "Off court", title: "Team's net rating with the player off the court" },
@@ -43,6 +45,7 @@ export const OTHER_STATS: { label: string; name?: string; title: string }[] = [
   { label: "PPP", name: "Points per possession", title: "Points per possession on a type of play" },
   { label: "Poss", name: "Possessions", title: "Possessions per game on a type of play" },
   { label: "Share%", title: "Share of all shots or possessions" },
+  { label: "Game Score", title: GAME_SCORE },
   { label: "GB", name: "Games behind", title: "Games behind the conference leader" },
   { label: "L10", name: "Last 10 games", title: "Record in the last ten games" },
 ]
