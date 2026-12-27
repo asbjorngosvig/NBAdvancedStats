@@ -1,7 +1,8 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { expect, it } from "vitest"
-import { fake, address, open, cells, today } from "./site"
+import { addDays } from "../lib/dates"
+import { fake, address, game, open, cells, side, today } from "./site"
 
 it("shows the best in several parts of the game on the front page, and the standings", async () => {
   open("/")
@@ -188,6 +189,21 @@ it("opens what is typed now, not what was found before", async () => {
   fireEvent.change(search, { target: { value: "bo" } })
   fireEvent.keyDown(search, { key: "Enter" })
   await waitFor(() => expect(address).toBe("/players/12"))
+  await screen.findByRole("heading", { level: 1, name: "Bo Berg" })
+  await screen.findByText("40th pick in 2022")
+})
+
+it("opens the player from the badge on the front page too", async () => {
+  open("/")
+  const scorers = (await screen.findByRole("heading", { name: /Points per game/ })).closest("section")!
+  await userEvent.click(await within(scorers).findByTitle(/^S tier/))
+  expect(address).toBe("/players/11")
+})
+
+it("shows a game whose American date is after the week, but which is on its last day here", async () => {
+  fake.extraGames = [game(addDays(today, 7), { start: `${addDays(today, 6)}T12:00:00Z`, home: side(8) })]
+  open("/games")
+  expect(await screen.findByText("Team 8")).toBeTruthy()
 })
 
 it("puts a player called exactly this before a team that only starts with it", async () => {

@@ -22,7 +22,7 @@ function BoardCard({ kind, board, rows, mode, position, awards }: { kind: Kind; 
         <div key={row.id} className="relative flex items-end justify-between gap-3 px-4 pt-3.5 pb-3"
           style={{ backgroundImage: `linear-gradient(100deg, color-mix(in oklab, ${teamColor(row.team)} 34%, transparent), transparent 80%)` }}>
           <div className="min-w-0">
-            <h2 className="caps" title={column.title}>{board.title}</h2>
+            <h2 className="caps relative z-1 w-fit" title={column.title}>{board.title}</h2>
             <p className="mt-2 flex items-center gap-2.5">
               <TeamMark team={row.team} id={kind === "teams" ? row.id : row.team_id} /><NameLink row kind={kind} id={row.id} className="truncate text-[16px] font-bold">{row.name}</NameLink>
             </p>
