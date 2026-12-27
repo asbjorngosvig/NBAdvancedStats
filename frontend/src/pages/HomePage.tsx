@@ -3,6 +3,7 @@ import { Link } from "react-router"
 import { Logo } from "../components/Header"
 import { usePageTitle } from "../components/Page"
 import { Search } from "../components/Search"
+import { NameLink } from "../components/Names"
 import { TeamMark } from "../components/TeamMark"
 import { TierBadge } from "../components/Tier"
 import { useApi, type Kind, type Loaded, type Row, type StandingRow, type Table } from "../lib/api"
@@ -24,17 +25,16 @@ function Card({ title, to, edge, loaded, children }: { title: string; to: string
   )
 }
 
-const ROW = "flex items-center gap-3 px-4 py-2 not-last:border-b border-line hover:bg-raised"
+const ROW = "relative flex items-center gap-3 px-4 py-2 not-last:border-b border-line hover:bg-raised"
 
 function Line({ kind, row, value }: { kind: Kind; row: Row; value: string }) {
   return (
-    <li>
-      <Link to={`/${kind}/${row.id}`} className={ROW}>
-        <TeamMark team={row.team} />
-        <span className="truncate font-semibold">{row.name}</span>
-        <span className="ml-auto"><TierBadge rating={row[RATING] as number | null} /></span>
-        <span className="w-12 text-right font-semibold tabular-nums">{value}</span>
-      </Link>
+    <li className={ROW}>
+      <TeamMark team={row.team} id={kind === "teams" ? row.id : row.team_id} />
+      <NameLink row kind={kind} id={row.id} className="truncate font-semibold">{row.name}</NameLink>
+      {/* Above the link of the row, so that the badge can explain itself. It leads to the same page. */}
+      <Link to={`/${kind}/${row.id}`} aria-hidden tabIndex={-1} className="relative ml-auto"><TierBadge rating={row[RATING] as number | null} /></Link>
+      <span className="w-12 text-right font-semibold tabular-nums">{value}</span>
     </li>
   )
 }
@@ -89,13 +89,11 @@ function TopOfConference() {
       </div>
       <ol>
         {loaded.data?.rows.filter((r) => r.conference === conference).slice(0, 5).map((r) => (
-          <li key={r.id}>
-            <Link to={`/teams/${r.id}`} className={ROW}>
-              <span className="w-3 text-right text-soft tabular-nums">{r.conference_rank}</span>
-              <TeamMark team={r.team} />
-              <span className="truncate font-semibold">{r.name}</span>
-              <span className="ml-auto font-semibold tabular-nums">{r.record}</span>
-            </Link>
+          <li key={r.id} className={ROW}>
+            <span className="w-3 text-right text-soft tabular-nums">{r.conference_rank}</span>
+            <TeamMark team={r.team} id={r.id} />
+            <NameLink row kind="teams" id={r.id} className="truncate font-semibold">{r.name}</NameLink>
+            <span className="ml-auto font-semibold tabular-nums">{r.record}</span>
           </li>
         ))}
       </ol>

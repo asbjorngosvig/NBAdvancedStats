@@ -1,12 +1,15 @@
+import { Fragment } from "react"
 import { Link, useParams } from "react-router"
 import { Failed, Loading, PageHead, Panel, PanelFailed, usePageTitle } from "../components/Page"
 import { Headline, ProfilePanel } from "../components/Profile"
 import { GameLog, OnOff, PlayTypes, ShotZones, type GameRow } from "../components/Sections"
 import { gameState } from "../components/GamesBar"
+import { NameLink } from "../components/Names"
 import { SmallTable } from "../components/SmallTable"
 import { TeamMark } from "../components/TeamMark"
-import { useApi, type Game, type Schedule, type Table, type Team } from "../lib/api"
-import { addDays, gameDay, localDay, showDay, showTime } from "../lib/dates"
+import { useApi, type Game, type Table, type Team } from "../lib/api"
+import { addDays, showDay, showTime, visitorDay } from "../lib/dates"
+import { useSchedule } from "../lib/schedule"
 import { format, ordinal, type Format } from "../lib/format"
 import { titleOf } from "../lib/stats"
 import { RATING } from "../lib/tiers"
@@ -24,7 +27,7 @@ function Roster({ id }: { id: number }) {
     <Panel title="Players" className="mb-4">
       <SmallTable label="Players" head={[["Player", ""], ...ROSTER.map(([c, label]): [string, string] => [label, titleOf("players", c === "MIN_PG" ? c : c.replace("_PG", ""))])]} rows={data.rows.map((r) => ({
         key: r.id,
-        cells: [<Link className="font-semibold hover:underline" to={`/players/${r.id}`}>{r.name} <span className="font-normal text-soft">{r.position}</span></Link>,
+        cells: [<><NameLink kind="players" id={r.id} className="font-semibold">{r.name}</NameLink> <span className="font-normal text-soft">{r.position}</span></>,
           ...ROSTER.map(([c, , as]) => c === "GP" || c === "MIN_PG" ? format(r[c], as)
             : <Rated percentile={r.percentiles?.[c]}>{format(r[c], as)}</Rated>)],
       }))} />
@@ -35,21 +38,28 @@ function Roster({ id }: { id: number }) {
 const upcoming = (g: Game) => g.status === "scheduled" && (!g.start || Date.parse(g.start) > Date.now())
 
 function Upcoming({ id }: { id: number }) {
-  const today = gameDay()
-  const { data, error, retry } = useApi<Schedule>(`/schedule?team_id=${id}&start=${today}&end=${addDays(today, 60)}&limit=10`)
+  const today = visitorDay()
+  const { games: near, error, retry } = useSchedule(addDays(today, -1), addDays(today, 60), `team_id=${id}&limit=12`)
   if (error) return <PanelFailed title="Next games" error={error} retry={retry} />
-  const games = data?.rows.filter((g) => g.status !== "final").slice(0, 6)
+  // A game that began before midnight can still be played.
+  const games = near?.filter((g) => g.status !== "final" && (g.date >= today || gameState(g) === "In progress")).slice(0, 6)
   if (!games?.length) return null
   return (
     <Panel title="Next games">
-      <SmallTable label="Next games" head={[["Day", ""], ["Opponent", "Home games are written with vs., away games with at"], ["Record", "Games the opponent has won and lost"], ["Start", "In your own time zone"]]} rows={games.map((g) => {
+      <SmallTable label="Next games" head={[["Day", "In your own time zone"], ["Opponent", "Home games are written with vs., away games with at"], ["Record", "Games the opponent has won and lost"], ["Start", "In your own time zone"]]} rows={games.map((g) => {
         const home = g.home.id === id, other = home ? g.away : g.home
-        return { key: g.id, cells: [showDay(localDay(g.start, g.date), { weekday: "short", month: "short", day: "numeric" }),
+        return { key: g.id, cells: [showDay(g.date, { weekday: "short", month: "short", day: "numeric" }),
           <span>{home || g.neutral ? "vs." : "at"}{" "}<TeamMark className="ml-1.5" team={other.team} id={other.id} /></span>,
           other.wins == null ? "–" : `${other.wins}-${other.losses}`, upcoming(g) ? showTime(g.start) : gameState(g)] }
       })} />
     </Panel>
   )
+}
+
+/** The names of a lineup, where the players are in the same order as in its id: "-101-102-". */
+function LineupNames({ id, names }: { id: string; names: string[] }) {
+  const ids = id.split("-").filter(Boolean)
+  return names.map((name, i) => <Fragment key={i}>{i > 0 && ", "}{ids.length === names.length ? <NameLink kind="players" id={ids[i]}>{name}</NameLink> : name}</Fragment>)
 }
 
 function Lineups({ id }: { id: number }) {
@@ -61,7 +71,7 @@ function Lineups({ id }: { id: number }) {
       <SmallTable label="Lineups" head={[["Players", ""], ["MIN", "Minutes the five have played together this season"], ["ORTG", "Points scored per 100 possessions with these five"],
         ["DRTG", "Points allowed per 100 possessions with these five"], ["NET", "Points better than opponents per 100 possessions with these five"]]} rows={data.rows.map((r) => ({
         key: String(r.GROUP_ID),
-        cells: [<span className="block max-w-[320px] font-normal whitespace-normal">{String(r.GROUP_NAME).replaceAll(" - ", ", ")}</span>,
+        cells: [<span className="block max-w-[320px] font-normal whitespace-normal"><LineupNames id={String(r.GROUP_ID)} names={String(r.GROUP_NAME).split(" - ")} /></span>,
           format(r.MIN, "whole"), format(r.OFF_RATING, "one"), format(r.DEF_RATING, "one"), <strong>{format(r.NET_RATING, "signed")}</strong>],
       }))} />
     </Panel>

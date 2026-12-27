@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react"
-import { Link } from "react-router"
 import { AwardsToggle } from "../components/AwardsToggle"
 import { Choices } from "../components/Choices"
 import { Failed, Loading, PageHead, usePageTitle } from "../components/Page"
 import { join, StatsTable } from "../components/StatsTable"
+import { NameLink } from "../components/Names"
 import { TeamMark } from "../components/TeamMark"
 import { TierLegend } from "../components/Tier"
 import { useApi, useApiAll, type Kind, type Season, type Table } from "../lib/api"
@@ -80,14 +80,14 @@ export function StatsPage({ kind }: { kind: Kind }) {
       <PageHead title={isPlayers ? "Player stats" : "Team stats"}
         text={season && `${season.season} ${season.season_type.toLowerCase()} ${season.games ? `after ${season.games} games` : "is being refreshed"}. Updated ${showMoment(season.updated_at)}.`}
         feature={first && (
-          <Link to={`/${kind}/${first.id}`} title={sorted.title} className="group text-right">
+          <div title={sorted.title} className="relative text-right">
             <span className="caps block">{sorted.plain ? (sorting[0].desc ? "Highest" : "Lowest") : sorting[0].desc === !sorted.low ? "Best in" : "Last in"} {sorted.label}</span>
             <span className="mt-1 flex items-center gap-2.5">
-              <TeamMark team={first.team} />
-              <span className="font-semibold group-hover:underline">{first.name}</span>
+              <TeamMark team={first.team} id={kind === "teams" ? first.id : first.team_id} />
+              <NameLink row kind={kind} id={first.id} className="font-semibold">{first.name}</NameLink>
               <strong className="text-[22px] leading-none tabular-nums">{format(first[statName(sorted, mode)], formatOf(sorted, mode))}{unit(sorted.format)}</strong>
             </span>
-          </Link>
+          </div>
         )}
         tabs={<div role="tablist" aria-label="Category" className="flex gap-6">
           {CATEGORIES[kind].map((c) => (

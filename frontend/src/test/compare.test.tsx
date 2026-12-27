@@ -15,7 +15,7 @@ it("compares players and points out the best, also when low is good", async () =
   expect(compared("AST")).toEqual(["–", "–"])
   await userEvent.click(screen.getByRole("button", { name: "Remove Ann Čapek" }))
   expect(address).toBe("/compare/players?ids=12")
-  expect(await screen.findByText("Add another player to compare with Bo Berg.")).toBeTruthy()
+  expect((await screen.findByText(/^Add another player to compare/)).textContent).toBe("Add another player to compare with Bo Berg.")
 })
 
 it("adds a player to the comparison with the search, without leaving the page", async () => {

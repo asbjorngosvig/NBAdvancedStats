@@ -537,6 +537,14 @@ def test_game_log_is_newest_first(get):
         assert len(dates) == 15 and dates == sorted(dates, reverse=True)
 
 
+def test_game_log_has_the_exact_start_when_it_is_known(get, con, games):
+    assert {g["START_UTC"] for g in get("/teams/1/games")["rows"]} == {None}
+    newest = get("/teams/1/games")["rows"][0]["GAME_ID"]
+    edit(con, f"UPDATE schedule SET GAME_ID = '{newest}' WHERE GAME_ID = 'g1'")
+    for url in ("/teams/1/games", "/players/101/games"):
+        assert [g["START_UTC"] for g in get(url)["rows"]] == ["2026-12-23T20:00:00Z"] + [None] * 14
+
+
 def test_lineups(get, con):
     base = [{"GROUP_ID": g, "GROUP_NAME": "x", "GP": 1, "MIN": m}
             for g, m in (("-1-2-", 10), ("-3-4-", 30), ("-5-6-", 20))]

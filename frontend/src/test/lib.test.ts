@@ -6,7 +6,9 @@ import { readFileSync } from "node:fs"
 import { PARTS } from "../pages/RatingsPage"
 import { describe, expect, it, vi } from "vitest"
 import { clearAnswers, load, type Kind } from "../lib/api"
-import { addDays, addMonths, gameDay, isDay, monthGrid, showDay, localDay, showStart } from "../lib/dates"
+import { addDays, addMonths, isDay, monthGrid, showDay, localDay, showStart, visitorDay } from "../lib/dates"
+import { ownDays } from "../lib/schedule"
+import { game } from "./site"
 import { format, ordinal } from "../lib/format"
 import { HEADLINE, perGame, PROFILE } from "../lib/profile"
 import { CATEGORIES, columnsOf, formatOf, groupsNeeded, MODES_FOR, statName } from "../lib/stats"
@@ -62,11 +64,21 @@ describe("leaders", () => {
 })
 
 describe("days", () => {
-  it("changes game day at six in the morning US Eastern time, also in summer time", () => {
-    expect(gameDay(new Date("2026-12-25T10:59:00Z"))).toBe("2026-12-24")
-    expect(gameDay(new Date("2026-12-25T11:00:00Z"))).toBe("2026-12-25")
-    expect(gameDay(new Date("2027-04-10T09:59:00Z"))).toBe("2027-04-09")
-    expect(gameDay(new Date("2027-04-10T10:00:00Z"))).toBe("2027-04-10")
+  it("change at midnight where the visitor is, also in summer time", () => {
+    expect(visitorDay(new Date("2026-12-25T22:59:00Z"), "Europe/Copenhagen")).toBe("2026-12-25")
+    expect(visitorDay(new Date("2026-12-25T23:00:00Z"), "Europe/Copenhagen")).toBe("2026-12-26")
+    expect(visitorDay(new Date("2027-04-10T21:59:00Z"), "Europe/Copenhagen")).toBe("2027-04-10")
+    expect(visitorDay(new Date("2027-04-10T22:00:00Z"), "Europe/Copenhagen")).toBe("2027-04-11")
+    expect(visitorDay(new Date("2026-12-26T07:59:00Z"), "America/Los_Angeles")).toBe("2026-12-25")
+  })
+  it("list games on the visitor's own day, earliest day first", () => {
+    const games = [game("2026-12-26", { id: "noon", start: "2026-12-26T17:00:00Z" }), game("2026-12-26", { id: "evening", start: "2026-12-27T01:00:00Z" }),
+      game("2026-12-26", { id: "no time", start: null }), game("2026-12-27", { id: "next", start: "2026-12-27T20:00:00Z" })]
+    const days = (zone: string) => ownDays(games, zone).map((g) => `${g.id} ${g.date.slice(8)}`)
+    expect(days("America/New_York")).toEqual(["noon 26", "evening 26", "no time 26", "next 27"])
+    expect(days("Europe/Copenhagen")).toEqual(["noon 26", "no time 26", "evening 27", "next 27"])
+    expect(days("Pacific/Auckland")).toEqual(["no time 26", "noon 27", "evening 27", "next 28"])
+    expect(games[1].date).toBe("2026-12-26") // the answer is kept, so it must not change
   })
   it("adds days and months across years", () => {
     expect(addDays("2026-12-31", 1)).toBe("2027-01-01")
@@ -174,4 +186,8 @@ it("changes the address with a function that stays the same", () => {
   const before = renders
   act(() => set({ q: "a" }))
   expect(renders).toBe(before) // nothing changed
+})
+
+it.each(["players", "teams"] as const)("features true shooting in the shooting stats of %s", (kind) => {
+  expect(CATEGORIES[kind].find((c) => c.id === "shooting")!.sort).toBe("TS_PCT")
 })

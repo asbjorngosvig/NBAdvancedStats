@@ -3,6 +3,7 @@ import GameChart from "../components/GameChart"
 import { Failed, Loading, PageHead, PanelFailed, usePageTitle } from "../components/Page"
 import { Headline, ProfilePanel } from "../components/Profile"
 import { GameLog, OnOff, PlayTypes, ShotZones, type GameRow } from "../components/Sections"
+import { TeamNames } from "../components/Names"
 import { TeamMark } from "../components/TeamMark"
 import { useApi, type Player } from "../lib/api"
 import { format, ordinal } from "../lib/format"
@@ -35,7 +36,7 @@ export default function PlayerPage() {
           {player.team && <TeamMark team={player.team} id={player.team_id}/>}
           {describe(player).map((part) => <span key={part}>{part}</span>)}
           <span>{player.stats.GP?.value ? `${player.stats.GP.value} ${player.stats.GP.value === 1 ? "game" : "games"}, ${format(player.stats.MIN_PG?.value, "one")} minutes per game` : "No games this season"}</span>
-          {earlier.length > 0 && <span>Also played for {earlier.join(", ")} this season</span>}
+          {earlier.length > 0 && <span>Also played for <TeamNames teams={earlier} /> this season</span>}
         </p>} />
       <Headline kind="players" stats={player.stats} />
       <ProfilePanel kind="players" stats={player.stats}

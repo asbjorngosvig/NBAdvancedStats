@@ -4,12 +4,12 @@ import { MemoryRouter, useLocation, useNavigate } from "react-router"
 import { afterEach, beforeAll, beforeEach, vi } from "vitest"
 import { App } from "../App"
 import { clearAnswers, type Game } from "../lib/api"
-import { addDays, gameDay } from "../lib/dates"
+import { addDays, visitorDay } from "../lib/dates"
 
-export const today = gameDay()
+export const today = visitorDay()
 export const side = (id: number, score: number | null = null) => ({ id, team: `T${id}`, name: `Team ${id}`, score, wins: 9, losses: 6 })
 export const game = (date: string, changes: Partial<Game> = {}): Game => ({
-  id: `g-${date}`, type: "Regular Season", date, start: `${addDays(date, 1)}T00:00:00Z`, status: "scheduled", status_text: "7:00 pm ET",
+  id: `g-${date}`, type: "Regular Season", date, start: `${date}T17:00:00Z`, status: "scheduled", status_text: "7:00 pm ET",
   label: null, sub_label: null, series: null, if_necessary: false, arena: "Arena", city: "City", neutral: false, national_tv: null,
   home: side(1), away: side(2), ...changes,
 })
@@ -54,14 +54,14 @@ function answer(url: string): unknown {
     case "/api/players/11": return { ...PLAYERS[0], teams_this_season: ["T3", "T1"], age: 25, number: "7", height: "6-8", weight: "230",
       college: "None", country: "Denmark", qualified: true, draft: { year: 2020, round: 1, pick: 3 },
       stats: { GP: stat(30, 60), PTS_PG: stat(20, 97), TOV_PG: stat(3, 3), BPM: stat(5, null), RATING: stat(91.6, 98), OFFENSE_RATING: stat(95, 97), DEFENSE_RATING: stat(83.7, 90), FG3_PCT: stat(0.4, 70), BLK_PG: stat(1, null) } }
-    case "/api/players/12": return { ...PLAYERS[1], teams_this_season: ["T2"], stats: { GP: stat(17, 20), PTS_PG: stat(30, 99), TOV_PG: stat(1, 100), BPM: stat(5, 60), FG3_PCT: stat(0.35, 40) } }
+    case "/api/players/12": return { ...PLAYERS[1], teams_this_season: ["T2"], qualified: true, draft: { year: 2022, round: 2, pick: 40 }, stats: { GP: stat(17, 20), PTS_PG: stat(30, 99), TOV_PG: stat(1, 100), BPM: stat(5, 60), FG3_PCT: stat(0.35, 40) } }
     case "/api/players/13": return { ...PLAYERS[1], id: 13, name: "Cy Dahl", teams_this_season: ["T2"], qualified: false, draft: { year: null, round: null, pick: null }, stats: { FG3_PCT: stat(1, null), BLK_PG: stat(2, null) } }
     case "/api/teams/2": return { ...side(2), standing: null, stats: { W: stat(6, 20), NETRTG: stat(-3, 20) } }
     case "/api/teams/1": return { ...side(1), standing: { conference: "East", conference_rank: 2, record: "9-6", home: "5-2", road: "4-4", last_10: "6-4", streak: "W 2" },
       stats: { W: stat(9, 80), NETRTG: stat(4.2, 80) } }
     case "/api/players/11/games": case "/api/teams/1/games": return { rows: [
-      { GAME_ID: "2", GAME_DATE: "2026-12-23", MATCHUP: "T1 vs. T2", WL: "W", PTS: 31, MIN: 30, FGM: 10, FGA: 20, PLUS_MINUS: 12 },
-      { GAME_ID: "1", GAME_DATE: "2026-12-21", MATCHUP: "T1 @ T3", WL: "L", PTS: 10, MIN: 30, FGM: 4, FGA: 20, PLUS_MINUS: -8 }] }
+      { GAME_ID: "2", GAME_DATE: "2026-12-23", START_UTC: "2026-12-23T17:00:00Z", MATCHUP: "T1 vs. T2", WL: "W", PTS: 31, MIN: 30, FGM: 10, FGA: 20, PLUS_MINUS: 12 },
+      { GAME_ID: "1", GAME_DATE: "2026-12-21", START_UTC: null, MATCHUP: "T1 @ T3", WL: "L", PTS: 10, MIN: 30, FGM: 4, FGA: 20, PLUS_MINUS: -8 }] }
     case "/api/players/11/play-types": case "/api/teams/1/play-types": return { rows: [
       { PLAY_TYPE: "PRBallHandler", TYPE_GROUPING: "offensive", TEAM_ID: 1, PERCENTILE: 0.9, POSS: 5, POSS_PCT: 0.4, PPP: 1.02, EFG_PCT: 0.5 },
       { PLAY_TYPE: "Postup", TYPE_GROUPING: "defensive", TEAM_ID: 1, PERCENTILE: 0.1, POSS: 5, POSS_PCT: 0.4, PPP: 0.9, EFG_PCT: 0.5 }] }
@@ -70,7 +70,7 @@ function answer(url: string): unknown {
     case "/api/players/11/stats/shot_zones": case "/api/teams/1/stats/shot_zones": return { stats: {
       RESTRICTED_AREA_FGM: stat(30, 50), RESTRICTED_AREA_FGA: stat(60, 50), RESTRICTED_AREA_FG_PCT: stat(0.5, 50),
       MID_RANGE_FGM: stat(5, 50), MID_RANGE_FGA: stat(20, 50), MID_RANGE_FG_PCT: stat(0.25, 10) } }
-    case "/api/teams/1/lineups": return { rows: [{ GROUP_ID: "a", GROUP_NAME: "A. Čapek - B. Berg", MIN: 44, OFF_RATING: 110, DEF_RATING: 100, NET_RATING: 10 }] }
+    case "/api/teams/1/lineups": return { rows: [{ GROUP_ID: "-11-12-", GROUP_NAME: "A. Čapek - B. Berg", MIN: 44, OFF_RATING: 110, DEF_RATING: 100, NET_RATING: 10 }] }
   }
   return undefined
 }
@@ -87,7 +87,7 @@ function Address() {
 export const open = (path: string) => render(<MemoryRouter initialEntries={[path]}><App /><Address /></MemoryRouter>)
 /** The back button of the browser. */
 export let back = () => {}
-export const names = () => within(screen.getByRole("region", { name: /stats$/ })).getAllByRole("rowheader").map((r) => within(r).getByRole("link").textContent)
+export const names = () => within(screen.getByRole("region", { name: /stats$/ })).getAllByRole("rowheader").map((r) => within(r).getAllByRole("link").at(-1)!.textContent) // after the team
 export const cells = (name: RegExp) => within(screen.getByRole("row", { name })).getAllByRole("cell").map((c) => c.textContent)
 
 configure({ asyncUtilTimeout: 5000 }) // on a busy computer

@@ -124,7 +124,7 @@ export const CATEGORIES: Record<Kind, Category[]> = {
       { name: "Where points come from, per game", columns: [misc("PTS_PAINT", "Paint", "Points scored inside the paint"),
         misc("PTS_FB", "Fast break", "Points scored before the defense was in place"), misc("PTS_2ND_CHANCE", "2nd chance", "Points scored after an offensive rebound"),
         from("scoring")("PCT_UAST_FGM", "Unassisted%", "Share of made shots that came without an assist", "share")] }] },
-    { id: "shooting", name: "Shooting", sort: "FG3M", sections: shooting },
+    { id: "shooting", name: "Shooting", sort: "TS_PCT", sections: shooting },
     { id: "playmaking", name: "Playmaking", sort: "AST", sections: [
       { ...playmaking[0], columns: [...playmaking[0].columns,
         col("AST_PCT", "AST%", "Share of teammates' baskets assisted while on the court", "percent")] },

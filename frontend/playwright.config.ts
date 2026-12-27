@@ -1,7 +1,7 @@
 import { defineConfig } from "@playwright/test"
 
 // The finished website in a real browser, with a made-up league. Uses the Chrome that is already installed.
-const API = 8099, SITE = 4174
+const API = Number(process.env.TEST_API_PORT ?? 8099), SITE = Number(process.env.TEST_SITE_PORT ?? 4174)
 export default defineConfig({
   testDir: "browser",
   fullyParallel: true,

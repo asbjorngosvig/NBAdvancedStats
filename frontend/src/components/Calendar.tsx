@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState, type Ref } from "react"
-import { useApi, type Schedule } from "../lib/api"
-import { addDays, addMonths, gameDay, monthGrid, showDay } from "../lib/dates"
+import { addDays, addMonths, monthGrid, showDay, visitorDay } from "../lib/dates"
+import { useSchedule } from "../lib/schedule"
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
 /** A month where each day shows its number of games. */
 export function Calendar({ day, month: opensOn, onPick }: { day: string; month: string; onPick: (day: string) => void }) {
   const [month, setMonth] = useState(addMonths(opensOn, 0))
-  const { data } = useApi<Schedule>(`/schedule?start=${month}&end=${addDays(addMonths(month, 1), -1)}&limit=2000`)
+  const { games: list } = useSchedule(month, addDays(addMonths(month, 1), -1))
   const games: Record<string, number> = {}
-  for (const g of data?.rows ?? []) games[g.date] = (games[g.date] ?? 0) + 1
+  for (const g of list ?? []) games[g.date] = (games[g.date] ?? 0) + 1
   const most = Math.max(1, ...Object.values(games))
-  const today = gameDay()
+  const today = visitorDay()
   // Preseason starts in September and the last games are in June.
   const autumn = Number(today.slice(0, 4)) - (today.slice(5, 7) < "08" ? 1 : 0)
   // At the ends the buttons stay reachable, because a button that is switched off loses the keyboard's place.

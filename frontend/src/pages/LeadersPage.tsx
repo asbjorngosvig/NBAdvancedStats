@@ -3,6 +3,7 @@ import { useAddress } from "../lib/address"
 import { AwardsToggle } from "../components/AwardsToggle"
 import { Choices } from "../components/Choices"
 import { Failed, Loading, PageHead, usePageTitle } from "../components/Page"
+import { NameLink } from "../components/Names"
 import { TeamMark } from "../components/TeamMark"
 import { useApi, type Kind, type Row, type Table } from "../lib/api"
 import { format, unit } from "../lib/format"
@@ -18,27 +19,25 @@ function BoardCard({ kind, board, rows, mode, position, awards }: { kind: Kind; 
   return (
     <section className="panel flex min-w-0 flex-col overflow-hidden" aria-label={board.title}>
       {top.slice(0, 1).map(({ row, value }) => (
-        <Link key={row.id} to={`/${kind}/${row.id}`} className="group flex items-end justify-between gap-3 px-4 pt-3.5 pb-3"
+        <div key={row.id} className="relative flex items-end justify-between gap-3 px-4 pt-3.5 pb-3"
           style={{ backgroundImage: `linear-gradient(100deg, color-mix(in oklab, ${teamColor(row.team)} 34%, transparent), transparent 80%)` }}>
-          <span className="min-w-0">
-            <h2 className="caps" title={column.title}>{board.title}</h2>
-            <span className="mt-2 flex items-center gap-2.5">
-              <TeamMark team={row.team} /><span className="truncate text-[16px] font-bold group-hover:underline">{row.name}</span>
-            </span>
-          </span>
+          <div className="min-w-0">
+            <h2 className="caps relative z-1 w-fit" title={column.title}>{board.title}</h2>
+            <p className="mt-2 flex items-center gap-2.5">
+              <TeamMark team={row.team} id={kind === "teams" ? row.id : row.team_id} /><NameLink row kind={kind} id={row.id} className="truncate text-[16px] font-bold">{row.name}</NameLink>
+            </p>
+          </div>
           <strong className="text-[30px] leading-none font-extrabold tabular-nums">{show(value)}</strong>
-        </Link>
+        </div>
       ))}
       {!top.length && <div className="px-4 pt-3.5 pb-6"><h2 className="caps">{board.title}</h2><p className="mt-3 text-soft">Nobody has played enough yet.</p></div>}
       <ol>
         {top.slice(1).map(({ row, rank, value }) => (
-          <li key={row.id}>
-            <Link to={`/${kind}/${row.id}`} className="flex items-center gap-2.5 border-t border-line px-4 py-2 hover:bg-raised">
-              <span className="w-3 text-right text-soft tabular-nums">{rank}</span>
-              <TeamMark team={row.team} />
-              <span className="truncate font-semibold">{row.name}</span>
-              <span className="ml-auto font-semibold tabular-nums">{show(value)}</span>
-            </Link>
+          <li key={row.id} className="relative flex items-center gap-2.5 border-t border-line px-4 py-2 hover:bg-raised">
+            <span className="w-3 text-right text-soft tabular-nums">{rank}</span>
+            <TeamMark team={row.team} id={kind === "teams" ? row.id : row.team_id} />
+            <NameLink row kind={kind} id={row.id} className="truncate font-semibold">{row.name}</NameLink>
+            <span className="ml-auto font-semibold tabular-nums">{show(value)}</span>
           </li>
         ))}
       </ol>

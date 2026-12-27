@@ -28,28 +28,28 @@ it("gives a tier only to players who have a rating, and shows whole totals", asy
 
 it("features the best in the chosen stat, or the last when sorted the other way", async () => {
   open("/players?sort=PTS")
-  expect((await screen.findByRole("link", { name: /Best in PTS/ })).textContent).toContain("Bo Berg30.0")
+  expect((await screen.findByText(/Best in PTS/)).parentElement!.textContent).toContain("Bo Berg30.0")
   await userEvent.click(screen.getByRole("button", { name: /^PTS/ }))
-  expect(screen.getByRole("link", { name: /Last in PTS/ }).textContent).toContain("Ann Čapek20.0")
+  expect(screen.getByText(/Last in PTS/).parentElement!.textContent).toContain("Ann Čapek20.0")
   await userEvent.click(screen.getByRole("button", { name: /^TOV/ }))
-  expect(screen.getByRole("link", { name: /Best in TOV/ }).textContent).toContain("Bo Berg1.0")
+  expect(screen.getByText(/Best in TOV/).parentElement!.textContent).toContain("Bo Berg1.0")
 })
 
 it("puts players with too few shots last, and does not feature them", async () => {
   open("/players?view=shooting&sort=FG3_PCT")
   await waitFor(() => expect(names()).toEqual(["Ann Čapek", "Bo Berg"])) // Bo made 1 of 1, which is too few to be ranked
-  expect(screen.getByRole("link", { name: /Best in 3P%/ }).textContent).toContain("Ann Čapek40.0%")
+  expect(screen.getByText(/Best in 3P%/).parentElement!.textContent).toContain("Ann Čapek40.0%")
   expect(screen.getByTitle(/^3P% 100.0%, not ranked: too few minutes or shots/)).toBeTruthy()
   await userEvent.click(screen.getByRole("button", { name: /^3P%/ })) // worst first
   expect(names()).toEqual(["Ann Čapek", "Bo Berg"])
   cleanup()
   open("/players?sort=GP")
-  expect((await screen.findByRole("link", { name: /Highest GP/ })).textContent).toContain("Ann Čapek")
+  expect((await screen.findByText(/Highest GP/)).parentElement!.textContent).toContain("Ann Čapek")
 })
 
 it("features a team in every percentage, since all teams take enough shots", async () => {
   open("/teams?view=defense&sort=DEF_RIM_FG_PCT")
-  expect((await screen.findByRole("link", { name: /Best in Rim FG%/ })).textContent).toContain("Team 160.0%")
+  expect((await screen.findByText(/Best in Rim FG%/)).parentElement!.textContent).toContain("Team 160.0%")
 })
 
 it("lists the best defense first, although its number is the lowest", async () => {
@@ -114,7 +114,7 @@ it("sorts the team overview by share of games won", async () => {
 
 it("keeps both choices when two are made right after each other", async () => {
   open("/players")
-  await screen.findByRole("link", { name: "Ann Čapek" })
+  await screen.findAllByRole("link", { name: "Ann Čapek" })
   act(() => {
     fireEvent.click(screen.getByRole("button", { name: "Totals" }))
     fireEvent.click(within(screen.getByRole("group", { name: "Position" })).getByRole("button", { name: "C" }))

@@ -1,5 +1,5 @@
-import { Link } from "react-router"
 import { Failed, Loading, Page } from "../components/Page"
+import { NameLink } from "../components/Names"
 import { TeamMark } from "../components/TeamMark"
 import { useApi, type StandingRow, type Table } from "../lib/api"
 import { format } from "../lib/format"
@@ -34,9 +34,7 @@ export function StandingsPage() {
                         <th scope="row" className="px-2 py-2 text-left font-normal">
                           <span className="flex items-center gap-2">
                             <span className="w-5 text-right text-soft">{r.conference_rank}</span>
-                            <Link to={`/teams/${r.id}`} className="group flex items-center gap-2 font-semibold">
-                              <TeamMark team={r.team} /><span className="group-hover:underline max-sm:hidden">{r.name}</span>
-                            </Link>
+                            <TeamMark team={r.team} id={r.id} /><NameLink kind="teams" id={r.id} className="font-semibold max-sm:hidden">{r.name}</NameLink>
                           </span>
                         </th>
                         <td className="px-1 font-semibold">{r.wins}</td><td className="px-1 font-semibold">{r.losses}</td>

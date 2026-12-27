@@ -2,6 +2,7 @@ import { Fragment } from "react"
 import { Link, useSearchParams } from "react-router"
 import { Failed, Loading, PageHead, usePageTitle } from "../components/Page"
 import { Search } from "../components/Search"
+import { NameLink } from "../components/Names"
 import { TeamMark } from "../components/TeamMark"
 import { TierBadge, TierLegend } from "../components/Tier"
 import { useApiEach, type Kind, type Player, type Stats, type Team } from "../lib/api"
@@ -57,8 +58,8 @@ export function ComparePage({ kind }: { kind: Kind }) {
           <section key={d.id} aria-label={d.name} className="panel flex min-h-[92px] items-center gap-3 px-4 py-3"
             style={{ backgroundImage: `linear-gradient(110deg, color-mix(in oklab, ${teamColor(d.team)} 34%, transparent), transparent 85%)` }}>
             <div className="min-w-0 flex-1">
-              <Link to={`/${kind}/${d.id}`} className="line-clamp-2 text-[16px] leading-tight font-bold hover:underline">{d.name}</Link>
-              <p className="mt-1 flex items-center gap-2 text-soft"><TeamMark team={d.team} />{"position" in d ? d.position : d.standing?.record}</p>
+              <NameLink kind={kind} id={d.id} className="line-clamp-2 text-[16px] leading-tight font-bold">{d.name}</NameLink>
+              <p className="mt-1 flex items-center gap-2 text-soft"><TeamMark team={d.team} id={kind === "teams" ? d.id : (d as Player).team_id} />{"position" in d ? d.position : d.standing?.record}</p>
             </div>
             <TierBadge rating={d.stats[RATING]?.value} />
             <button className="control px-2.5" aria-label={`Remove ${d.name}`} onClick={() => setIds(ids.filter((id) => id !== String(d.id)))}>×</button>
@@ -73,14 +74,14 @@ export function ComparePage({ kind }: { kind: Kind }) {
       {missing && <p role="status" className="mb-4 text-soft">Someone in this address could not be found, and is left out.</p>}
       {error ? <Failed error={error} retry={retry} missing="" />
       : loading && !chosen.length && ids.length ? <Loading />
-        : chosen.length < 2 ? <p className="py-16 text-center text-soft">{chosen.length ? `Add another ${one} to compare with ${chosen[0].name}.` : `Add two ${one}s to start.`}</p>
+        : chosen.length < 2 ? <p className="py-16 text-center text-soft">{chosen.length ? <>Add another {one} to compare with <NameLink kind={kind} id={chosen[0].id}>{chosen[0].name}</NameLink>.</> : `Add two ${one}s to start.`}</p>
         : (
           <section className="panel overflow-hidden" aria-busy={loading}>
             <div role="table" aria-label="Comparison">
               <div role="row" className="sticky top-0 z-10 grid items-center gap-x-3 border-b border-line bg-raised px-4 py-2.5 sm:gap-x-8" style={columns}>
                 <span role="columnheader" className="caps">Per game</span>
                 {chosen.map((d, i) => <span key={d.id} role="columnheader" lang="en" className="text-right leading-tight font-bold wrap-break-word hyphens-auto max-sm:text-[12px]">
-                  {kind === "players" ? short[i] : <><span className="max-sm:hidden">{d.name}</span><span className="sm:hidden">{d.team}</span></>}
+                  <NameLink kind={kind} id={d.id}>{kind === "players" ? short[i] : <><span className="max-sm:hidden">{d.name}</span><span className="sm:hidden">{d.team}</span></>}</NameLink>
                 </span>)}
               </div>
               {[...PLAYED[kind], ...PROFILE[kind]].map((part) => (
