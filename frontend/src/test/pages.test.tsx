@@ -44,7 +44,7 @@ it("finds a player with the search and the keyboard", async () => {
 it("shows a player", async () => {
   open("/players/11")
   await screen.findByRole("heading", { name: "Ann Čapek" }, { timeout: 5000 })
-  for (const text of ["6′8″", "230 lb", "Denmark", "3rd pick in 2020", "Also played for T3 this season", /^30 games, /]) expect(screen.getByText(text)).toBeTruthy()
+  for (const text of ["6′8″, 230 lb", "25 years", "Denmark", "3rd pick in 2020", "Also played for T3 this season", /^30 games, /, "#7", "Guard"]) expect(screen.getByText(text)).toBeTruthy()
   expect(["Offense", "Defense"].map((name) => screen.getAllByRole("term").find((t) => t.textContent === name)!.nextSibling!.textContent)).toEqual(["95", "84"])
   expect(screen.getAllByText("Not ranked").length).toBeGreaterThan(0)
   expect(await screen.findByText("Season average 20.5")).toBeTruthy()
