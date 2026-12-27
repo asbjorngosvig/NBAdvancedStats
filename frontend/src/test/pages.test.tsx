@@ -6,14 +6,14 @@ import { fake, address, open, cells } from "./site"
 it("shows the best in several parts of the game on the front page, and the standings", async () => {
   open("/")
   const scorers = (await screen.findByRole("heading", { name: /Points per game/ })).closest("section")!
-  await waitFor(() => expect(within(scorers).getAllByRole("listitem").map((l) => l.textContent)).toEqual(["T2Bo Berg–30.0", "T1Ann ČapekS+20.0"]))
+  await waitFor(() => expect(within(scorers).getAllByRole("listitem").map((l) => l.textContent)).toEqual(["T2Bo Berg–30.0", "T1Ann ČapekS20.0"]))
   const cards = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent!.replace(" ›", ""))
   expect(cards).toEqual(["Rating", "Offensive rating", "Defensive rating", "Points per game", "Assists per game", "Rebounds per game", "Best teams", "Standings"])
   const links = ["Rating", "Offensive rating", "Defensive rating", "Points per game", "Assists per game", "Rebounds per game"]
     .map((name) => screen.getByRole("link", { name: new RegExp(`^${name}`) }).getAttribute("href")!.replace("/players?", ""))
   expect(links).toEqual(["view=overview&sort=RATING", "view=overview&sort=OFFENSE_RATING", "view=overview&sort=DEFENSE_RATING", "view=overview&sort=PTS", "view=overview&sort=AST", "view=overview&sort=REB"])
   const best = (name: string) => within(screen.getByRole("heading", { name: new RegExp(name) }).closest("section")!).getAllByRole("listitem").map((l) => l.textContent)
-  expect(["^Rating", "Offensive rating", "Defensive rating"].map(best)).toEqual([["T1Ann ČapekS+92"], ["T1Ann ČapekS+95"], ["T1Ann ČapekS+84"]]) // the badge is for both combined
+  expect(["^Rating", "Offensive rating", "Defensive rating"].map(best)).toEqual([["T1Ann ČapekS92"], ["T1Ann ČapekS95"], ["T1Ann ČapekS84"]]) // the badge is for both combined
   expect(await screen.findByRole("link", { name: /1 T1 Team 1 9-6/ })).toBeTruthy()
   await userEvent.click(screen.getByRole("tab", { name: "West" }))
   expect(screen.getByRole("link", { name: /1 T2 Team 2 9-6/ })).toBeTruthy()
@@ -61,8 +61,8 @@ it("gives the bars the colour of their tier", async () => {
   open("/players/11")
   await screen.findByRole("heading", { name: "Ann Čapek" }, { timeout: 5000 })
   const bar = (title: RegExp) => screen.getAllByTitle(title).find((e) => e.tagName === "LI")!.querySelector<HTMLElement>(".grow-bar")!.style
-  expect([bar(/^Points scored/).width, bar(/^Points scored/).background]).toEqual(["97%", "var(--tier-sp)"])
-  expect([bar(/^Times the ball was lost/).width, bar(/^Times the ball was lost/).background]).toEqual(["3%", "var(--tier-d)"])
+  expect([bar(/^Points scored/).width, bar(/^Points scored/).background]).toEqual(["97%", "var(--tier-z)"])
+  expect([bar(/^Times the ball was lost/).width, bar(/^Times the ball was lost/).background]).toEqual(["3%", "var(--tier-f)"])
 })
 
 it.each(["/players/11", "/teams/1"])("says which parts of %s could not be loaded, and tries them again", async (path) => {

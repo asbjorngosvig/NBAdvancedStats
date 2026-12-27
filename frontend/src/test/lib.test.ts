@@ -11,7 +11,7 @@ import { format, ordinal } from "../lib/format"
 import { HEADLINE, perGame, PROFILE } from "../lib/profile"
 import { CATEGORIES, columnsOf, formatOf, groupsNeeded, MODES_FOR, statName } from "../lib/stats"
 import { boardsFor, leaders } from "../lib/leaders"
-import { RATING, tierOf, tierOfRating, tierOfStat } from "../lib/tiers"
+import { RATING, tierOf, tierOfStat } from "../lib/tiers"
 import groups from "./groups.json"
 
 describe("numbers", () => {
@@ -28,19 +28,16 @@ describe("numbers", () => {
   })
 })
 
-it("puts percentiles in tiers", () => {
-  expect([100, 96.5, 96.4, 90, 89.4, 70, 40, 15, 14.4, 0].map((p) => tierOf(p)?.name))
-    .toEqual(["S+", "S+", "S", "S", "A", "A", "B", "C", "D", "D"])
+it("puts ratings and percentiles in tiers", () => {
+  expect([100, 96.5, 96.4, 89.5, 89.4, 69.5, 69.4, 49.5, 49.4, 39.5, 39.4, 29.5, 29.4, 0].map((p) => tierOf(p)?.name))
+    .toEqual(["Z", "Z", "S", "S", "A", "A", "B", "B", "C", "C", "D", "D", "F", "F"])
   expect([tierOf(null), tierOf(undefined)]).toEqual([undefined, undefined])
 })
 
-it("puts overall ratings in tiers of their own", () => {
-  expect([100, 89.5, 89.4, 84.5, 84.4, 65, 64.4, 50, 35, 34.4, 0].map((r) => tierOfRating(r)?.name))
-    .toEqual(["S+", "S+", "S", "S", "A", "A", "B", "B", "C", "D", "D"])
-  expect(tierOfRating(null)).toBeUndefined()
-  expect(tierOfStat(RATING, 91, 93)?.name).toBe("S+") // like the badge
-  expect(tierOfStat("DEFENSE_RATING", 91, 93)?.name).toBe("S+")
-  expect(tierOfStat("PTS", 91, 93)?.name).toBe("S")
+it("colours a rating by its value, and other stats by their percentile", () => {
+  expect(tierOfStat(RATING, 91, 98)?.name).toBe("S") // like the badge
+  expect(tierOfStat("DEFENSE_RATING", 91, 98)?.name).toBe("S")
+  expect(tierOfStat("PTS", 91, 98)?.name).toBe("Z")
 })
 
 it("explains the ratings with the weights that are really used", () => {

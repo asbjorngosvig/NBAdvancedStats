@@ -2,17 +2,17 @@ import type { ReactNode } from "react"
 import { Link } from "react-router"
 import type { Stat } from "../lib/api"
 import { ordinal } from "../lib/format"
-import { tierOf, tierOfRating, TIERS, type Tier } from "../lib/tiers"
+import { tierOf, TIERS, type Tier } from "../lib/tiers"
 
 const SIZES = { small: "h-6 w-7 text-[12px]", big: "h-14 w-14 text-[24px]" }
 
 /** The badge with the letter, from the overall rating. Its bottom is pointed, like a pennant. */
 export function TierBadge({ rating, size = "small" }: { rating: number | null | undefined; size?: keyof typeof SIZES }) {
-  const tier = tierOfRating(rating)
+  const tier = tierOf(rating)
   if (!tier) return <span className="text-soft" title="No rating: too few minutes">–</span>
   return (
     <span title={`${tier.name} tier, overall rating ${Math.round(rating!)} of 100`}
-      style={{ background: tier.color, color: tier.from ? "#14121f" : "var(--on-tier-d)", clipPath: "polygon(0 0, 100% 0, 100% 78%, 50% 100%, 0 78%)" }}
+      style={{ background: tier.name === "Z" ? "var(--badge-z)" : tier.color, color: tier.from >= 40 ? "#14121f" : "var(--on-tier-d)", clipPath: "polygon(0 0, 100% 0, 100% 78%, 50% 100%, 0 78%)" }}
       className={`inline-flex shrink-0 items-center justify-center rounded-t-[4px] pb-0.5 leading-none font-extrabold ${SIZES[size]}`}>
       {tier.name}
     </span>
@@ -41,7 +41,7 @@ export function RatingParts({ offense, defense }: { offense: Stat | undefined; d
       {([["Offense", offense.value], ["Defense", defense.value]] as const).map(([name, value]) => [
         <dt key={name} className="text-soft">{name}</dt>,
         <dd key={`${name} value`} className="text-right font-bold tabular-nums">
-          <span aria-hidden className="mr-1.5 inline-block size-2 rounded-full" style={{ background: tierOfRating(value)!.color }} />{Math.round(value)}
+          <span aria-hidden className="mr-1.5 inline-block size-2 rounded-full" style={{ background: tierOf(value)!.color }} />{Math.round(value)}
         </dd>,
       ])}
     </dl>

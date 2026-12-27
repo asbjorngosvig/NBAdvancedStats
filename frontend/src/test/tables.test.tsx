@@ -22,7 +22,7 @@ it("sorts the player table, with the best first and missing values last", async 
 it("gives a tier only to players who have a rating, and shows whole totals", async () => {
   open("/players?mode=total&sort=BPM")
   await waitFor(() => expect(names()).toHaveLength(2))
-  expect([cells(/Ann/)[0], cells(/Bo Berg/)[0]]).toEqual(["S+", "–"])
+  expect([cells(/Ann/)[0], cells(/Bo Berg/)[0]]).toEqual(["S", "–"])
   expect(cells(/Ann/).slice(1, 7)).toEqual(["92", "95", "84", "30", "–", "917"])
 })
 
@@ -144,6 +144,9 @@ it("hides players who can't win awards, and keeps that in the address", async ()
   await userEvent.click(toggle)
   await waitFor(() => expect(names()).toEqual(["Ann Čapek"]))
   expect(address).toBe("/players?view=impact&awards=1")
+  await userEvent.type(screen.getByLabelText("Filter by name"), "berg")
+  expect((await screen.findByText(/Nobody matches/)).textContent).toContain("“Regulars only” and “Award eligible only” may be hiding players.")
+  await userEvent.clear(screen.getByLabelText("Filter by name"))
   await userEvent.click(toggle)
   await waitFor(() => expect(names()).toHaveLength(2))
   expect(address).toBe("/players?view=impact")
