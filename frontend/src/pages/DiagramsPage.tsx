@@ -49,15 +49,15 @@ const Chip = ({ name, onRemove, disabled = false, title, children }: { name: str
 )
 
 export default function DiagramsPage() {
-  const [params, set] = useAddress(), kind: Kind = params.get("of") === "players" ? "players" : "teams"
+  const [params, set] = useAddress(), kind: Kind = params.get("of") === "teams" ? "teams" : "players"
   const type = TYPES.find(([id]) => id === params.get("type"))?.[0] ?? "scatter"
   usePageTitle(usePeriod().title("Diagrams"))
   // The stats of players and teams are not the same, so only the type and the season stay.
-  const other = (to: Kind) => set({ ...Object.fromEntries(["ids", "x", "y", "stat", "stats", "mode", "order", "all"].map((k) => [k, null])), of: to === "teams" ? null : to }, true)
+  const other = (to: Kind) => set({ ...Object.fromEntries(["ids", "x", "y", "stat", "stats", "mode", "order", "all"].map((k) => [k, null])), of: to === "players" ? null : to }, true)
   return (
     <>
       <PageHead title="Diagrams"
-        feature={<Choices<Kind> label="Diagram of" options={[["teams", "Teams"], ["players", "Players"]]} value={kind} onChange={other} />}
+        feature={<Choices<Kind> label="Diagram of" options={[["players", "Players"], ["teams", "Teams"]]} value={kind} onChange={other} />}
         tabs={<div role="tablist" aria-label="Type of diagram" className="flex gap-6">
           {TYPES.map(([id, name]) => <button key={id} role="tab" aria-selected={id === type} className="tab" onClick={() => set({ type: id === "scatter" ? null : id }, true)}>{name}</button>)}
         </div>} />

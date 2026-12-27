@@ -177,7 +177,7 @@ test("the filters of the players open and fit on a phone", async ({ page }) => {
   await expect(page).toHaveURL(/\/players$/)
 })
 
-for (const [name, address, width] of [["scatter plot", "/diagrams", 1280], ["bars", "/diagrams?type=bars&of=players", 360], ["radar", "/diagrams?type=radar&of=players", 1280], ["trend", "/diagrams?type=line", 360]] as const) {
+for (const [name, address, width] of [["scatter plot", "/diagrams?of=teams", 1280], ["bars", "/diagrams?type=bars", 360], ["radar", "/diagrams?type=radar", 1280], ["trend", "/diagrams?type=line&of=teams", 360]] as const) {
   test(`a diagram is downloaded as a large image with everything in it: ${name}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })
     await page.goto(address)
@@ -212,7 +212,7 @@ for (const [name, address, width] of [["scatter plot", "/diagrams", 1280], ["bar
 test("names in a scatter plot don't cover each other, with the real font", async ({ page }) => {
   for (const width of [360, 1280]) {
     await page.setViewportSize({ width, height: 800 })
-    for (const address of ["/diagrams", "/diagrams?of=players&ids=101,203,305,406,102,204"]) {
+    for (const address of ["/diagrams?of=teams", "/diagrams?ids=101,203,305,406,102,204"]) {
       await page.goto(address)
       const drawing = page.getByRole("img", { name: /numbers are in the table/ })
       await expect(drawing).toBeVisible()
@@ -227,7 +227,7 @@ test("names in a scatter plot don't cover each other, with the real font", async
 })
 
 test("a diagram can be made with the keyboard, and its address shows the same", async ({ page }) => {
-  await page.goto("/diagrams?type=bars&of=players")
+  await page.goto("/diagrams?type=bars")
   await page.getByRole("combobox", { name: "Choose players yourself" }).focus()
   await page.keyboard.type("bartholomew")
   await expect(page.getByRole("listbox").getByRole("option").first()).toContainText("Bartholomew")
