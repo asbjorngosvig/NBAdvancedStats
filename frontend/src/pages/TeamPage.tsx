@@ -12,7 +12,7 @@ import { Section, SectionBar } from "../components/SectionBar"
 import { SmallTable } from "../components/SmallTable"
 import { TeamCard } from "../components/TeamCard"
 import { TeamMark } from "../components/TeamMark"
-import { useApi, type Game, type Table, type Team } from "../lib/api"
+import { type Injured, useApi, type Game, type Table, type Team } from "../lib/api"
 import { addDays, localDay, showDay, showTime } from "../lib/dates"
 import { format, type Format } from "../lib/format"
 import { usePeriod } from "../lib/period"
@@ -61,9 +61,6 @@ function Upcoming({ id }: { id: number }) {
   )
 }
 
-type Injured = { id: number | null; name: string; position: string | null; status: string; injury: string | null }
-
-/** From the NBA's own report, which has the players whose status is not certain or who are out. */
 function Injuries({ id }: { id: number }) {
   const { data, error, retry } = useApi<{ updated: string | null; rows: Injured[] }>(usePeriod().path(`/teams/${id}/injuries`))
   if (error) return <div className="mb-4"><PanelFailed title="Injuries" error={error} retry={retry} /></div>

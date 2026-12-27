@@ -14,7 +14,7 @@ import pytest
 from calc_league import make_league, round_robin
 from fastapi.testclient import TestClient
 
-from nbastats import api, calculate, db, nicknames
+from nbastats import api, calculate, chances, db, nicknames
 from nbastats.calc.common import BOX
 
 S, ST = "2026-27", "Regular Season"
@@ -322,6 +322,21 @@ def test_game_without_stats(get, games, number, status):
     assert g["status"] == status
     for side in (g["home"], g["away"]):
         assert (side["stats"], side["players"], side["periods"]) == (None, [], [])
+
+
+def test_chance_of_winning_before_a_game(get, con, games):
+    con.execute("UPDATE schedule SET HOME_SCORE = 140 WHERE GAME_ID = 'g1'")
+    con.commit()
+    db.new_data_version(con)
+    before = get("/games/g4")["home_chance"]
+    assert before == round(chances.of_home_team(
+        {"GAME_TYPE": "Regular Season", "NEUTRAL": 0, "HOME_TEAM_ID": 1, "AWAY_TEAM_ID": 2},
+        chances.strengths([(1, 2, 38, 0), (3, 1, 2, 0)], None)), 2) > 0.6
+    assert get("/games/g1")["home_chance"] is None and get("/games/g6")["home_chance"] is None  # final, postponed
+    con.execute("UPDATE schedule SET GAME_TYPE = 'Preseason' WHERE GAME_ID = 'g4'")
+    con.commit()
+    db.new_data_version(con)
+    assert get("/games/g4")["home_chance"] is None
 
 
 def test_unknown_game(get, con, games):

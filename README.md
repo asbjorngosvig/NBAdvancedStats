@@ -24,6 +24,7 @@ version of the website work. It is not online yet.
 - [x] Website: earlier regular seasons, and the last ten games
 - [x] Website: every season of a player in one table
 - [x] Website: the best games of the latest day
+- [x] Website: a preview before each game, with the chances of winning
 - [x] Website: diagrams of players and teams, which can be downloaded as images
 - [x] Website: scores of games being played, up to about ten minutes old
 - [ ] Website: playoffs
@@ -159,7 +160,7 @@ http://localhost:8000/api/docs shows every option and lets you try it out.
 | `/api/status` | Seasons in the database, number of games, last update. `complete` seasons have everything, others only the calculated stats. `last_10` says whether the last ten games can be chosen |
 | `/api/groups` | The groups of stats and the stats in each |
 | `/api/schedule` | Upcoming and played games, by date, team or status, with the top scorers of finished games |
-| `/api/games/{id}` | One game: points per quarter, records, team stats and everyone who played |
+| `/api/games/{id}` | One game: points per quarter, records, team stats and everyone who played, or before it the chance of winning |
 | `/api/best-games` | The best performances of the latest day with games, by Game Score |
 | `/api/live` | The scores of games being played, each with the time it is from |
 | `/api/standings` | Both conferences |
@@ -360,6 +361,7 @@ failed, incomplete or outdated datasets. It exits with code 1 if the data has er
 | `backend/nbastats/calc/` | The formulas, without database access. `recent.py` is for the last ten games |
 | `backend/nbastats/api.py` | The API |
 | `backend/nbastats/nicknames.py` | Nicknames of teams and players, for the search |
+| `backend/nbastats/chances.py` | The chance of winning a game, from the scores of earlier games |
 | `backend/nbastats/rating.py` | The ratings of players and teams |
 | `backend/nbastats/awards.py` | Who can still win season awards |
 | `backend/nbastats/validate.py` | Data checks |

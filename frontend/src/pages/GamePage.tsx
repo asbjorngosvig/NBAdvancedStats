@@ -5,6 +5,7 @@ import { gameState, isPlaying, won } from "../components/GamesBar"
 import { Matchups } from "../components/Matchups"
 import { NameLink } from "../components/Names"
 import { Failed, Loading, Panel, usePageTitle } from "../components/Page"
+import { Preview, PreviewInjuries } from "../components/Preview"
 import { Section, SectionBar } from "../components/SectionBar"
 import { SmallTable } from "../components/SmallTable"
 import { useApi, type GameDetails, type GameSide } from "../lib/api"
@@ -178,11 +179,16 @@ export function GamePage() {
   usePageTitle(game && `${game.away.name ?? "TBD"} ${game.neutral ? "vs." : "at"} ${game.home.name ?? "TBD"}`)
   if (error) return <Failed error={error} retry={retry} missing="There is no game here." />
   if (!game) return <Loading />
-  const { away, home } = game
+  const { away, home } = game, upcoming = game.status !== "final" && game.status !== "postponed" && away.id && home.id
   return (
     <>
       <GameCard game={game} />
-      {!away.stats || !home.stats ? <><Matchups game={game} /><NoStats game={game} /></> : (
+      {upcoming ? (
+        <div className="items-start gap-4 lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <Preview game={game} />
+          <div className="min-w-0"><PreviewInjuries game={game} /><Matchups game={game} /></div>
+        </div>
+      ) : !away.stats || !home.stats ? <><Matchups game={game} /><NoStats game={game} /></> : (
         <>
           <div className="gap-4 lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
             <GameLeaders away={away} home={home} />

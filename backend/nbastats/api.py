@@ -20,7 +20,7 @@ from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
-from . import awards, calculate, career, db, depth, game, injuries, live, nicknames, periods, rating, starters
+from . import awards, calculate, career, chances, db, depth, game, injuries, live, nicknames, periods, rating, starters
 from .calc import recent
 from .calc.common import BOX
 from .datasets import SCHEDULE, WHOLE_SEASON, build_catalog
@@ -612,6 +612,7 @@ def game_page(database: OpenDatabase, id: Annotated[str, Path(pattern=r"^[A-Za-z
 
     `periods` is empty until it is downloaded, and so are the stats of games that are not in the game logs,
     such as preseason games. Players are sorted by minutes. `meetings` are the latest other games between the teams.
+    `home_chance` is how likely the home team is to win, before a game that counts.
     """
     con = database.con
     found = (con.execute(f"SELECT * FROM {SCHEDULE.table} WHERE GAME_ID = ?", (id,)).fetchone()
@@ -641,7 +642,13 @@ def game_page(database: OpenDatabase, id: Annotated[str, Path(pattern=r"^[A-Za-z
             "stats": game.team_stats(own, against) if own and against else None,
             "players": [{"id": p["PLAYER_ID"], "name": p["PLAYER_NAME"], "stats": game.player_stats(p, own)}
                         for p in squad]}
-    return JSONResponse({"season": g["SEASON"], **result, "meetings": meetings(con, g)})
+    chance = None
+    if g["STATUS"] == "scheduled":
+        found = cache.get(database.version, ("strengths", g["SEASON"], g["GAME_DATE"]),
+                          lambda: chances.at(con, g["SEASON"], g["GAME_DATE"]))
+        chance = chances.of_home_team(g, found)
+    return JSONResponse({"season": g["SEASON"], **result, "meetings": meetings(con, g),
+                         "home_chance": None if chance is None else round(chance, 2)})
 
 
 def best_of_day(con: sqlite3.Connection, count: int) -> dict:

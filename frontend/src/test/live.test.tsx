@@ -79,14 +79,15 @@ it("changes by itself, keeps the last score when the server fails, and rests whi
 })
 
 it("has the score and the quarters on the page of the game", async () => {
-  fake.game = { ...PLAYED, id: "now", status: "scheduled", start: hoursAgo(1), home: { ...PLAYED.home, score: null, periods: [], stats: null, players: [] }, away: { ...PLAYED.away, score: null, periods: [], stats: null, players: [] } }
+  fake.game = { ...PLAYED, id: "now", status: "scheduled", home_chance: 0.6, start: hoursAgo(1), home: { ...PLAYED.home, score: null, periods: [], stats: null, players: [] }, away: { ...PLAYED.away, score: null, periods: [], stats: null, players: [] } }
   scores(score("now"))
   open("/games/now")
   expect((await screen.findAllByText(`3rd Qtr at ${showTime(AT)}`)).length).toBeGreaterThan(0)
   const quarters = within(screen.getByRole("table", { name: "Points per quarter" })).getAllByRole("row").slice(1).map((r) => [...r.children].slice(1).map((c) => c.textContent))
   expect(quarters).toEqual([["40", "30", "70"], ["30", "34", "64"]])
   expect(screen.queryByText("(won)")).toBeNull()
-  expect(screen.getByText("The stats will be here after the game.")).toBeTruthy()
+  expect(await screen.findByRole("heading", { name: "Injuries" })).toBeTruthy() // of the preview, which stays
+  expect(screen.queryByRole("group", { name: "Chance of winning" })).toBeNull()
 })
 
 it("keeps a game that has just ended in the schedule of the team, but not as the next game", async () => {
