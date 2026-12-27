@@ -35,8 +35,8 @@ it("puts percentiles in tiers", () => {
 })
 
 it("puts overall ratings in tiers of their own", () => {
-  expect([100, 89.5, 89.4, 80, 65, 64.4, 50, 35, 34.4, 0].map((r) => tierOfRating(r)?.name))
-    .toEqual(["S+", "S+", "S", "S", "A", "B", "B", "C", "D", "D"])
+  expect([100, 89.5, 89.4, 84.5, 84.4, 65, 64.4, 50, 35, 34.4, 0].map((r) => tierOfRating(r)?.name))
+    .toEqual(["S+", "S+", "S", "S", "A", "A", "B", "B", "C", "D", "D"])
   expect(tierOfRating(null)).toBeUndefined()
   expect(tierOfStat(RATING, 91, 93)?.name).toBe("S+") // like the badge
   expect(tierOfStat("DEFENSE_RATING", 91, 93)?.name).toBe("S+")

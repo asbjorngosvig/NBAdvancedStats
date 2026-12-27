@@ -39,6 +39,31 @@ def test_combined_rating_by_hand():
     assert result == [round(50 - 50 * math.tanh(0.5), 1), round(50 + 50 * math.tanh(0.5), 1)]
 
 
+def test_stretching_by_hand():
+    # tanh(1.3 x atanh(0.6)) = tanh(0.9011) = 0.7169, and 0.7 becomes tanh(1.1275) = 0.8101.
+    assert [rating.stretch(r) for r in (80, 85)] == [85.8, 90.5]
+    assert [rating.stretch(r) for r in (0, 28.2, 50, 100)] == [0, 28.2, 50, 100]
+
+
+def test_stretching_keeps_the_order_and_lowers_nobody():
+    before = [r / 10 for r in range(1001)]
+    after = [rating.stretch(r) for r in before]
+    assert after == sorted(after)
+    assert all(new >= old for new, old in zip(after, before, strict=True))
+
+
+def test_the_overall_rating_is_combined_before_stretching():
+    # Player 2 is far ahead on offense, player 3 on defense.
+    players = [player(1), player(2, OBPM=5.0, OWS=2.0, PTS=200), player(3, DBPM=5.0, DWS=2.0), player(4)]
+    stretched = rating.player_ratings(players, [], [])[2]
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(rating, "stretch", lambda r: r)
+        plain = rating.player_ratings(players, [], [])[2]
+    assert stretched == {name: rating.stretch(value) for name, value in plain.items()}
+    halves = 0.75 * stretched["OFFENSE_RATING"] + 0.25 * stretched["DEFENSE_RATING"]
+    assert stretched["RATING"] != pytest.approx(halves, abs=0.1)
+
+
 def test_ratings_spread_out_during_the_first_games():
     def best(games):
         return rating.combine({"a": [1, 3]}, {"a": 1}, 1, games)[1]
@@ -76,16 +101,18 @@ def test_points_saved_by_hand():
 
 def test_final_numbers_by_hand():
     # With only two, better at everything, each is one deviation from the average: tanh(1/3) = 0.3215.
+    # Those above average are stretched afterwards: 66.1 becomes 70.4, 62.1 becomes 65.5 and 54.0 becomes 55.2.
     offense = {"OBPM": 5.0, "OWS": 2.0, "PTS": 600}
-    low, high = 33.9, 66.1
+    low, high = 33.9, 70.4
     result = rating.player_ratings([player(1), player(2, **offense)], [side(2, "On", 110), side(2, "Off", 100)], [])
     assert result == {1: {"RATING": 37.9, "OFFENSE_RATING": low, "DEFENSE_RATING": 50},  # 0.75 x 33.9 + 0.25 x 50
-                      2: {"RATING": 62.1, "OFFENSE_RATING": high, "DEFENSE_RATING": 50}}
+                      2: {"RATING": 65.5, "OFFENSE_RATING": high, "DEFENSE_RATING": 50}}
     result = rating.player_ratings([player(1), player(2, DBPM=5.0, DWS=2.0)],
                                    [side(2, "On", 100, 95), side(2, "Off", 100, 105)], [shots(1, 0.1), shots(2, -0.1)])
-    assert result[2] == {"RATING": 54.0, "OFFENSE_RATING": 50, "DEFENSE_RATING": high}  # 0.75 x 50 + 0.25 x 66.1
+    assert result[2] == {"RATING": 55.2, "OFFENSE_RATING": 50, "DEFENSE_RATING": high}  # 0.75 x 50 + 0.25 x 66.1
+    # tanh(1/2) = 0.4621.
     teams = [team(1, -5, 0.3), team(2, 5, 0.7)]
-    assert rating.team_ratings(teams, game(1, 2, 110, 1, 100)) == {1: 26.9, 2: 73.1}  # tanh(1/2) = 0.4621
+    assert rating.team_ratings(teams, game(1, 2, 110, 1, 100)) == {1: 26.9, 2: 78.6}  # 73.1 stretched
 
 
 @pytest.mark.parametrize("better", [{"OBPM": 5.0}, {"OWS": 2.0}, {"PTS": 200}, {"AST": 80}, {"FGA": 60}])
