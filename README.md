@@ -158,6 +158,7 @@ http://localhost:8000/api/docs shows every option and lets you try it out.
 | `/api/groups` | The groups of stats and the stats in each |
 | `/api/schedule` | Upcoming and played games, by date, team or status, with the top scorers of finished games |
 | `/api/games/{id}` | One game: points per quarter, records, team stats and everyone who played |
+| `/api/best-games` | The best performances of the latest day with games, by Game Score |
 | `/api/live` | The scores of games being played, each with the time it is from |
 | `/api/standings` | Both conferences |
 | `/api/search?q=jokic` | Teams and players by name, accents optional, the highest rated first |
@@ -174,7 +175,7 @@ http://localhost:8000/api/docs shows every option and lets you try it out.
 To put another database in place, such as a backup, first stop the API and all jobs. Then delete
 `nba.sqlite-wal` and `nba.sqlite-shm` if they exist, or SQLite may mix them with the new file.
 
-Every address except `/api/status`, `/api/schedule`, `/api/live` and `/api/games/{id}` takes `season` and `season_type`, by
+Every address except `/api/status`, `/api/schedule`, `/api/best-games`, `/api/live` and `/api/games/{id}` takes `season` and `season_type`, by
 default the latest regular season. The schedule covers the whole season, starting from today
 unless you ask for other dates. Stats have the same names and units as in the database.
 

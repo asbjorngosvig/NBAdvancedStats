@@ -30,6 +30,12 @@ def percent(a, b) -> float | None:
     return None if part is None else 100 * part
 
 
+def game_score(p: dict) -> float:
+    """John Hollinger's Game Score: how much a player did in one game, on about the same scale as points."""
+    return (p["PTS"] + 0.4 * p["FGM"] - 0.7 * p["FGA"] - 0.4 * (p["FTA"] - p["FTM"]) + 0.7 * p["OREB"]
+            + 0.3 * p["DREB"] + p["STL"] + 0.7 * p["AST"] + 0.7 * p["BLK"] - 0.4 * p["PF"] - p["TOV"])
+
+
 def team_stats(own: dict, other: dict) -> dict:
     """`own` and `other` are the box scores of the two teams."""
     both = pd.DataFrame([{**{c: own[c] for c in BOX}, **{f"OPP_{c}": other[c] for c in BOX}}])

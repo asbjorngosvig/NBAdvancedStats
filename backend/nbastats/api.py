@@ -22,6 +22,7 @@ from fastapi.responses import JSONResponse
 
 from . import awards, calculate, career, db, depth, game, injuries, live, nicknames, periods, rating, starters
 from .calc import recent
+from .calc.common import BOX
 from .datasets import SCHEDULE, WHOLE_SEASON, build_catalog
 
 SeasonType = Literal["Regular Season", "PlayIn", "Playoffs"]
@@ -641,6 +642,28 @@ def game_page(database: OpenDatabase, id: Annotated[str, Path(pattern=r"^[A-Za-z
             "players": [{"id": p["PLAYER_ID"], "name": p["PLAYER_NAME"], "stats": game.player_stats(p, own)}
                         for p in squad]}
     return JSONResponse({"season": g["SEASON"], **result, "meetings": meetings(con, g)})
+
+
+def best_of_day(con: sqlite3.Connection, count: int) -> dict:
+    """The best performances of the latest day with finished games, in any part of the season."""
+    nothing = {"date": None, "rows": []}
+    if not periods.has_table(con, "player_games"):
+        return nothing
+    day = con.execute("SELECT MAX(GAME_DATE) FROM player_games WHERE WL IS NOT NULL").fetchone()[0]
+    known = " AND ".join(f"{c} IS NOT NULL" for c in ["WL", *BOX])
+    played = [dict(r) for r in con.execute(f"SELECT * FROM player_games WHERE GAME_DATE = ? AND {known}", (day,))]
+    scored = sorted(((game.game_score(p), p) for p in played), key=lambda s: (-s[0], -s[1]["PTS"], s[1]["PLAYER_ID"]))
+    return {"date": day, "rows": [
+        {"id": p["PLAYER_ID"], "name": p["PLAYER_NAME"], "team_id": p["TEAM_ID"], "team": p["TEAM_ABBREVIATION"],
+         "game_id": p["GAME_ID"], "opponent": p["MATCHUP"].split()[-1], "home": "@" not in p["MATCHUP"],
+         "won": p["WL"] == "W", "game_score": round(score, 1), **{c: p[c] for c in ("PTS", "REB", "AST", "STL", "BLK")}}
+        for score, p in scored[:count]]} if played else nothing
+
+
+@app.get("/api/best-games")
+def best_games(database: OpenDatabase, limit: Annotated[int, Query(ge=1, le=20)] = 5):
+    """The best performances of players on the latest day with finished games, by Game Score."""
+    return JSONResponse(cache.get(database.version, ("best_games", limit), lambda: best_of_day(database.con, limit)))
 
 
 # --- Teams and players ---

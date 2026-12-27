@@ -24,6 +24,27 @@ it("shows the best in several parts of the game on the front page, and the stand
   expect(fake.asked.filter((u) => u.startsWith("/api/players"))).toEqual([expect.stringContaining("qualified=true")]) // one request for all
 })
 
+const best = { id: 11, name: "Ann Čapek", team_id: 1, team: "T1", game_id: "7", opponent: "T2", home: true, won: true, game_score: 27.9, PTS: 30, REB: 12, AST: 10, STL: 2, BLK: 3 }
+
+it("shows the best games of the latest day on the front page", async () => {
+  fake.replies["/api/best-games"] = { date: "2026-12-26", rows: [best, { ...best, id: 12, name: "Bo Berg", team: "T2", opponent: "T1", home: false, won: false, game_score: 24, BLK: 0 }] }
+  open("/")
+  const list = await screen.findByRole("region", { name: "Best games" })
+  await within(list).findByRole("heading", { name: "Best games, Saturday, December 26" })
+  expect(within(list).getAllByRole("listitem").map((l) => l.textContent)).toEqual([
+    "Ann Čapek27.930 pts, 12 reb, 10 ast, 3 blkW T1 vs. T2", "Bo Berg24.030 pts, 12 reb, 10 astL T2 at T1"])
+  expect(within(list).getByText("27.9").title).toMatch(/^Game Score/)
+  expect(within(list).getByRole("link", { name: "W T1 vs. T2" }).getAttribute("href")).toBe("/games/7")
+  await userEvent.click(within(list).getByRole("link", { name: "Bo Berg" }))
+  expect(address).toBe("/players/12")
+})
+
+it("has no best games before the first game", async () => {
+  open("/")
+  await waitFor(() => expect(fake.asked.some((u) => u.startsWith("/api/best-games"))).toBe(true))
+  await waitFor(() => expect(screen.queryByRole("region", { name: "Best games" })).toBeNull())
+})
+
 it.each(["/teams/1", "/players/11", "/standings"])("explains every column of %s", async (path) => {
   open(path)
   await screen.findAllByRole("columnheader", { name: path === "/standings" ? "GB" : "Diff" })
