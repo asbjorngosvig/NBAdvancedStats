@@ -1,19 +1,17 @@
-import type { Game, Side } from "../lib/api"
+import type { Side } from "../lib/api"
 import { addDays, showDay, showTime, visitorDay } from "../lib/dates"
 import { useSchedule } from "../lib/schedule"
-import { gameState } from "./GamesBar"
+import { gameState, isPlaying } from "./GamesBar"
 import { GameLink, NameLink } from "./Names"
 import { Panel, PanelFailed } from "./Page"
 import { TeamLogo } from "./TeamMark"
 
-const playing = (g: Game) => gameState(g) === "In progress"
-
-/** The games a team has left, with the one being played now first. */
+/** The games a team has left, with the one being played now first. One that has just ended stays until its result is in the game log. */
 export function useNextGames(team: number) {
   const today = visitorDay()
   const { games, ...rest } = useSchedule(addDays(today, -1), addDays(today, 300), `team_id=${team}&limit=120`)
   // A game that began before midnight can still be played.
-  return { ...rest, games: games?.filter((g) => g.status !== "final" && (g.date >= today || playing(g))) }
+  return { ...rest, games: games?.filter((g) => (g.status !== "final" || g.score_at) && (g.date >= today || isPlaying(g))) }
 }
 
 /** Today and tomorrow by name, because they are what most people look for. */
@@ -40,15 +38,18 @@ export function NextGame({ team }: { team: number }) {
   const { games, error, retry } = useNextGames(team)
   if (error) return <div className="mb-4"><PanelFailed title="Next game" error={error} retry={retry} /></div>
   // The result of a game from earlier today can still be missing, but that game is not the next one.
-  const game = games?.find((g) => g.status !== "postponed" && gameState(g) !== "Result to come")
+  const game = games?.find((g) => g.status !== "final" && g.status !== "postponed" && gameState(g) !== "Result to come")
   if (!game) return null
-  const now = playing(game)
+  const now = isPlaying(game)
   return (
     <Panel title="Next game" className="relative mb-4 hover:bg-raised">
       <div role="region" aria-label="Next game" className="grid grid-cols-[1fr_auto_1fr] items-center gap-4 py-1 sm:gap-8">
         <Team side={game.away} />
         <div className="text-center">
-          {now ? <GameLink id={game.id} className="text-[17px] font-bold text-live">In progress</GameLink> : <GameLink id={game.id} className="block">
+          {now ? <GameLink id={game.id} className="block font-bold text-live">
+            {game.score_at && <strong className="block text-[24px] leading-tight text-ink tabular-nums">{game.away.score}–{game.home.score}</strong>}
+            <span className={game.score_at ? "text-[14px]" : "text-[17px]"}>{gameState(game)}</span>
+          </GameLink> : <GameLink id={game.id} className="block">
             <strong className="block text-[17px] leading-tight max-sm:text-[15px]">{dayName(game.date)}</strong>
             <span className="text-[15px] font-semibold tabular-nums">{showTime(game.start)}</span>
           </GameLink>}

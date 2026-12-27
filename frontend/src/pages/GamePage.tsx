@@ -1,7 +1,7 @@
-import { type ReactNode } from "react"
+import { useMemo, type ReactNode } from "react"
 import { Link, useParams } from "react-router"
 import { GameLeaders } from "../components/GameLeaders"
-import { gameState, won } from "../components/GamesBar"
+import { gameState, isPlaying, won } from "../components/GamesBar"
 import { Matchups } from "../components/Matchups"
 import { NameLink } from "../components/Names"
 import { Failed, Loading, Panel, usePageTitle } from "../components/Page"
@@ -10,13 +10,14 @@ import { SmallTable } from "../components/SmallTable"
 import { useApi, type GameDetails, type GameSide } from "../lib/api"
 import { TeamLogo, TeamMark } from "../components/TeamMark"
 import { localDay, showDay, showTime } from "../lib/dates"
+import { useLive } from "../lib/live"
 import { format, type Format } from "../lib/format"
 import { titleOf } from "../lib/stats"
 import { teamColor, teamName } from "../lib/teams"
 
 /** One half of the card: the team's logo at the edge and its score towards the middle. Phones have it all below each other. */
-function Half({ side, other, home = false, neutral }: { side: GameSide; other: GameSide; home?: boolean; neutral: boolean }) {
-  const [city, name] = teamName(side.name), winner = won(side, other), color = teamColor(side.team)
+function Half({ side, other, home = false, neutral, playing }: { side: GameSide; other: GameSide; home?: boolean; neutral: boolean; playing: boolean }) {
+  const [city, name] = teamName(side.name), winner = !playing && won(side, other), color = teamColor(side.team)
   const here = side.record.wins + side.record.losses > 0 && !neutral && `${side.record.wins}-${side.record.losses} ${home ? "home" : "away"}`
   return (
     <div className={`flex min-w-0 items-center gap-x-4 gap-y-2 p-4 max-lg:flex-col max-lg:text-center lg:py-7 ${home ? "lg:flex-row-reverse lg:pr-7 lg:text-right" : "lg:pl-7"}`}
@@ -29,7 +30,7 @@ function Half({ side, other, home = false, neutral }: { side: GameSide; other: G
         {side.wins != null && <p className="mt-1.5 text-[13px] text-soft tabular-nums">{[`${side.wins}-${side.losses}`, here].filter(Boolean).join(", ")}</p>}
       </div>
       {side.score != null && (
-        <strong className={`relative text-[44px] leading-none tabular-nums lg:text-[52px] ${home ? "lg:mr-auto" : "lg:ml-auto"} ${winner ? "font-extrabold" : "font-semibold text-soft"}`}>
+        <strong className={`relative text-[44px] leading-none tabular-nums lg:text-[52px] ${home ? "lg:mr-auto" : "lg:ml-auto"} ${winner ? "font-extrabold" : playing ? "font-semibold" : "font-semibold text-soft"}`}>
           {side.score}
           {winner && <span aria-hidden className={`absolute top-1/2 -translate-y-1/2 border-y-[8px] border-y-transparent ${home ? "-right-5 border-r-[10px] border-r-accent lg:right-auto lg:-left-5 lg:border-r-0 lg:border-l-[10px] lg:border-l-accent" : "-right-5 border-r-[10px] border-r-accent"}`} />}
           {winner && <span className="sr-only"> (won)</span>}
@@ -59,20 +60,20 @@ function Quarters({ away, home }: { away: GameSide; home: GameSide }) {
 }
 
 function GameCard({ game }: { game: GameDetails }) {
-  const { away, home } = game, day = localDay(game.start, game.date), state = gameState({ ...game, date: day })
+  const { away, home } = game, day = localDay(game.start, game.date), state = gameState({ ...game, date: day }), playing = isPlaying(game)
   const played = game.status === "final"
   const label = [game.label, game.sub_label, game.type !== "Regular Season" && game.type !== game.label && game.type].filter(Boolean).join(" · ")
   return (
     <header className="panel mb-4 overflow-hidden">
       <h1 className="sr-only">{away.name ?? "To be decided"} {game.neutral ? "vs." : "at"} {home.name ?? "To be decided"}</h1>
       <div className="grid grid-cols-2 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
-        <Half side={away} other={home} neutral={game.neutral} />
+        <Half side={away} other={home} neutral={game.neutral} playing={playing} />
         <div className="self-center px-6 py-4 text-center max-lg:col-span-2 max-lg:row-start-2 max-lg:border-t max-lg:border-line lg:min-w-[230px]">
-          <strong className={`block text-[17px] ${state === "In progress" ? "text-live" : ""}`}>{played || state === "In progress" || game.status === "postponed" || state === "Result to come" ? state : showTime(game.start)}</strong>
+          <strong className={`block text-[17px] ${playing ? "text-live" : ""}`}>{played || playing || game.status === "postponed" || state === "Result to come" ? state : showTime(game.start)}</strong>
           <span className="text-[13.5px] text-soft">{showDay(day, { weekday: "short", month: "long", day: "numeric", year: "numeric" })}</span>
           <Quarters away={away} home={home} />
         </div>
-        <Half side={home} other={away} neutral={game.neutral} home />
+        <Half side={home} other={away} neutral={game.neutral} playing={playing} home />
       </div>
       <p className="flex flex-wrap justify-center gap-x-4 border-t border-line px-4 py-2.5 text-center text-[13px] text-soft">
         {[label, [game.arena, game.city].filter(Boolean).join(", "), game.neutral && "Neutral court", game.national_tv && `US TV: ${game.national_tv}`]
@@ -160,7 +161,8 @@ function TeamStats({ away, home }: { away: GameSide; home: GameSide }) {
 /** Why there are no stats, and what to look at instead. */
 function NoStats({ game }: { game: GameDetails }) {
   const { away, home } = game
-  const text = game.status === "final" ? "There are no player and team stats for this game."
+  const text = game.score_at && !isPlaying(game) ? "The stats will be here soon."
+    : game.status === "final" ? "There are no player and team stats for this game."
     : game.status === "postponed" ? "This game is postponed." : "The stats will be here after the game."
   return (
     <div className="panel flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-4">
@@ -171,7 +173,8 @@ function NoStats({ game }: { game: GameDetails }) {
 }
 
 export function GamePage() {
-  const { data: game, error, retry } = useApi<GameDetails>(`/games/${encodeURIComponent(useParams().id ?? "")}`)
+  const { data, error, retry } = useApi<GameDetails>(`/games/${encodeURIComponent(useParams().id ?? "")}`)
+  const saved = useMemo(() => data && [data], [data]), game = useLive(saved)?.[0]
   usePageTitle(game && `${game.away.name ?? "TBD"} ${game.neutral ? "vs." : "at"} ${game.home.name ?? "TBD"}`)
   if (error) return <Failed error={error} retry={retry} missing="There is no game here." />
   if (!game) return <Loading />

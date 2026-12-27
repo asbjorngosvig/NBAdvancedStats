@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { Navigate, useLocation, useSearchParams } from "react-router"
-import { gameState, won } from "../components/GamesBar"
+import { gameState, isPlaying, won } from "../components/GamesBar"
 import { Failed, isMissing, Loading, MoreGames, Page } from "../components/Page"
 import { GameLink, NameLink } from "../components/Names"
 import { TeamMark } from "../components/TeamMark"
@@ -39,17 +39,17 @@ function GameLine({ game }: { game: Game }) {
   const { away, home } = game, state = gameState(game), final = game.status === "final"
   const label = [game.label, game.sub_label, game.type !== "Regular Season" && game.type !== game.label && game.type].filter(Boolean).join(" · ")
   const place = [game.arena, game.city].filter(Boolean).join(", ")
-  const score = (side: Side, other: Side) => <span className={won(side, other) ? "font-bold" : "text-soft"}>{side.score}</span>
+  const score = (side: Side, other: Side) => <span className={isPlaying(game) || won(side, other) ? "font-bold" : "text-soft"}>{side.score}</span>
   return (
     <article className="relative grid grid-cols-[76px_1fr_84px_1fr] items-center gap-x-3 gap-y-1.5 border-t border-row px-4 py-2.5 first:border-t-0 hover:bg-raised max-sm:px-3 lg:max-[85rem]:gap-x-2.5 lg:max-[85rem]:px-3 lg:grid-cols-[72px_minmax(0,1fr)_80px_minmax(0,1fr)_minmax(0,3.2fr)] min-[85rem]:grid-cols-[84px_minmax(0,1fr)_88px_minmax(0,1fr)_minmax(0,1.9fr)]">
       <GameLink id={game.id} label={[away.team, away.score, state, home.score, home.team].filter((x) => x != null).join(" ")}
-        className={`text-[13px] font-bold ${state === "In progress" ? "text-live" : "text-soft"}`}>{state}</GameLink>
-      <Team side={away} bold={won(away, home)} />
+        className={`text-[13px] font-bold ${isPlaying(game) ? "text-live" : "text-soft"}`}>{state}</GameLink>
+      <Team side={away} bold={final && won(away, home)} />
       <span className="flex justify-center gap-1.5 text-[16px] tabular-nums">
         {home.score != null && away.score != null ? <>{score(away, home)}<span className="text-soft">–</span>{score(home, away)}</>
           : <span className="text-[13px] text-soft">{game.neutral ? "vs." : "@"}</span>}
       </span>
-      <Team side={home} bold={won(home, away)} home />
+      <Team side={home} bold={final && won(home, away)} home />
       <div className="col-span-full min-w-0 lg:col-span-1">
         {final ? <div className="grid grid-cols-1 gap-x-2 gap-y-0.5 sm:grid-cols-2"><TopScorer side={away} /><TopScorer side={home} /></div>
           : <p className="truncate text-[13px] text-soft">{[place, game.national_tv && `US TV: ${game.national_tv}`].filter(Boolean).join(" · ")}</p>}

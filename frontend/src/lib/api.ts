@@ -18,6 +18,8 @@ export type Side = {
 export type Game = {
   id: string; type: string; date: string; start: string | null
   status: "scheduled" | "live" | "final" | "postponed"; status_text: string
+  /** When the score of a game being played is from. */
+  score_at?: string
   label: string | null; sub_label: string | null; series: string | null; if_necessary: boolean
   arena: string | null; city: string | null; neutral: boolean; national_tv: string | null; home: Side; away: Side
 }
