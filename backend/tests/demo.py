@@ -17,8 +17,9 @@ sys.path[:0] = [str(ROOT / "backend"), str(Path(__file__).parent)]
 import pandas as pd  # noqa: E402
 from calc_league import make_league, round_robin  # noqa: E402
 
-from nbastats import api, calculate, career, db, history, starters  # noqa: E402
+from nbastats import api, calculate, career, db, history, live, starters  # noqa: E402
 from nbastats.datasets import PLAY_TYPES  # noqa: E402
+from nbastats.source import Table  # noqa: E402
 
 SEASON, TYPE = "2026-27", "Regular Season"
 RETIRED = 197  # played in the earliest season only, in the place of player 107
@@ -158,8 +159,15 @@ def fill(con):
     db.set_status(con, "schedule", SEASON, "All", row_count=len(rows))
 
 
+class NoScores:
+    """The scoreboard of the made-up league, which must never be NBA.com's. The tests have their own scores."""
+    def scoreboard(self, day):
+        return Table([], [])
+
+
 def main():
     import uvicorn
+    api.scores = live.Scores(NoScores())
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         os.environ["NBA_DB"] = str(Path(folder) / "demo.sqlite")
         con = db.connect()

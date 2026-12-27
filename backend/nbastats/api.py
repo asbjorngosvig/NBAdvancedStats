@@ -20,7 +20,7 @@ from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
-from . import awards, calculate, career, db, depth, game, injuries, nicknames, periods, rating, starters
+from . import awards, calculate, career, db, depth, game, injuries, live, nicknames, periods, rating, starters
 from .calc import recent
 from .datasets import SCHEDULE, WHOLE_SEASON, build_catalog
 
@@ -73,7 +73,7 @@ app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=5)
 async def cache_header(request: Request, call_next):
     response = await call_next(request)
     if response.status_code == 200:
-        response.headers["Cache-Control"] = "public, max-age=300"
+        response.headers.setdefault("Cache-Control", "public, max-age=300")
     return response
 
 
@@ -567,6 +567,22 @@ def schedule(database: OpenDatabase,
     rows.sort(key=lambda g: (g["GAME_DATE"], g["START_UTC"] or "9", g["GAME_ID"]), reverse=order == "desc")
     return JSONResponse({"season": found["season"], "updated_at": found["updated_at"], "total": len(rows),
                          "rows": [scheduled_game(g, best) for g in rows[:limit]]})
+
+
+scores = live.Scores()
+
+
+@app.get("/api/live")
+def live_scores(database: OpenDatabase):
+    """The scores of games that have begun and are not in the schedule as finished yet. Usually up to ten minutes old,
+    so every game has the time of its score in `updated_at`. Games without a score are not in it."""
+    wanted = live.started(database.con, datetime.now(UTC))
+    database.close()  # NBA.com can be slow, and nothing more is read
+    return JSONResponse({"games": [
+        {"id": g["GAME_ID"], "status": g["STATUS"], "status_text": g["STATUS_TEXT"], "updated_at": g["UPDATED_AT"],
+         **{side: {"score": g[f"{side.upper()}_SCORE"], "periods": g[f"{side.upper()}_PERIODS"]}
+            for side in ("home", "away")}} for g in scores.games(wanted)]},
+        headers={"Cache-Control": "public, max-age=15"})
 
 
 def record_at(con: sqlite3.Connection, game: dict, side: str) -> dict:

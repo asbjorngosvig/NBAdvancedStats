@@ -6,7 +6,8 @@ import re
 import time
 from contextlib import suppress
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import UTC, date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import requests
 from nba_api.stats import endpoints
@@ -193,6 +194,31 @@ def parse(payload: dict, result_set: str | None = None) -> Table:
     return Table([clean_name(h) for h in headers], rs["rowSet"])
 
 
+def scoreboard_time(text: str, now: datetime) -> datetime:
+    """When a scoreboard was made. It is written as UTC, but is the time in New York."""
+    written = datetime.fromisoformat(text[:19])
+    made = written.replace(tzinfo=ZoneInfo("America/New_York")).astimezone(UTC)
+    # In case they correct it one day.
+    return made if made <= now + timedelta(minutes=10) else min(written.replace(tzinfo=UTC), now)
+
+
+def parse_live(payload: dict, now: datetime) -> Table:
+    """The games of a day. A game without scores that make sense is left out."""
+    made = scoreboard_time(payload["meta"]["time"], now).strftime("%Y-%m-%dT%H:%M:%SZ")
+    rows = []
+    for g in payload["scoreboard"]["games"]:
+        home, away = (g.get(f"{side}Team") or {} for side in ("home", "away"))
+        status = GAME_STATUS.get(g.get("gameStatus"))
+        if not status or not all(type(t.get("score")) is int for t in (home, away)):
+            continue
+        reached = g.get("period") or 0
+        rows.append([g["gameId"], status, (g.get("gameStatusText") or "").strip(), home["score"], away["score"],
+                     *([p["score"] for p in t.get("periods") or [] if p["period"] <= reached] for t in (home, away)),
+                     made])
+    return Table(["GAME_ID", "STATUS", "STATUS_TEXT", "HOME_SCORE", "AWAY_SCORE", "HOME_PERIODS", "AWAY_PERIODS",
+                  "UPDATED_AT"], rows)
+
+
 class NbaSource:
     def __init__(self, delay: float = 1.0, timeout: int = 30, attempts: int = 3):
         self.delay, self.timeout, self.attempts = delay, timeout, attempts
@@ -218,6 +244,18 @@ class NbaSource:
                 self._cache = (key, payload)
                 return table
             except Exception as e:  # network errors, HTML error pages, malformed JSON
+                error = e
+        raise SourceError(f"{type(error).__name__}: {error}")
+
+    def scoreboard(self, day: date) -> Table:
+        """The scores of a day, as they were a few minutes ago."""
+        error = None
+        for attempt in range(self.attempts):
+            time.sleep(self.delay if attempt == 0 else 10 * attempt)
+            try:
+                answer = endpoints.ScoreboardV3(game_date=day.isoformat(), timeout=self.timeout)
+                return parse_live(answer.get_dict(), datetime.now(UTC))
+            except Exception as e:  # network errors, HTML error pages, or something else in it
                 error = e
         raise SourceError(f"{type(error).__name__}: {error}")
 
