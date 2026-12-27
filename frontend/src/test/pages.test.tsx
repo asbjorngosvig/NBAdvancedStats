@@ -2,6 +2,8 @@ import { teamName } from "../lib/teams"
 import { fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { expect, it } from "vitest"
+import { facts } from "../components/PlayerCard"
+import type { Player } from "../lib/api"
 import { addDays, showDay } from "../lib/dates"
 import { fake, address, game, open, cells, side, today } from "./site"
 
@@ -40,6 +42,13 @@ it("finds a player with the search and the keyboard", async () => {
   await userEvent.keyboard("{Enter}")
   expect(await screen.findByRole("heading", { name: "Ann Čapek", level: 1 }, { timeout: 5000 })).toBeTruthy()
   expect(address).toBe("/players/11")
+})
+
+it("names the country of a player, and where they played before the NBA if that is known", () => {
+  const player = { draft: {}, stats: {}, season: "2026-27", country: "Cameroon" }
+  const shown = (college: string | null) => Object.fromEntries(facts({ ...player, college } as unknown as Player))
+  expect(shown("Kansas")).toMatchObject({ Country: "Cameroon", "Pre-NBA": "Kansas", Draft: "Undrafted" })
+  for (const unknown of [null, "None", "   "]) expect(shown(unknown)).not.toHaveProperty("Pre-NBA")
 })
 
 it("shows a player", async () => {
