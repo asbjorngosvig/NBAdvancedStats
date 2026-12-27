@@ -25,7 +25,7 @@ export const PLAYERS = [
 const EXTRA = [{ id: 12, name: "Bo Berg", team_id: 2, team: "T2", PASSES_MADE: 50, percentiles: { PASSES_MADE: 90 } }] // 11 is not in it
 /** What the tests can change about the made-up API. */
 export const fake = {
-  asked: [] as string[], down: false, extraGames: [] as Game[], noGames: false,
+  asked: [] as string[], down: false, extraGames: [] as Game[], noGames: false, ranks: [1],
   broken: /^$/, // addresses that fail
 }
 
@@ -46,8 +46,8 @@ function answer(url: string): unknown {
     }
     case "/api/teams": if (q.get("group") === "track_defense") return { ...season, rows: [1, 2].map((id) => ({ ...side(id), DEF_RIM_FG_PCT: 0.5 + id / 10, percentiles: { DEF_RIM_FG_PCT: 100 * (2 - id) } })) }
       return { ...season, rows: [{ ...side(1), NETRTG: 4.2, DRTG: 115, W: 9 }, { ...side(2), NETRTG: -3, DRTG: 105, W: 6 }] }
-    case "/api/standings": return { rows: ["East", "West"].map((conference, i) => ({ ...side(i + 1), conference, division: "D",
-      conference_rank: 1, record: "9-6", home: "5-2", road: "4-4", last_10: "6-4", streak: "W 2", games_back: 0 })) }
+    case "/api/standings": return { rows: ["East", "West"].flatMap((conference, i) => fake.ranks.map((rank) => ({ ...side(i + 2 * rank - 1), conference, division: "D",
+      conference_rank: rank, record: "9-6", home: "5-2", road: "4-4", last_10: "6-4", streak: "W 2", games_back: 0 }))) }
     case "/api/search": if (q.get("q") === "king") return { teams: [{ ...side(2), nickname: false }], players: [{ ...PLAYERS[0], nickname: true }] }
       if (q.get("q") === "twos") return { teams: [{ ...side(2), nickname: true }], players: [] }
       return { teams: [], players: PLAYERS.filter((p) => p.name.toLowerCase().includes(q.get("q")!) || (p.id === 11 && q.get("q") === "annie")) }
@@ -98,7 +98,7 @@ beforeAll(() => import("../pages/PlayerPage"), 60_000)
 
 beforeEach(() => {
   clearAnswers()
-  Object.assign(fake, { asked: [], down: false, extraGames: [], noGames: false, broken: /^$/ })
+  Object.assign(fake, { asked: [], down: false, extraGames: [], noGames: false, ranks: [1], broken: /^$/ })
   window.scrollTo = () => {}
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
   vi.stubGlobal("fetch", async (url: string) => {

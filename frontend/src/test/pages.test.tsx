@@ -283,3 +283,12 @@ it("shows a team that is not known as plain text", async () => {
   expect(log.getByRole("row", { name: /T1 @ T3/ })).toBeTruthy()
   expect(screen.queryByRole("link", { name: "T3" })).toBeNull()
 })
+
+it("says on the lines in the standings where the play-in starts and ends", async () => {
+  fake.ranks = [5, 6, 7, 10, 11, 12]
+  open("/standings")
+  const east = await screen.findByRole("region", { name: "Eastern Conference standings" })
+  const rows = within(east).getAllByRole("row").slice(1).map((r) => r.textContent!)
+  expect(rows.map((r) => r.match(/^\d+(?=T)/)?.[0] ?? r)).toEqual(["5", "6", "Play-in", "7", "10", "Out of the playoffs", "11", "12"])
+  expect(screen.queryByText(/top six/)).toBeNull()
+})
