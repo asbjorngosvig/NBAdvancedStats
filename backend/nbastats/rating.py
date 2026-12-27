@@ -59,16 +59,19 @@ def combine(parts: dict[str, list], weights: dict[str, float], spread: float, ga
     sure = min(games / FULL_SPREAD_GAMES, 1)
     columns = [(weights[name], distances(values)) for name, values in parts.items()]
     totals = [sum(weight * column[i] for weight, column in columns) for i in range(len(columns[0][1]))]
-    return [round(50 + 50 * math.tanh(sure * d / spread), 1) for d in distances(totals)]
+    return [50 + 50 * math.tanh(sure * d / spread) for d in distances(totals)]
 
 
 def stretch(rating: float) -> float:
-    """The last step. It keeps the order, and leaves 50 and below as they are."""
+    """The last step. It keeps the order, and leaves 50 and below as they are.
+
+    Ratings are never rounded here, only on the website: close ones could become equal.
+    """
     if rating <= 50:
         return rating
     # The same as 50 + 50 * tanh(STRETCH * atanh(rating / 50 - 1)), but it can handle 100.
     up, down = (rating / 50) ** STRETCH, (2 - rating / 50) ** STRETCH
-    return round(50 + 50 * (up - down) / (up + down), 1)
+    return 50 + 50 * (up - down) / (up + down)
 
 
 def on_off(rows: list[dict], stat: str) -> dict[int, float]:
@@ -139,7 +142,7 @@ def player_ratings(players: list[dict], on_off_rows: list[dict], shot_rows: list
         "on_off": [-allows.get(i, 0) for i in ids],
     }, DEFENSE_WEIGHTS, PLAYER_SPREAD, games)
     # Combined before stretching, so that stretching never changes who is ahead.
-    ratings = {i: (round(OFFENSE_SHARE * o + (1 - OFFENSE_SHARE) * d, 1), o, d)
+    ratings = {i: (OFFENSE_SHARE * o + (1 - OFFENSE_SHARE) * d, o, d)
                for i, o, d in zip(ids, offense, defense, strict=True)}
     return {i: dict(zip(PLAYER_RATINGS, map(stretch, three), strict=True)) for i, three in ratings.items()}
 

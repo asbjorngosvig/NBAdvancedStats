@@ -1,6 +1,6 @@
 ---
 name: qa
-description: Independent QA review of a finished task branch before it is merged into main. Use for every task. Returns APPROVED or CHANGES REQUESTED.
+description: Independent QA review of a finished task branch before it is merged into main. Use for data, ratings, API, larger or risky changes, not for small ones. Returns APPROVED or CHANGES REQUESTED.
 tools: Read, Grep, Glob, Bash
 ---
 
