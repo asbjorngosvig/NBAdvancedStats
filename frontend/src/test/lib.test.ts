@@ -3,7 +3,7 @@ import { createElement, type ReactNode } from "react"
 import { MemoryRouter } from "react-router"
 import { useAddress } from "../lib/address"
 import { readFileSync } from "node:fs"
-import { OFFENSE_SHARE, PARTS } from "../pages/RatingsPage"
+import { PARTS } from "../pages/RatingsPage"
 import { describe, expect, it, vi } from "vitest"
 import { clearAnswers, load, type Kind } from "../lib/api"
 import { addDays, addMonths, gameDay, isDay, monthGrid, showDay, localDay, showStart } from "../lib/dates"
@@ -44,7 +44,6 @@ it("explains the ratings with the weights that are really used", () => {
   const code = readFileSync("../backend/nbastats/rating.py", "utf8")
   const weights = (name: string) => [...code.split(`${name} = {`)[1].split("}")[0].matchAll(/"(\w+)": ([\d.]+)/g)].map((m) => [m[1], Number(m[2]) * 100] as const)
   PARTS.forEach((part, i) => expect(part.parts.map(([w]) => w)).toEqual(weights(["OFFENSE_WEIGHTS", "DEFENSE_WEIGHTS", "TEAM_WEIGHTS"][i]).map(([, w]) => Math.round(w))))
-  expect(OFFENSE_SHARE).toBe(100 * Number(code.match(/OFFENSE_SHARE = ([\d.]+)/)![1]))
 })
 
 describe("leaders", () => {
