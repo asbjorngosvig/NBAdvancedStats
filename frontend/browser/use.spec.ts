@@ -96,3 +96,13 @@ test.describe("on a phone", () => {
     await expect(page.getByRole("button", { name: /^DWS/ })).toBeInViewport({ ratio: 0.95 })
   })
 })
+
+test("the site opens in light mode, and remembers when dark is chosen", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" }) // what the computer uses does not matter
+  await page.goto("/standings")
+  const theme = page.locator("html")
+  await expect(theme).toHaveAttribute("data-theme", "light")
+  await page.getByRole("button", { name: "Dark theme" }).click()
+  await page.reload()
+  await expect(theme).toHaveAttribute("data-theme", "dark")
+})

@@ -5,7 +5,7 @@ import { Search } from "./Search"
 const PAGES = [["/players", "Players"], ["/teams", "Teams"], ["/leaders", "Leaders"], ["/compare", "Compare"], ["/standings", "Standings"], ["/schedule", "Schedule"]]
 
 function ThemeButton() {
-  const [theme, setTheme] = useState(document.documentElement.dataset.theme ?? "dark")
+  const [theme, setTheme] = useState(document.documentElement.dataset.theme ?? "light")
   const other = theme === "dark" ? "light" : "dark"
   return (
     <button className="control shrink-0" onClick={() => {
