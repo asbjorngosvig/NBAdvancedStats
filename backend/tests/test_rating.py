@@ -1,4 +1,6 @@
 import math
+import re
+from pathlib import Path
 
 import pytest
 
@@ -24,6 +26,26 @@ def test_weights_add_up_to_one():
     assert sum(rating.OFFENSE_WEIGHTS.values()) == pytest.approx(1)
     assert sum(rating.DEFENSE_WEIGHTS.values()) == pytest.approx(1)
     assert sum(rating.TEAM_WEIGHTS.values()) == pytest.approx(1)
+
+
+def test_the_weights_shown_to_readers_are_the_real_ones():
+    root = Path(__file__).parents[2]
+    page = (root / "frontend/src/pages/RatingsPage.tsx").read_text(encoding="utf-8")
+    real = [[round(100 * w) for w in weights.values()]
+            for weights in (rating.OFFENSE_WEIGHTS, rating.DEFENSE_WEIGHTS, rating.TEAM_WEIGHTS)]
+    shown = [[int(n) for n in re.findall(r'^ +\[(\d+), "', part, re.M)] for part in page.split('{ name: "')[1:4]]
+    assert shown == real
+    readme = (root / "README.md").read_text(encoding="utf-8").split("| Offense | Weight |")[1].split("\n\n")[0]
+    table = [[int(n) for n in re.findall(r"\| (\d+)% (?=\|)", line)] for line in readme.splitlines()[2:]]
+    assert [[row[i] for row in table if len(row) > i] for i in range(3)] == real
+
+
+def test_creation_counts_twice_as_much_as_scoring():
+    # Everything but these two parts is equal, and each is best in one: 0.30 against 0.15.
+    parts = {name: [0, 0] for name in rating.OFFENSE_WEIGHTS} | {"creation": [2, 1], "scoring": [1, 2]}
+    creator, scorer = rating.combine(parts, rating.OFFENSE_WEIGHTS, rating.PLAYER_SPREAD, 30)
+    assert creator > 50 > scorer
+    assert rating.OFFENSE_WEIGHTS["creation"] == pytest.approx(2 * rating.OFFENSE_WEIGHTS["scoring"])
 
 
 def test_distances_from_the_average():

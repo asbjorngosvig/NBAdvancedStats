@@ -4,11 +4,11 @@ import { TIERS } from "../lib/tiers"
 // The same weights as in backend/nbastats/rating.py.
 export const PARTS: { name: string; intro: string; parts: [number, string, string][] }[] = [
   { name: "Offense", intro: "For players. A good offensive player creates a lot, and does it efficiently.", parts: [
-    [25, "Scoring", "Points per game beyond what a poor shooter would make of the same shots. Taking many shots only helps if enough of them go in, so it joins usage and true shooting in one number."],
-    [25, "Creation", "Points scored plus a bit more than one for each assist, per game. It rewards those who carry an offense."],
+    [30, "Creation", "Points scored plus a bit more than one for each assist, per game. It rewards those who carry an offense."],
+    [15, "Scoring", "Points per game beyond what a poor shooter would make of the same shots. Taking many shots only helps if enough of them go in, so it joins usage and true shooting in one number."],
     [20, "Impact while playing", "Offensive Box Plus/Minus. It counts less for players with few minutes, whose numbers are less certain."],
     [15, "Value over the season", "Offensive Win Shares. They grow with every game, so being available counts too."],
-    [15, "Team with and without", "How much more the team scores with the player on the court. It is pulled towards zero for players with few minutes."]] },
+    [20, "Team with and without", "How much more the team scores with the player on the court. It is pulled towards zero for players with few minutes."]] },
   { name: "Defense", intro: "For players. Defense leaves few traces in the box score, so almost half of this comes from other sources.", parts: [
     [35, "Impact while playing", "Defensive Box Plus/Minus, less for players with few minutes."],
     [25, "Shots defended", "How much worse opponents shoot than they usually do when this player is the closest defender, times the number of shots."],
