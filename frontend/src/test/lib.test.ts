@@ -12,7 +12,7 @@ import { game } from "./site"
 import { format, ordinal } from "../lib/format"
 import { HEADLINE, perGame, PROFILE } from "../lib/profile"
 import { CATEGORIES, columnsOf, formatOf, groupsNeeded, MODES_FOR, statName } from "../lib/stats"
-import { boardsFor, leaders } from "../lib/leaders"
+import { boardsFor, leaders, sectionsFor } from "../lib/leaders"
 import { RATING, tierOf, tierOfStat } from "../lib/tiers"
 import groups from "./groups.json"
 
@@ -61,6 +61,10 @@ describe("leaders", () => {
   it("have a column for every board", () => {
     expect([boardsFor("players").length, boardsFor("teams").length]).toEqual([12, 12])
   })
+  it("cover every stat of a category, except games played", () => {
+    for (const category of [...CATEGORIES.players, ...CATEGORIES.teams])
+      expect(sectionsFor(category).flatMap((s) => s.boards.map((b) => b.column.stat))).toEqual(columnsOf(category).map((c) => c.stat).filter((s) => s !== "GP"))
+  })
 })
 
 describe("days", () => {
@@ -104,7 +108,7 @@ describe.each(["players", "teams"] as Kind[])("categories for %s", (kind) => {
   const offered = groups[kind] as Record<string, Record<string, boolean>>
   it("only use stats that the API has, in every mode", () => {
     const missing = CATEGORIES[kind].flatMap((c) => MODES_FOR[kind].flatMap((mode) =>
-      Object.entries(groupsNeeded(c, mode)).flatMap(([group, stats]) =>
+      Object.entries(groupsNeeded(columnsOf(c), mode)).flatMap(([group, stats]) =>
         stats.filter((s) => !(s in (offered[group] ?? {}))).map((s) => `${group}.${s}`))))
     expect(missing).toEqual([])
     const shown = [...HEADLINE[kind], ...PROFILE[kind].flatMap((p) => p.columns)].map(perGame)

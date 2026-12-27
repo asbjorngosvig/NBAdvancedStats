@@ -73,7 +73,8 @@ def fill(con):
         k = api.KINDS[kind]
         for group, table in k.groups.items():
             if group != "calculated" and group in groups[kind]:
-                save(table, [{k.id: i, k.name: "x", **{s: value(rng, s) for s in groups[kind][group]}, "GP": 10}
+                save(table, [{k.id: i, k.name: "x", **{s: value(rng, s) for s in groups[kind][group]}, "GP": 10,
+                              **({"AGE": 20.0 + i * 7 % 19} if table == "player_base" else {})}
                              for i in ids])
         for play in PLAY_TYPES:
             save(f"{kind[:-1]}_play_types", [

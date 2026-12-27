@@ -624,6 +624,14 @@ def game_page(database: OpenDatabase, id: Annotated[str, Path(pattern=r"^[A-Za-z
 
 # --- Teams and players ---
 
+def known(season: Season, table: str, key: str, column: str) -> dict[int, object]:
+    """One fact about every team or player, from a table that only complete seasons have."""
+    rows = season.whole.table(table)
+    if not rows:
+        raise HTTPException(422, f"{column.lower()} is not known for {season.season}")
+    return {r[key]: r.get(column) for r in rows}
+
+
 @app.get("/api/{kind}")
 def table(season: CurrentSeason, kind: KindName, group: str = "calculated",
           columns: Annotated[str | None, Query(description="Comma separated stats. Default: all")] = None,
@@ -635,12 +643,19 @@ def table(season: CurrentSeason, kind: KindName, group: str = "calculated",
               description="Only players on pace for the 65 games that most season awards need")] = False,
           team_id: Annotated[int | None, Query(ge=1, le=MAX_ID)] = None,
           position: Annotated[Literal["G", "F", "C"] | None, Query()] = None,
+          conference: Annotated[Literal["East", "West"] | None, Query(
+              description="Of the team. For players, of the team they play for now")] = None,
+          min_age: Annotated[int | None, Query(ge=0, le=99, description="Players of at least this age")] = None,
+          max_age: Annotated[int | None, Query(ge=0, le=99, description="Players of at most this age")] = None,
           min_games: Annotated[int, Query(ge=0, le=200)] = 0,
           min_minutes: Annotated[int, Query(ge=0, le=10000, description="Total minutes")] = 0,
           percentiles: Annotated[bool, Query(description="Add the percentile of every stat")] = False,
           limit: Annotated[int, Query(ge=1, le=1000)] = 1000,
           offset: Annotated[int, Query(ge=0, le=10000)] = 0):
-    """All teams or players with their stats. Sort by a stat to get a leaderboard."""
+    """All teams or players with their stats. Sort by a stat to get a leaderboard.
+
+    Conferences and ages are only known for `complete` seasons. Percentiles compare with the whole league, whatever the
+    filters are."""
     k = KINDS[kind]
     source = group_table(k, group)
     rows, available = season.table(source), season.columns(source)
@@ -655,11 +670,19 @@ def table(season: CurrentSeason, kind: KindName, group: str = "calculated",
     # Awards are for the regular season and for players.
     awarded = (award_eligible(season) if award_eligible_only and kind == "players"
                and season.season_type == "Regular Season" else None)
+    conferences = known(season, "standings", "TEAMID", "CONFERENCE") if conference else {}
+    by_age = kind == "players" and (min_age, max_age) != (None, None)
+    ages = known(season, "player_base", "PLAYER_ID", "AGE") if by_age else {}
+
+    def right_age(age):
+        return age is not None and (min_age is None or age >= min_age) and (max_age is None or age <= max_age)
 
     def keep(r):
         b = base.get(r[k.id], {})
         return ((team_id is None or (b or r).get("TEAM_ID") == team_id)
                 and (position is None or position in (b.get("POSITION") or "").split("-"))
+                and (not conference or conferences.get((b or r).get("TEAM_ID")) == conference)
+                and (not by_age or right_age(ages.get(r[k.id])))
                 and (b.get("GP") or 0) >= min_games and (b.get("MIN") or 0) >= min_minutes
                 and (awarded is None or r[k.id] in awarded)
                 and (counts is None or counts(r[k.id], sort, r)))

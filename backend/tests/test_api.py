@@ -334,6 +334,39 @@ def test_filters(get):
     assert [r["id"] for r in hustle][:2] == [101, 103]
 
 
+def test_filter_by_conference(get, con):
+    edit(con, "UPDATE standings SET CONFERENCE = 'East' WHERE TEAMID = 2")
+    assert {r["team"] for r in get("/players", conference="East")["rows"]} == {"T2"}
+    assert {r["team"] for r in get("/players", conference="West")["rows"]} == {"T1", "T3"}  # team 4 is in neither
+    assert [r["id"] for r in get("/teams", conference="East")["rows"]] == [2]
+    assert get("/players", conference="East", team_id=1)["rows"] == []
+    assert {r["id"] for r in get("/players", conference="East", position="C")["rows"]} == {206, 207, 208}
+    # Also in tables that have another team, and compared with the whole league.
+    assert get("/players", group="hustle", conference="East")["rows"] == []
+    everyone = {r["id"]: r["percentiles"] for r in get("/players", percentiles=True)["rows"]}
+    assert all(r["percentiles"] == everyone[r["id"]]
+               for r in get("/players", percentiles=True, conference="East")["rows"])
+    get("/players", 422, conference="North")
+
+
+def test_filter_by_age(get, con):
+    get("/players", 422, min_age=20)  # nobody's age is known
+    save(con, "player_base", [{"PLAYER_ID": p, "PLAYER_NAME": "x", "AGE": age}
+                              for p, age in ((101, 19.0), (102, 24.0), (103, 25.0), (104, None), (201, 38.0))])
+
+    def ids(**params):
+        return {r["id"] for r in get("/players", **params)["rows"]}
+    assert ids(min_age=24) == {102, 103, 201}
+    assert ids(max_age=24) == {101, 102}
+    assert ids(min_age=24, max_age=25) == {102, 103}
+    assert ids(min_age=24, team_id=2) == {201}
+    assert ids(min_age=30, max_age=20) == set()
+    assert {105, 104} <= ids()  # an unknown age only matters when it is asked for
+    assert ids(group="hustle", min_age=25) == {103}
+    assert len(get("/teams", min_age=30)["rows"]) == 4
+    get("/players", 422, min_age=-1)
+
+
 def test_only_players_who_can_win_awards(get, con):
     everyone = {r["id"] for r in get("/players")["rows"]}
     edit(con, "UPDATE player_games SET MIN = 30")

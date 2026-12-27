@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
+import { AgeChoice } from "../components/AgeChoice"
 import { AwardsToggle } from "../components/AwardsToggle"
 import { Choices } from "../components/Choices"
 import { PeriodChoice } from "../components/PeriodChoice"
@@ -7,7 +8,7 @@ import { join, StatsTable } from "../components/StatsTable"
 import { NameLink } from "../components/Names"
 import { TeamMark } from "../components/TeamMark"
 import { ReadMore } from "../components/Tier"
-import { useApi, useApiAll, type Kind, type Table } from "../lib/api"
+import { useApi, useApiAll, type Kind, type StandingRow, type Table } from "../lib/api"
 import { useAddress } from "../lib/address"
 import { usePeriod, withColumns } from "../lib/period"
 import { RATING } from "../lib/tiers"
@@ -22,6 +23,7 @@ export function StatsPage({ kind }: { kind: Kind }) {
   const [params, set] = useAddress((p) => setName(p.get("q") ?? ""))
   const [name, setName] = useState(params.get("q") ?? "")
   const [numbers, setNumbers] = useState(false)
+  const [open, setOpen] = useState(false) // only small screens hide the filters
 
   // Everything that changes the table is in the address, so a view can be shared.
   const chosen = CATEGORIES[kind].find((c) => c.id === params.get("view")) ?? CATEGORIES[kind][0]
@@ -29,7 +31,17 @@ export function StatsPage({ kind }: { kind: Kind }) {
   const category = useMemo(() => (complete ? chosen : withColumns(chosen, (c) => period.has(kind, c))), [chosen, kind, complete, last10])
   const rated = period.has(kind, columnFor(kind, "overview", RATING))
   const mode = MODES_FOR[kind].find((m) => m === params.get("mode")) ?? "game"
-  const team = params.get("team") ?? "", position = params.get("position") ?? "", everyone = params.get("all") === "1", canAward = isPlayers && (complete || last10), awards = canAward && params.get("awards") === "1"
+  const team = params.get("team") ?? "", position = params.get("position") ?? "", everyone = params.get("all") === "1"
+  // These need the game logs, standings and ages, which only this season has.
+  const thisSeason = isPlayers && (complete || last10), awards = thisSeason && params.get("awards") === "1"
+  const standings = useApi<{ rows: StandingRow[] }>(thisSeason ? (last10 ? "/standings" : period.path("/standings")) : null)
+  const conferenceOf = new Map(standings.data?.rows.map((t) => [String(t.id), t.conference]))
+  const hasConferences = thisSeason && !standings.error && (!standings.data || conferenceOf.size > 0)
+  const wanted = hasConferences && /^(East|West)$/.test(params.get("conference") ?? "") ? params.get("conference")! : ""
+  // An address can have a team and the other conference. The team says more, so it wins.
+  const conference = conferenceOf.has(team) && conferenceOf.get(team) !== wanted ? "" : wanted
+  const [youngest, oldest] = ["youngest", "oldest"].map((k) => (thisSeason && /^[1-9]\d$/.test(params.get(k) ?? "") ? params.get(k)! : ""))
+  const active = [team, position, conference, youngest || oldest, awards, everyone].filter(Boolean).length
   const sorted = columnsOf(category).find((c) => c.stat === params.get("sort")) ?? columnsOf(category).find((c) => c.stat === category.sort)
     ?? columnsOf(category).find((c) => c.stat === "PTS") ?? columnsOf(category)[0]
   const order = params.get("order")
@@ -45,7 +57,10 @@ export function StatsPage({ kind }: { kind: Kind }) {
   if (awards) filters.set("award_eligible_only", "true")
   if (/^\d+$/.test(team)) filters.set("team_id", team)
   if (/^[GFC]$/.test(position)) filters.set("position", position)
-  const needed: Record<string, string[]> = groupsNeeded(category, mode)
+  if (conference) filters.set("conference", conference)
+  if (youngest) filters.set("min_age", youngest)
+  if (oldest) filters.set("max_age", oldest)
+  const needed: Record<string, string[]> = groupsNeeded(columnsOf(category), mode)
   const { data, error, loading, retry } = useApiAll<Table>(
     // "calculated" comes first, because it decides who is in the table.
     Object.entries({ calculated: [], ...needed }).map(([group, columns]) => {
@@ -105,24 +120,29 @@ export function StatsPage({ kind }: { kind: Kind }) {
           placeholder={isPlayers ? "Search player" : "Search team"} aria-label={isPlayers ? "Search player" : "Search team"} />
         <Choices<Mode> label="Box score numbers" options={MODES_FOR[kind].map((m) => [m, MODES[m].label])} value={mode}
           onChange={(m) => set({ mode: m === "game" ? null : m })} />
-        {isPlayers && <>
+        {isPlayers && <button className="control sm:hidden" aria-expanded={open} aria-controls="filters" onClick={() => setOpen(!open)}>Filters{active > 0 && ` (${active})`}</button>}
+        {isPlayers && <div id="filters" className={`flex flex-wrap items-center gap-2 sm:contents ${open ? "" : "max-sm:hidden"}`}>
           <Choices label="Position" options={[["", "All"], ["G", "G"], ["F", "F"], ["C", "C"]]} value={position}
             onChange={(p) => set({ position: p || null })} />
+          {hasConferences && <Choices label="Conference" options={[["", "All"], ["East", "East"], ["West", "West"]]} value={conference}
+            onChange={(c) => set({ conference: c || null, ...(c && conferenceOf.has(team) && conferenceOf.get(team) !== c && { team: null }) })} />}
           <select className="control" aria-label="Team" value={team} onChange={(e) => set({ team: e.target.value || null })}>
             <option value="">All teams</option>
             {team && teams.data?.rows.every((t) => String(t.id) !== team) && <option value={team}>Unknown team</option>}
-            {teams.data?.rows.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            {teams.data?.rows.filter((t) => !conference || !conferenceOf.size || conferenceOf.get(String(t.id)) === conference).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
+          {thisSeason && <AgeChoice youngest={youngest} oldest={oldest} set={set} />}
           <label className="flex items-center gap-2 px-1" title="Regulars average at least 10 minutes per team game. Only they get percentiles.">
             <input type="checkbox" className="size-4 accent-(--accent)" checked={!everyone} onChange={(e) => set({ all: e.target.checked ? null : "1" })} />
             Regulars only
           </label>
-          {canAward && <AwardsToggle on={awards} change={(value) => set({ awards: value })} />}
-        </>}
+          {thisSeason && <AwardsToggle on={awards} change={(value) => set({ awards: value })} />}
+        </div>}
         <label className="flex items-center gap-2 px-1">
           <input type="checkbox" className="size-4 accent-(--accent)" checked={numbers} onChange={(e) => setNumbers(e.target.checked)} />
           Show percentiles
         </label>
+        {isPlayers && active > 0 && <button className="px-1 text-soft underline hover:text-ink" onClick={() => set(NO_FILTERS)}>Clear filters</button>}
       </div>
       {error ? <Failed error={error} retry={retry} missing={period.missing("There are no stats for this part of the season yet.")} />
         : !data || (loading && !rows.length && !name) ? <Loading />
@@ -137,4 +157,5 @@ export function StatsPage({ kind }: { kind: Kind }) {
   )
 }
 
+const NO_FILTERS = Object.fromEntries(["team", "position", "conference", "youngest", "oldest", "awards", "all"].map((k) => [k, null]))
 const plain = (text: string) => text.toLowerCase().normalize("NFKD").replace(/đ/g, "d").replace(/[^a-z0-9 ]/g, "")

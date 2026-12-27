@@ -229,3 +229,66 @@ it.each([["/players", "Search player"], ["/teams", "Search team"]])("has a field
   open(page)
   expect((await screen.findByLabelText<HTMLInputElement>(text)).placeholder).toBe(text)
 })
+
+const conference = (name: string) => within(screen.getByRole("group", { name: "Conference" })).getByRole("button", { name })
+const teams = () => within(screen.getByRole("combobox", { name: "Team" })).getAllByRole("option").map((o) => o.textContent)
+
+it("filters by conference and age, keeps both in the address, and clears them", async () => {
+  open("/players")
+  await waitFor(() => expect(names()).toHaveLength(2))
+  await userEvent.click(conference("East"))
+  await waitFor(() => expect(names()).toEqual(["Ann Čapek"]))
+  await userEvent.selectOptions(screen.getByRole("combobox", { name: "Youngest" }), "26")
+  await screen.findByText(/Nobody matches these filters/)
+  expect(address).toBe("/players?conference=East&youngest=26")
+  await userEvent.click(screen.getByRole("tab", { name: "Scoring" }))
+  expect(address).toBe("/players?conference=East&youngest=26&view=scoring")
+  await userEvent.click(conference("West"))
+  await waitFor(() => expect(names()).toEqual(["Bo Berg"]))
+  await userEvent.click(screen.getByRole("button", { name: "Clear filters" }))
+  await waitFor(() => expect(names()).toHaveLength(2))
+  expect(address).toBe("/players?view=scoring")
+  expect(screen.queryByRole("button", { name: "Clear filters" })).toBeNull()
+})
+
+it("offers only ages that fit together", async () => {
+  open("/players?youngest=30")
+  await waitFor(() => expect(names()).toEqual(["Bo Berg"]))
+  const oldest = within(screen.getByRole("combobox", { name: "Oldest" }))
+  expect(oldest.getByRole<HTMLOptionElement>("option", { name: "29" }).disabled).toBe(true)
+  expect(oldest.getByRole<HTMLOptionElement>("option", { name: "30" }).disabled).toBe(false)
+})
+
+it("lists the teams of the chosen conference, and lets go of a team from the other", async () => {
+  open("/players?team=1")
+  await waitFor(() => expect(teams()).toEqual(["All teams", "Team 1", "Team 2"]))
+  await userEvent.click(conference("East"))
+  await waitFor(() => expect(teams()).toEqual(["All teams", "Team 1"]))
+  expect(address).toBe("/players?team=1&conference=East")
+  await userEvent.click(conference("West"))
+  expect(address).toBe("/players?conference=West")
+  await waitFor(() => expect(names()).toEqual(["Bo Berg"]))
+})
+
+it("follows the team when an address has a team and the other conference", async () => {
+  open("/players?team=1&conference=West")
+  await waitFor(() => expect(names()).toEqual(["Ann Čapek"]))
+  expect(conference("All").getAttribute("aria-pressed")).toBe("true")
+})
+
+it("has conferences and ages only where they are known", async () => {
+  open("/players?season=2025-26&conference=East&youngest=30")
+  await waitFor(() => expect(names()).toEqual(["Old Timer"]))
+  expect(screen.queryByRole("group", { name: "Conference" }) ?? screen.queryByRole("group", { name: "Age" })).toBeNull()
+  expect(fake.asked.filter((u) => /conference=|min_age/.test(u))).toEqual([])
+})
+
+it("has them for the last ten games too, but not for teams", async () => {
+  open("/players?season=last-10&oldest=30")
+  await waitFor(() => expect(names()).toEqual(["Ann Čapek"]))
+  expect(conference("East")).toBeTruthy()
+  expect(fake.asked.some((u) => u.includes("last_10=true") && u.includes("max_age=30"))).toBe(true)
+  await userEvent.click(screen.getByRole("link", { name: "Teams" }))
+  await waitFor(() => expect(names()).toEqual(["Team 1"]))
+  expect(screen.queryByRole("group", { name: "Age" })).toBeNull()
+})
