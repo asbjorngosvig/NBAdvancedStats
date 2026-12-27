@@ -98,7 +98,7 @@ function BoxScore({ side, other }: { side: GameSide; other: GameSide }) {
       <SmallTable pin label={`Box score of ${name}`} head={[["Player", ""], ["MIN", "Minutes on the court"], ...COUNTS.map((c): [string, string] => [c, titleOf("players", c)]),
         ...SHOTS.map(([label, , , title]): [string, string] => [label, title]), ["OREB", titleOf("players", "OREB")], ["DREB", titleOf("players", "DREB")], ["PF", "Personal fouls"],
         ["TS%", titleOf("players", "TS_PCT")], ["USG%", titleOf("players", "USG_PCT")], ["+/−", "Points the team won or lost by with the player on the court"]]}
-        rows={[...side.players.map((p) => ({ key: p.id, cells: [<NameLink kind="players" id={p.id} className="font-semibold">{p.name}</NameLink>, format(p.stats.MIN, "whole"), ...cells(p.stats, p.stats.PLUS_MINUS)] })),
+        rows={[...side.players.map((p) => ({ key: p.id, cells: [<NameLink kind="players" id={p.id} className="font-bold">{p.name}</NameLink>, format(p.stats.MIN, "whole"), ...cells(p.stats, p.stats.PLUS_MINUS)] })),
           ...(side.stats ? [{ key: "team", cells: [<strong className="font-extrabold">Team</strong>, "", ...cells(side.stats, side.score == null || other.score == null ? null : side.score - other.score)] }] : [])]} />
     </Panel>
   )
