@@ -4,7 +4,7 @@ import { format, placeOf } from "../lib/format"
 import { titleOf } from "../lib/stats"
 import { Panel, PanelFailed } from "./Page"
 import { SmallTable } from "./SmallTable"
-import { Matchup, NameLink } from "./Names"
+import { GameLink, Matchup, NameLink } from "./Names"
 import { Rated } from "./Tier"
 
 export type GameRow = { GAME_ID: string; GAME_DATE: string; START_UTC: string | null; MATCHUP: string; WL: string | null } & Record<string, number | string | null>
@@ -31,7 +31,7 @@ export function GameLog({ rows, kind }: { rows: GameRow[]; kind: Kind }) {
         ["FG", "Shots made and taken, twos and threes"], ["3P", "Threes made and taken"], ["FT", "Free throws made and taken"],
         ["+/−", kind === "players" ? "Points the team won or lost by with the player on the court" : "Points won or lost by"]]}
         rows={rows.map((r) => ({ key: `${r.GAME_ID}`, cells: [
-          <span className="whitespace-nowrap">{showDay(localDay(r.START_UTC, r.GAME_DATE), { month: "short", day: "numeric" })}</span>, <Matchup text={r.MATCHUP} />,
+          <GameLink id={r.GAME_ID} className="whitespace-nowrap">{showDay(localDay(r.START_UTC, r.GAME_DATE), { month: "short", day: "numeric" })}</GameLink>, <Matchup text={r.MATCHUP} />,
           <span className={`font-bold ${r.WL === "W" ? "text-good" : r.WL === "L" ? "text-bad" : ""}`}>{r.WL}</span>,
           ...(kind === "players" ? [whole(r, "MIN")] : []),
           <strong>{whole(r, "PTS")}</strong>, whole(r, "REB"), whole(r, "AST"), whole(r, "STL"), whole(r, "BLK"), whole(r, "TOV"),

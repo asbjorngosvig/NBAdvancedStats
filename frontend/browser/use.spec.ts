@@ -16,12 +16,12 @@ for (const pause of [0, 30, 60, 100, 150, 250]) {
 
 test("search leads to a player, and back keeps the filter of the table", async ({ page }) => {
   await page.goto("/players")
-  await page.getByLabel("Filter by name").fill("capek")
+  await page.getByLabel("Search player", { exact: true }).fill("capek")
   await expect(page).toHaveURL(/q=capek/)
   await page.getByRole("link", { name: /Čapek/ }).last().click()
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Čapek")
   await page.goBack()
-  await expect(page.getByLabel("Filter by name")).toHaveValue("capek")
+  await expect(page.getByLabel("Search player", { exact: true })).toHaveValue("capek")
   await page.keyboard.press("Control+k")
   await page.keyboard.type("bartolomew") // a letter is missing
   await expect(page.getByRole("option").first()).toContainText("Bartholomew")

@@ -22,7 +22,7 @@ it("has a box for every game of the day, with the visiting team first and an arr
   shows(addDays(today, -1))
   await waitFor(() => expect(boxes()).toEqual(["Final/OTT299T1101"]))
   const link = gamesBar().getByRole("link", { name: "T2 99 Final/OT 101 T1" })
-  expect(link.getAttribute("href")).toBe(`/schedule?day=${addDays(today, -1)}`)
+  expect(link.getAttribute("href")).toBe(`/games/g-${addDays(today, -1)}`)
   expect(["T2", "T1"].map((name) => gamesBar().getByRole("link", { name }).getAttribute("href"))).toEqual(["/teams/2", "/teams/1"])
   expect(["101", "99"].map((score) => gamesBar().getByText(score).className.includes("font-bold"))).toEqual([true, false])
   await press("Day after")

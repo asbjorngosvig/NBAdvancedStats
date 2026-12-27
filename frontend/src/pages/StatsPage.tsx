@@ -80,7 +80,7 @@ export function StatsPage({ kind }: { kind: Kind }) {
             <span className="caps block">{sorted.plain ? (sorting[0].desc ? "Highest" : "Lowest") : sorting[0].desc === !sorted.low ? "Best in" : "Last in"} {sorted.label}</span>
             <span className="mt-1 flex items-center gap-2.5">
               <TeamMark team={first.team} id={kind === "teams" ? first.id : first.team_id} />
-              <NameLink row kind={kind} id={first.id} className="font-semibold">{first.name}</NameLink>
+              <NameLink row kind={kind} id={first.id} className="font-bold">{first.name}</NameLink>
               <strong className="text-[22px] leading-none tabular-nums">{format(first[statName(sorted, mode)], formatOf(sorted, mode))}{unit(sorted.format)}</strong>
             </span>
           </div>
@@ -93,7 +93,7 @@ export function StatsPage({ kind }: { kind: Kind }) {
       <div className="panel overflow-hidden">
       <div className="flex flex-wrap items-center gap-2 border-b border-line p-3">
         <input className="control w-44 placeholder:text-soft" type="search" value={name} onChange={(e) => setName(e.target.value)}
-          placeholder={isPlayers ? "Filter by name" : "Filter by team"} aria-label={isPlayers ? "Filter by name" : "Filter by team"} />
+          placeholder={isPlayers ? "Search player" : "Search team"} aria-label={isPlayers ? "Search player" : "Search team"} />
         <Choices<Mode> label="Box score numbers" options={MODES_FOR[kind].map((m) => [m, MODES[m].label])} value={mode}
           onChange={(m) => set({ mode: m === "game" ? null : m })} />
         {isPlayers && <>

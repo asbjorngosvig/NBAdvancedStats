@@ -3,7 +3,7 @@ import { act, cleanup, configure, render, screen, within } from "@testing-librar
 import { MemoryRouter, useLocation, useNavigate } from "react-router"
 import { afterEach, beforeAll, beforeEach, vi } from "vitest"
 import { App } from "../App"
-import { clearAnswers, type Game } from "../lib/api"
+import { clearAnswers, type Game, type GameDetails, type GameSide } from "../lib/api"
 import { addDays, visitorDay } from "../lib/dates"
 
 export const today = visitorDay()
@@ -18,6 +18,13 @@ export const GAMES = [
     away: { ...side(2, 99), top_scorers: [{ id: 12, name: "Bo Berg", points: 24 }, { id: 13, name: "Cy Young", points: 24 }] } }),
   game(addDays(today, 2)),
 ]
+const LINE = { MIN: 30, REB: 9, OREB: 2, DREB: 7, AST: 4, STL: 1, BLK: 0, TOV: 3, PF: 2, FGM: 10, FGA: 20, FG3M: 3, FG3A: 8, FTM: 0, FTA: 0, FG_PCT: 0.5, FT_PCT: null, TS_PCT: 0.55 }
+const playedSide = (id: number, score: number, periods: number[], who: [id: number, name: string, points: number, plusMinus: number][], stats: object = {}): GameSide => ({
+  ...side(id, score), record: { wins: 4, losses: id }, periods, stats: { ...LINE, PTS: score, MIN: 265, PACE: 98, ORTG: score + 5, ...stats },
+  players: who.map(([player, name, PTS, PLUS_MINUS]) => ({ id: player, name, stats: { ...LINE, PTS, PLUS_MINUS, USG_PCT: 25.5 } })) })
+/** The page of the finished game in GAMES. */
+export const PLAYED: GameDetails = { ...GAMES[0], season: "2026-27",
+  away: playedSide(2, 99, [20, 20, 25, 25, 9], [[12, "Bo Berg", 24, -2]], { TOV: 12, FG_PCT: 0.45 }), home: playedSide(1, 101, [30, 20, 20, 20, 11], [[11, "Ann Čapek", 31, 6]], { TOV: 9 }) }
 export const stat = (value: number, percentile: number | null) => ({ value, rank: percentile == null ? null : 1, of: 30, percentile })
 export const PLAYERS = [
   { id: 11, name: "Ann Čapek", team_id: 1, team: "T1", position: "G", PTS_PG: 20, PTS_PER36: 21, TOV_PG: 3, PTS: 917, BPM: 5, RATING: 91.6, OFFENSE_RATING: 95, DEFENSE_RATING: 83.7, GP: 30, FG3_PCT: 0.4, percentiles: { PTS_PG: 100, TOV_PG: 0, BPM: 98, GP: 60, FG3_PCT: 70, RATING: 98, OFFENSE_RATING: 97, DEFENSE_RATING: 90 } },
@@ -28,11 +35,13 @@ const EXTRA = [{ id: 12, name: "Bo Berg", team_id: 2, team: "T2", PASSES_MADE: 5
 export const fake = {
   asked: [] as string[], down: false, extraGames: [] as Game[], noGames: false, ranks: [1],
   broken: /^$/, // addresses that fail
+  game: null as GameDetails | null, noScores: false, // games that are in the log but not in the schedule yet
 }
 
 function answer(url: string): unknown {
   const { pathname: path, searchParams: q } = new URL(url, "http://site")
   const season = { season: "2026-27", season_type: "Regular Season" }
+  if (path === `/api/games/${fake.game?.id}`) return fake.game
   switch (path) {
     case "/api/schedule": {
       const rows = [...(fake.noGames ? [] : GAMES), ...fake.extraGames].filter((g) => g.date >= q.get("start")! && g.date <= q.get("end")! && (!q.get("status") || g.status === q.get("status")))
@@ -61,8 +70,8 @@ function answer(url: string): unknown {
     case "/api/teams/1": return { ...side(1), standing: { conference: "East", division: "Atlantic", conference_rank: 2, record: "9-6", home: "5-2", road: "4-4", last_10: "6-4", streak: "W 2" },
       stats: { W: stat(9, 80), NETRTG: stat(4.2, 80) } }
     case "/api/players/11/games": case "/api/teams/1/games": return { rows: [
-      { GAME_ID: "2", GAME_DATE: "2026-12-23", START_UTC: "2026-12-23T17:00:00Z", MATCHUP: "T1 vs. T2", WL: "W", PTS: 31, MIN: 30, FGM: 10, FGA: 20, PLUS_MINUS: 12 },
-      { GAME_ID: "1", GAME_DATE: "2026-12-21", START_UTC: null, MATCHUP: "T1 @ T3", WL: "L", PTS: 10, MIN: 30, FGM: 4, FGA: 20, PLUS_MINUS: -8 }] }
+      { GAME_ID: "2", GAME_DATE: "2026-12-23", START_UTC: "2026-12-23T17:00:00Z", MATCHUP: "T1 vs. T2", WL: "W", TEAM_SCORE: 113, OPP_SCORE: 104, PTS: 31, MIN: 30, FGM: 10, FGA: 20, PLUS_MINUS: 12 },
+      { GAME_ID: "1", GAME_DATE: "2026-12-21", START_UTC: null, MATCHUP: "T1 @ T3", WL: "L", TEAM_SCORE: 90, OPP_SCORE: 98, PTS: 10, MIN: 30, FGM: 4, FGA: 20, PLUS_MINUS: -8 }].map((r) => fake.noScores ? { ...r, TEAM_SCORE: null, OPP_SCORE: null } : r) }
     case "/api/players/11/play-types": case "/api/teams/1/play-types": return { rows: [
       { PLAY_TYPE: "PRBallHandler", TYPE_GROUPING: "offensive", TEAM_ID: 1, PERCENTILE: 0.9, POSS: 5, POSS_PCT: 0.4, PPP: 1.02, EFG_PCT: 0.5, RANK: 21, OF: 213 },
       { PLAY_TYPE: "Postup", TYPE_GROUPING: "defensive", TEAM_ID: 1, PERCENTILE: 0.1, POSS: 5, POSS_PCT: 0.4, PPP: 0.9, EFG_PCT: 0.5 }] }
@@ -98,7 +107,7 @@ beforeAll(() => import("../pages/PlayerPage"), 60_000)
 
 beforeEach(() => {
   clearAnswers()
-  Object.assign(fake, { asked: [], down: false, extraGames: [], noGames: false, ranks: [1], broken: /^$/ })
+  Object.assign(fake, { asked: [], down: false, extraGames: [], noGames: false, ranks: [1], broken: /^$/, game: PLAYED, noScores: false })
   window.scrollTo = () => {}
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
   vi.stubGlobal("fetch", async (url: string) => {

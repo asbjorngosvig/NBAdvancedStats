@@ -279,6 +279,15 @@ it.each([
   for (const [name, to] of links) expect(await leadsTo(name)).toEqual([to])
 })
 
+it.each(["/", "/players", "/leaders/players", "/compare/players?ids=11,12", "/teams/1", `/schedule?day=${addDays(today, -1)}`, `/games/g-${addDays(today, -1)}`])("writes the names of players in bold on %s", async (page) => {
+  open(page)
+  await screen.findAllByRole("link", { name: /Čapek/ })
+  const players = screen.getAllByRole("link").filter((l) => /^\/players\/\d+$/.test(l.getAttribute("href")!) && /[a-z]{2}/.test(l.textContent!))
+  expect(players.length).toBeGreaterThan(0)
+  for (const link of players) expect(link.className.split(" "), link.textContent!).toContain("font-bold")
+  expect(players.filter((l) => /font-(medium|normal|semibold)/.test(l.className))).toEqual([])
+})
+
 it("shows a team that is not known as plain text", async () => {
   open("/players/11")
   const log = within(await screen.findByRole("region", { name: "Game log" }))
@@ -316,7 +325,7 @@ it("shows a finished game on one line with who scored the most for both teams", 
   open(`/schedule?day=${addDays(today, -1)}`)
   const [finished, next] = await screen.findAllByRole("article")
   expect(finished.textContent).toMatch(/^Final\/OTT2Team 299–101T1Team 1/)
-  const tops = within(finished).getAllByTitle(/^Most points/).map((e) => e.textContent)
+  const tops = within(finished).getAllByTitle(/^Most points/).map((e) => e.parentElement!.textContent)
   expect(tops).toEqual(["T2Bo Berg, Cy Young24 pts", "T1Ann Čapek31 pts"])
   expect(within(finished).getAllByTitle(/^Most points/)[0].title).toMatch(/: Bo Berg, Cy Young$/) // when there is no room for both
   expect(within(finished).getByRole("link", { name: "Ann Čapek" }).getAttribute("href")).toBe("/players/11")
@@ -345,11 +354,19 @@ it("splits the name of a team in city and nickname", () => {
     .toEqual([["Portland", "Trail Blazers"], ["Golden State", "Warriors"], ["", "Heat"], ["", ""]])
 })
 
-it("shows the last games of a team in short, with the winner's points first", async () => {
-  open("/teams/1")
+it.each(["/teams/1", "/players/11"])("shows the last games in short on %s, with the winner's points first", async (page) => {
+  open(page)
   const lines = within(await screen.findByRole("region", { name: "Recent games" })).getAllByRole("listitem")
-  expect(lines.map((l) => [...l.children].map((c) => c.textContent).join(" "))).toEqual(["vs T2 W 31-19", "@ T3 L 18-10"])
+  expect(lines.map((l) => [...l.children].map((c) => c.textContent).join(" "))).toEqual(["vs T2 W 113-104", "@ T3 L 98-90"])
   await waitFor(() => expect(within(lines[0]).getByRole("link", { name: "T2" }).getAttribute("href")).toBe("/teams/2"))
+})
+
+it.each(["/teams/1", "/players/11"])("gives the numbers on %s the whole width while no score is known", async (page) => {
+  fake.noScores = true
+  open(page)
+  await screen.findByRole("region", { name: "Game log" })
+  expect(screen.queryByRole("region", { name: "Recent games" })).toBeNull()
+  expect(document.querySelector('[class*="232px"]')).toBeNull()
 })
 
 it("shows more of the schedule with a button, skips days without games, and stops at the last game", async () => {
@@ -365,4 +382,11 @@ it("shows more of the schedule with a button, skips days without games, and stop
   await userEvent.click(button)
   await waitFor(() => expect(day(27)).toBeTruthy())
   await waitFor(() => expect(screen.queryByRole("button", { name: "Show more games" })).toBeNull())
+})
+
+it("has an address to write to at the bottom of the page", async () => {
+  open("/ratings")
+  const footer = within(await screen.findByRole("contentinfo"))
+  expect(footer.getByRole("link", { name: "asbjorngosvig.dev@gmail.com" }).getAttribute("href")).toBe("mailto:asbjorngosvig.dev@gmail.com")
+  expect(footer.queryByText(/Statistics come from/)).toBeNull()
 })

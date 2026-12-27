@@ -1,13 +1,13 @@
-import { Fragment, type ReactNode } from "react"
+import { Fragment } from "react"
 import { useParams } from "react-router"
 import { Failed, Loading, Panel, PanelFailed, usePageTitle } from "../components/Page"
 import { Headline, ProfilePanel } from "../components/Profile"
 import { GameLog, OnOff, PlayTypes, ShotZones, type GameRow } from "../components/Sections"
 import { gameState } from "../components/GamesBar"
-import { NameLink } from "../components/Names"
+import { GameLink, NameLink } from "../components/Names"
 import { NextGame, useNextGames } from "../components/NextGame"
 import { RecentGames } from "../components/RecentGames"
-import { SectionBar } from "../components/SectionBar"
+import { Section, SectionBar } from "../components/SectionBar"
 import { SmallTable } from "../components/SmallTable"
 import { TeamCard } from "../components/TeamCard"
 import { TeamMark } from "../components/TeamMark"
@@ -28,7 +28,7 @@ function Roster({ id }: { id: number }) {
     <Panel title="Roster" className="mb-4">
       <SmallTable label="Roster" head={[["Player", ""], ...ROSTER.map(([c, label]): [string, string] => [label, titleOf("players", c === "MIN_PG" ? c : c.replace("_PG", ""))])]} rows={data.rows.map((r) => ({
         key: r.id,
-        cells: [<><NameLink kind="players" id={r.id} className="font-semibold">{r.name}</NameLink> <span className="font-normal text-soft">{r.position}</span></>,
+        cells: [<><NameLink kind="players" id={r.id}>{r.name}</NameLink> <span className="font-normal text-soft">{r.position}</span></>,
           ...ROSTER.map(([c, , as]) => c === "GP" || c === "MIN_PG" ? format(r[c], as)
             : <Rated percentile={r.percentiles?.[c]}>{format(r[c], as)}</Rated>)],
       }))} />
@@ -37,9 +37,6 @@ function Roster({ id }: { id: number }) {
 }
 
 const upcoming = (g: Game) => g.status === "scheduled" && (!g.start || Date.parse(g.start) > Date.now())
-
-/** A part of the page that the bar can scroll to, below the bar itself. */
-const Section = ({ id, children }: { id: string; children: ReactNode }) => <div id={id} tabIndex={-1} className="scroll-mt-15 outline-none">{children}</div>
 
 function Upcoming({ id }: { id: number }) {
   const { games: left } = useNextGames(id) // the next game above this says when they cannot be loaded
@@ -50,7 +47,7 @@ function Upcoming({ id }: { id: number }) {
     <Panel title="Schedule" className="mb-4">
       <SmallTable label="Schedule" head={[["Day", "In your own time zone"], ["Opponent", "Home games are written with vs., away games with at"], ["Record", "Games the opponent has won and lost"], ["Start", "In your own time zone"]]} rows={games.map((g) => {
         const home = g.home.id === id, other = home ? g.away : g.home
-        return { key: g.id, cells: [showDay(g.date, { weekday: "short", month: "short", day: "numeric" }),
+        return { key: g.id, cells: [<GameLink id={g.id}>{showDay(g.date, { weekday: "short", month: "short", day: "numeric" })}</GameLink>,
           <span>{home || g.neutral ? "vs." : "at"}{" "}<TeamMark className="ml-1.5" team={other.team} id={other.id} /></span>,
           other.wins == null ? "–" : `${other.wins}-${other.losses}`, upcoming(g) ? showTime(g.start) : gameState(g)] }
       })} />
@@ -91,11 +88,10 @@ export function TeamPage() {
     <>
       <TeamCard team={team} />
       <SectionBar key={team.id} names={["Stats", "Schedule", "Roster", "Game log"]} />
-      <div className={games.data?.rows.length ? "lg:grid lg:grid-cols-[232px_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-4" : ""}>
+      <RecentGames rows={games.data?.rows}>
         <Headline stats={team.stats} />
         <NextGame team={team.id} />
-        <RecentGames rows={games.data?.rows} />
-      </div>
+      </RecentGames>
       <Section id="stats"><ProfilePanel kind="teams" stats={team.stats} /></Section>
       <Section id="schedule"><Upcoming id={team.id} /></Section>
       <Section id="roster"><Roster id={team.id} /></Section>

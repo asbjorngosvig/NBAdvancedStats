@@ -20,8 +20,9 @@ class Source:
 
 @pytest.fixture
 def run(monkeypatch, tmp_path):
-    Source.seasons, Source.error, Source.finished = [], None, True
+    Source.seasons, Source.quarters, Source.error, Source.finished = [], [], None, True
     monkeypatch.setattr(update, "NbaSource", Source)
+    monkeypatch.setattr(update.periods, "fill", lambda con, source, season, log: Source.quarters.append(season) or 0)
     return lambda *args: update.main(["--db", str(tmp_path / "t.sqlite"), "--season", "2026-27", *args])
 
 
@@ -72,6 +73,17 @@ def test_schedule_comes_last(run, monkeypatch):
     monkeypatch.setattr(update, "update_schedule", lambda *args: order.append("schedule") or 0)
     assert run("--season-type", "PlayIn", "--season-type", "Playoffs") == 0
     assert order == ["stats", "stats", "schedule"]
+
+
+def test_quarters_follow_the_schedule_and_can_be_asked_for_alone(run, monkeypatch):
+    monkeypatch.setattr(update, "update", lambda *args: 0)
+    run("--only", "hustle")
+    assert Source.quarters == []
+    run("--only", "game_periods")
+    run()
+    assert Source.quarters == ["2026-27", "2026-27"]
+    monkeypatch.setattr(update.periods, "fill", lambda *args: 1)
+    assert run("--only", "game_periods") == 1
 
 
 def test_failed_schedule_gives_exit_code_1(run, monkeypatch):

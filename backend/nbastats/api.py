@@ -20,7 +20,7 @@ from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
-from . import awards, career, db, nicknames, rating
+from . import awards, career, db, game, nicknames, periods, rating
 from .datasets import SCHEDULE, WHOLE_SEASON, build_catalog
 
 SeasonType = Literal["Regular Season", "PlayIn", "Playoffs"]
@@ -455,6 +455,20 @@ def top_scorers(con: sqlite3.Connection, season: str) -> dict[tuple, list[dict]]
     return dict(best)
 
 
+def scheduled_game(g: dict, best: dict[tuple, list[dict]]) -> dict:
+    """A game of the schedule. `best` is from top_scorers()."""
+    def side(name):
+        return {"id": g[f"{name}_TEAM_ID"], "team": g[f"{name}_TEAM_ABBREVIATION"], "name": g[f"{name}_TEAM_NAME"],
+                "score": g[f"{name}_SCORE"], "wins": g[f"{name}_WINS"], "losses": g[f"{name}_LOSSES"],
+                "top_scorers": best.get((g["GAME_ID"], g[f"{name}_TEAM_ID"]), []) if g["STATUS"] == "final" else []}
+
+    return {"id": g["GAME_ID"], "type": g["GAME_TYPE"], "date": g["GAME_DATE"], "start": g["START_UTC"],
+            "status": g["STATUS"], "status_text": g["STATUS_TEXT"], "label": g["LABEL"], "sub_label": g["SUB_LABEL"],
+            "series": g["SERIES_TEXT"], "if_necessary": bool(g["IF_NECESSARY"]), "arena": g["ARENA"],
+            "city": g["ARENA_CITY"], "neutral": bool(g["NEUTRAL"]), "national_tv": g["NATIONAL_TV"],
+            "home": side("HOME"), "away": side("AWAY")}
+
+
 @app.get("/api/schedule")
 def schedule(database: OpenDatabase,
              season: Annotated[str | None, Query(pattern=r"^\d{4}-\d{2}$", description="Default: the latest")] = None,
@@ -481,24 +495,62 @@ def schedule(database: OpenDatabase,
     whole = Season(database, found["season"], WHOLE_SEASON)
     best = whole.cached("best", "player_games", lambda: top_scorers(database.con, found["season"]))
 
-    def side(g, name):
-        return {"id": g[f"{name}_TEAM_ID"], "team": g[f"{name}_TEAM_ABBREVIATION"], "name": g[f"{name}_TEAM_NAME"],
-                "score": g[f"{name}_SCORE"], "wins": g[f"{name}_WINS"], "losses": g[f"{name}_LOSSES"],
-                "top_scorers": best.get((g["GAME_ID"], g[f"{name}_TEAM_ID"]), []) if g["STATUS"] == "final" else []}
-
     rows = [g for g in whole.table(SCHEDULE.table)
             if (not start or g["GAME_DATE"] >= start.isoformat()) and (not end or g["GAME_DATE"] <= end.isoformat())
             and (team_id is None or team_id in (g["HOME_TEAM_ID"], g["AWAY_TEAM_ID"]))
             and status in (None, g["STATUS"])]
     # Games without a time come last on their day.
     rows.sort(key=lambda g: (g["GAME_DATE"], g["START_UTC"] or "9", g["GAME_ID"]), reverse=order == "desc")
-    return JSONResponse({
-        "season": found["season"], "updated_at": found["updated_at"], "total": len(rows), "rows": [{
-            "id": g["GAME_ID"], "type": g["GAME_TYPE"], "date": g["GAME_DATE"], "start": g["START_UTC"],
-            "status": g["STATUS"], "status_text": g["STATUS_TEXT"], "label": g["LABEL"], "sub_label": g["SUB_LABEL"],
-            "series": g["SERIES_TEXT"], "if_necessary": bool(g["IF_NECESSARY"]), "arena": g["ARENA"],
-            "city": g["ARENA_CITY"], "neutral": bool(g["NEUTRAL"]), "national_tv": g["NATIONAL_TV"],
-            "home": side(g, "HOME"), "away": side(g, "AWAY")} for g in rows[:limit]]})
+    return JSONResponse({"season": found["season"], "updated_at": found["updated_at"], "total": len(rows),
+                         "rows": [scheduled_game(g, best) for g in rows[:limit]]})
+
+
+def record_at(con: sqlite3.Connection, game: dict, side: str) -> dict:
+    """The team's wins and losses at home or away, up to and including this game, like the record beside it."""
+    other = "AWAY" if side == "HOME" else "HOME"
+    row = con.execute(f"""SELECT SUM({side}_SCORE > {other}_SCORE), SUM({side}_SCORE < {other}_SCORE)
+                          FROM {SCHEDULE.table} WHERE SEASON = ? AND GAME_TYPE = ? AND STATUS = 'final'
+                          AND {side}_TEAM_ID = ? AND GAME_DATE <= ? AND NOT NEUTRAL""",
+                      (game["SEASON"], game["GAME_TYPE"], game[f"{side}_TEAM_ID"], game["GAME_DATE"])).fetchone()
+    return {"wins": row[0] or 0, "losses": row[1] or 0}
+
+
+@app.get("/api/games/{id}")
+def game_page(database: OpenDatabase, id: Annotated[str, Path(pattern=r"^[A-Za-z0-9]{1,20}$")]):
+    """One game: the points of every period, and the stats of both teams and everyone who played.
+
+    `periods` is empty until it is downloaded, and so are the stats of games that are not in the game logs,
+    such as preseason games. Players are sorted by minutes.
+    """
+    con = database.con
+    found = (con.execute(f"SELECT * FROM {SCHEDULE.table} WHERE GAME_ID = ?", (id,)).fetchone()
+             if periods.has_table(con, SCHEDULE.table) else None)
+    if not found:
+        raise HTTPException(404, "No such game")
+    g = dict(found)
+
+    def lines(table):
+        if g["STATUS"] != "final" or not periods.has_table(con, table):
+            return []
+        return [dict(r) for r in con.execute(f"SELECT * FROM {table} WHERE SEASON = ? AND GAME_ID = ?",
+                                             (g["SEASON"], id))]
+
+    whole = Season(database, g["SEASON"], WHOLE_SEASON)
+    best = whole.cached("best", "player_games", lambda: top_scorers(con, g["SEASON"]))
+    points = whole.cached("periods", periods.TABLE, lambda: periods.of_season(con, g["SEASON"]))
+    teams, players = {t["TEAM_ID"]: t for t in lines("team_games")}, lines("player_games")
+    result = scheduled_game(g, best)
+    for side, other in (("home", "away"), ("away", "home")):
+        own, against = (teams.get(result[s]["id"]) for s in (side, other))
+        squad = [p for p in players if own and p["TEAM_ID"] == own["TEAM_ID"]]
+        squad.sort(key=lambda p: (-(p["MIN"] or 0), -(p["PTS"] or 0), p["PLAYER_NAME"]))
+        result[side] |= {
+            "record": record_at(con, g, side.upper()),
+            "periods": points.get((id, result[side]["id"]), []) if g["STATUS"] == "final" else [],
+            "stats": game.team_stats(own, against) if own and against else None,
+            "players": [{"id": p["PLAYER_ID"], "name": p["PLAYER_NAME"], "stats": game.player_stats(p, own)}
+                        for p in squad]}
+    return JSONResponse({"season": g["SEASON"], **result})
 
 
 # --- Teams and players ---
@@ -617,11 +669,19 @@ def group_stats(season: CurrentSeason, kind: KindName, id: Id, group: str):
 def games(season: CurrentSeason, kind: KindName, id: Id):
     """The game log, latest game first. WL is empty while a game is being played.
 
-    GAME_DATE is in US Eastern time. START_UTC is the exact start, and empty if the schedule does not have it.
+    GAME_DATE is in US Eastern time. START_UTC is the exact start. TEAM_SCORE and OPP_SCORE are the
+    final score. They are empty if the schedule does not have them.
     """
     schedule = Season(season.database, season.season, WHOLE_SEASON).table(SCHEDULE.table)
-    starts = {g["GAME_ID"]: g["START_UTC"] for g in schedule}
-    rows = [{**r, "START_UTC": starts.get(r["GAME_ID"])}
+    known = {g["GAME_ID"]: g for g in schedule}
+
+    def with_game(r):
+        g = known.get(r["GAME_ID"], {})
+        scores = [g.get("HOME_SCORE"), g.get("AWAY_SCORE")]
+        ours, theirs = scores if g.get("HOME_TEAM_ID") == r["TEAM_ID"] else reversed(scores)
+        return {**r, "START_UTC": g.get("START_UTC"), "TEAM_SCORE": ours, "OPP_SCORE": theirs}
+
+    rows = [with_game(r)
             for r in season.rows(f"{kind.removesuffix('s')}_games", f"AND {KINDS[kind].id} = ?", (id,))]
     return season.answer(rows=sorted(rows, key=lambda r: r["GAME_DATE"], reverse=True))
 

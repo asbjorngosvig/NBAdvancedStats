@@ -19,6 +19,7 @@ version of the website work. It is not online yet.
 - [x] Career averages and career BPM for every player
 - [x] API
 - [x] Website, first version: sortable stats tables, schedule, standings, team and player pages, search
+- [x] A page for each game: score, points per quarter, box scores and team stats
 - [x] Website: leaderboards, and comparison of players or teams
 - [ ] Website: earlier seasons and playoffs
 - [ ] Automatic updates after games
@@ -32,6 +33,7 @@ Later: RAPM, which needs play-by-play data that is not downloaded yet.
 |---|---|---|
 | Standings and game logs | Yes | Game logs |
 | Schedule: dates, times, arenas, national TV, results | Yes | |
+| Points per quarter and overtime | Yes | One request for each day with games |
 | Base, advanced, misc, scoring, defense | Yes | Yes |
 | Four factors and opponent stats | Yes | - |
 | Usage | - | Yes |
@@ -138,6 +140,7 @@ http://localhost:8000/api/docs shows every option and lets you try it out.
 | `/api/status` | Seasons in the database, number of games, last update |
 | `/api/groups` | The groups of stats and the stats in each |
 | `/api/schedule` | Upcoming and played games, by date, team or status, with the top scorers of finished games |
+| `/api/games/{id}` | One game: points per quarter, records, team stats and everyone who played |
 | `/api/standings` | Both conferences |
 | `/api/search?q=jokic` | Teams and players by name, accents optional |
 | `/api/teams`, `/api/players` | Everyone with their stats. Can be sorted and filtered, for tables and leaderboards, with `percentiles=true` for the percentile of every stat, and `award_eligible_only=true` for players on pace for season awards |
@@ -151,7 +154,7 @@ http://localhost:8000/api/docs shows every option and lets you try it out.
 To put another database in place, such as a backup, first stop the API and all jobs. Then delete
 `nba.sqlite-wal` and `nba.sqlite-shm` if they exist, or SQLite may mix them with the new file.
 
-Every address except `/api/status` and `/api/schedule` takes `season` and `season_type`, by
+Every address except `/api/status`, `/api/schedule` and `/api/games/{id}` takes `season` and `season_type`, by
 default the latest regular season. The schedule covers the whole season, starting from today
 unless you ask for other dates. Stats have the same names and units as in the database.
 
@@ -213,14 +216,16 @@ to the API and answer every other unknown address with `index.html`.
 | `/glossary` | Every stat in plain words |
 | `/ratings` | How the ratings and the tiers work |
 | `/standings`, `/schedule` | Both conferences, and a week of games with the top scorers of finished ones and a button for more |
+| `/games/{id}` | One game. Every place that shows a game leads here |
 
 The badge next to a player or team comes from their overall rating: S+ from 97, S from 90, A from 70,
 B from 50, C from 40, D from 30 and F below, so that S is rare and S+ very rare. There is no fixed number of
 places in a tier. The colours of single stats use the same limits on the percentile instead, so S+ is the top
 3%, S the top 10% and so on.
 
-Player and team pages show the next game of the team, with the day, time and channel. Team pages also have the last five
-results, and a bar that scrolls to the stats, schedule, roster and game log.
+Player and team pages show the last five results, and the next game of the team with the day, time and channel. Team pages
+also have a bar that scrolls to the stats, schedule, roster and game log. On the page of a game, pressing a stat in a box
+score sorts the players of that team by it.
 
 The bar at the top has a box for every game of a day, with the score or the start and the records. The arrows go
 a day back or forward, and the day opens a calendar. All days and times are in the visitor's own time zone, also in the game logs. The API has
@@ -267,6 +272,8 @@ failed, incomplete or outdated datasets. It exits with code 1 if the data has er
 | `backend/nbastats/db.py` | Database storage |
 | `backend/nbastats/calculate.py` | Calculates season stats and stores them |
 | `backend/nbastats/history.py` | Downloads what careers need from earlier seasons |
+| `backend/nbastats/periods.py` | Points per quarter, part of the download job |
+| `backend/nbastats/game.py` | Team and player stats of one game |
 | `backend/nbastats/career.py` | Adds up careers |
 | `backend/nbastats/calc/` | The formulas, without database access |
 | `backend/nbastats/api.py` | The API |
@@ -305,6 +312,8 @@ failed, incomplete or outdated datasets. It exits with code 1 if the data has er
   standings, so `calc_team` and `calc_player` are calculated from those.
 - NBA.com's `*_RANK` columns are dropped, because ranks can be calculated. `standings`
   keeps its own rank columns.
+- Points per quarter are only saved when they add up to the final score. Other games are asked for again on the next run, and
+  `validate` warns about them. Preseason games and the NBA Cup final have quarters, but no player or team stats.
 - The schedule is downloaded again on every run, because games are moved. It has no live scores:
   a game shows as `live` if it was being played during the last run.
 

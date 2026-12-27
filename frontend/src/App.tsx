@@ -4,6 +4,7 @@ import { GamesBar } from "./components/GamesBar"
 import { Header } from "./components/Header"
 import { Loading, Page } from "./components/Page"
 import { OldGamesAddress, SchedulePage } from "./pages/SchedulePage"
+import { GamePage } from "./pages/GamePage"
 import { GlossaryPage } from "./pages/GlossaryPage"
 import { HomePage } from "./pages/HomePage"
 import { ComparePage } from "./pages/ComparePage"
@@ -47,6 +48,7 @@ export function App() {
             <Route path="/glossary" element={<GlossaryPage />} />
             <Route path="/ratings" element={<RatingsPage />} />
             <Route path="/schedule" element={<SchedulePage />} />
+            <Route path="/games/:id" element={<GamePage />} />
             <Route path="/games" element={<OldGamesAddress />} />
             <Route path="*" element={<Page title="Page not found">Use the menu or the search to find your way.</Page>} />
           </Routes>
@@ -57,8 +59,8 @@ export function App() {
           <Link to="/glossary" className="underline hover:text-ink">What the stats mean</Link>
           <Link to="/ratings" className="underline hover:text-ink">How the ratings work</Link>
         </p>
-        Unofficial project, not affiliated with or endorsed by the NBA. Statistics come from{" "}
-        <a className="underline" href="https://www.nba.com/stats">NBA.com</a>.
+        <p>Unofficial project, not affiliated with or endorsed by the NBA.</p>
+        <p className="mt-1">Contact: <a className="underline hover:text-ink" href="mailto:asbjorngosvig.dev@gmail.com">asbjorngosvig.dev@gmail.com</a></p>
       </footer>
     </>
   )

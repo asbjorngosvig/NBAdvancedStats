@@ -114,6 +114,16 @@ def fill(con):
             status = "final" if offset < 0 else "postponed" if offset == 2 and not number else "scheduled"
             scheduled(f"{offset + 20:03}{number}", day.isoformat(), f"{day + timedelta(days=1)}T0{number}:30:00Z",
                       status, home, away)
+    # The scores of the game logs, with quarters that add up to them. Every third game has two overtimes.
+    points = {(r.GAME_ID, r.TEAM_ID): int(r.PTS) for r in team_games.itertuples()}
+    for i, g in enumerate(rows):
+        for side in ("HOME", "AWAY"):
+            key = g["GAME_ID"], g[f"{side}_TEAM_ID"]
+            if key in points:
+                g[f"{side}_SCORE"] = points[key]
+                parts = 6 if i % 3 == 0 else 4
+                save("game_periods", [{"PERIOD": p + 1, "PTS": points[key] // parts + (p < points[key] % parts)}
+                                      for p in range(parts)], season_type="All", GAME_ID=key[0], TEAM_ID=key[1])
     save("schedule", rows, season_type="All")
     assert calculate.run(con, SEASON, TYPE)
     for season in career.seasons_between(2023, SEASON):

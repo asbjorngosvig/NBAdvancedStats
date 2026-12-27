@@ -92,6 +92,18 @@ def schedule_of(*games):
     return [dict(zip(table.columns, r, strict=True)) for r in table.rows]
 
 
+def test_scoreboard_has_the_points_of_every_period_of_finished_games():
+    def periods(*points):
+        return [{"period": i, "periodType": "REGULAR", "score": p} for i, p in enumerate(points, 1)]
+    table = parse({"scoreboard": {"games": [
+        game(gameStatus=3, homeTeam=side(1, periods=periods(30, 20)), awayTeam=side(2, periods=periods(25, 27))),
+        game(gameId="live", gameStatus=2, homeTeam=side(3, periods=periods(9)), awayTeam=side(4)),
+        game(gameId="none", gameStatus=3)]}})
+    assert table.columns == ["GAME_ID", "TEAM_ID", "PERIOD", "PTS"]
+    assert table.rows == [["0022600011", 1, 1, 30], ["0022600011", 1, 2, 20],
+                          ["0022600011", 2, 1, 25], ["0022600011", 2, 2, 27]]
+
+
 def test_schedule_game():
     g, = schedule_of(game())
     assert (g["GAME_TYPE"], g["GAME_DATE"], g["START_UTC"], g["STATUS"]) == (

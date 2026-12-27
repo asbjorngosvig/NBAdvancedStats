@@ -2,7 +2,7 @@ import type { Game, Side } from "../lib/api"
 import { addDays, showDay, showTime, visitorDay } from "../lib/dates"
 import { useSchedule } from "../lib/schedule"
 import { gameState } from "./GamesBar"
-import { NameLink } from "./Names"
+import { GameLink, NameLink } from "./Names"
 import { Panel, PanelFailed } from "./Page"
 import { TeamMark } from "./TeamMark"
 
@@ -28,7 +28,7 @@ function Team({ side, home = false }: { side: Side; home?: boolean }) {
     <div className={`flex min-w-0 items-center gap-3 max-sm:flex-col max-sm:gap-1.5 max-sm:text-center ${home ? "" : "flex-row-reverse text-right"}`}>
       <TeamMark team={side.team} id={side.id} />
       <div className="min-w-0">
-        {side.id ? <NameLink kind="teams" id={side.id} className="text-[17px] leading-tight font-bold max-sm:text-[14px]">{side.name}</NameLink> : <span className="text-soft">To be decided</span>}
+        {side.id ? <NameLink kind="teams" id={side.id} className="relative z-1 text-[17px] leading-tight font-bold max-sm:text-[14px]">{side.name}</NameLink> : <span className="text-soft">To be decided</span>}
         {side.wins != null && <p className="text-[13px] text-soft tabular-nums">{side.wins}-{side.losses}</p>}
       </div>
     </div>
@@ -44,14 +44,14 @@ export function NextGame({ team }: { team: number }) {
   if (!game) return null
   const now = playing(game)
   return (
-    <Panel title="Next game" className="mb-4">
+    <Panel title="Next game" className="relative mb-4 hover:bg-raised">
       <div role="region" aria-label="Next game" className="grid grid-cols-[1fr_auto_1fr] items-center gap-4 py-1 sm:gap-8">
         <Team side={game.away} />
         <div className="text-center">
-          {now ? <strong className="text-[17px] text-live">In progress</strong> : <>
+          {now ? <GameLink id={game.id} className="text-[17px] font-bold text-live">In progress</GameLink> : <GameLink id={game.id} className="block">
             <strong className="block text-[17px] leading-tight max-sm:text-[15px]">{dayName(game.date)}</strong>
             <span className="text-[15px] font-semibold tabular-nums">{showTime(game.start)}</span>
-          </>}
+          </GameLink>}
           {game.national_tv && <p className="text-[12.5px] text-soft">US TV: {game.national_tv}</p>}
         </div>
         <Team side={game.home} home />

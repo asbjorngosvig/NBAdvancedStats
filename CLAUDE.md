@@ -49,4 +49,6 @@ the same files.
 - The server is small (about 1 GB of free memory) and shared with another project.
 - Be gentle with NBA.com: one request at a time, with a pause.
 - Never commit the database, secrets, server addresses or personal information.
-- No team logos, player photos, ads or play-by-play pages.
+- No team logos, ads or play-by-play pages.
+- Player photos only with a free license (public domain, CC0, CC BY or CC BY-SA) from Wikimedia Commons, stored in
+  `frontend/public/photos/`, always with the photographer and license shown on the page. Never from NBA.com or agencies.

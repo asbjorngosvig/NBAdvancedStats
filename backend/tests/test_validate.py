@@ -32,9 +32,13 @@ def con(tmp_path):
                   [[t, t % 2, 1 - t % 2, 100 if t % 2 else 80] for t in range(1, 31)], S, ST, {})
     db.save_slice(c, "calc_player", ["PLAYER_ID", "GP", "PTS"],
                   [[10 * t + i, 1, 50 if t % 2 else 40] for t in range(1, 31) for i in (0, 1)], S, ST, {})
-    db.save_slice(c, "schedule", ["GAME_ID", "STATUS", "HOME_TEAM_ID", "HOME_SCORE", "AWAY_TEAM_ID", "AWAY_SCORE"],
-                  [[g, "final", 2 * g + 2, 80, 2 * g + 1, 100] for g in range(15)]
-                  + [[99, "scheduled", 1, None, 2, None]], S, "All", {})
+    db.save_slice(c, "schedule", ["GAME_ID", "GAME_DATE", "STATUS", "HOME_TEAM_ID", "HOME_SCORE",
+                                    "AWAY_TEAM_ID", "AWAY_SCORE"],
+                  [[g, "2026-12-01", "final", 2 * g + 2, 80, 2 * g + 1, 100] for g in range(15)]
+                  + [[99, "2026-12-02", "scheduled", 1, None, 2, None]], S, "All", {})
+    db.save_slice(c, "game_periods", ["GAME_ID", "TEAM_ID", "PERIOD", "PTS"],
+                  [[g, t, p, 25 if t % 2 else 20] for g in range(15) for t in (2 * g + 1, 2 * g + 2)
+                   for p in (1, 2, 3, 4)], S, "All", {})
     db.set_status(c, "schedule", S, "All", row_count=16)
     db.set_status(c, calculate.STATUS, S, ST, 15)
     have = {"team_games": 30, "player_games": 60, "standings": 30, "team_base_totals": 30}
@@ -93,6 +97,16 @@ def test_wrong_season_totals_are_only_a_warning(con):
         con.execute("UPDATE team_base_totals SET PTS = 90 WHERE TEAM_ID = 1")
     errors, warnings = validate(con, S, ST)
     assert not errors and warnings == ["Team 1: 100 points in the game log, 90 in NBA.com's season totals"]
+
+
+@pytest.mark.parametrize("sql, games", [("UPDATE game_periods SET PTS = 1 WHERE GAME_ID = 3 AND PERIOD = 1", 1),
+                                        ("DELETE FROM game_periods WHERE GAME_ID IN (3, 4)", 2),
+                                        ("DROP TABLE game_periods", 15)])
+def test_quarters_that_do_not_add_up_are_a_warning(con, sql, games):
+    with con:
+        con.execute(sql)
+    errors, warnings = validate(con, S, ST)
+    assert not errors and len(warnings) == 1 and f"game_periods: {games} finished games" in warnings[0]
 
 
 def test_live_games_are_ignored(con):

@@ -196,6 +196,62 @@ def test_schedule_has_the_top_scorers_of_finished_games(get, con, games):
     assert live["home"]["top_scorers"] == []
 
 
+def test_game(get, con, games):
+    line = {"MIN": 240, "PTS": 0, "FGM": 0, "FGA": 80, "FG3M": 0, "FG3A": 20, "FTM": 0, "FTA": 0, "OREB": 5, "DREB": 30,
+            "REB": 35, "AST": 9, "STL": 5, "BLK": 5, "TOV": 10, "PF": 10, "PLUS_MINUS": 1, "WL": "W"}
+
+    for table in ("team_games", "player_games"):
+        con.execute(f"ALTER TABLE {table} ADD COLUMN PLUS_MINUS")
+
+    def played(table, **who):
+        row = {"SEASON": S, "SEASON_TYPE": ST, "GAME_ID": "g1", **line, **who}
+        con.execute(f"INSERT INTO {table} ({', '.join(row)}) VALUES ({', '.join('?' * len(row))})", [*row.values()])
+    played("team_games", TEAM_ID=1, PTS=101)
+    played("team_games", TEAM_ID=2, PTS=102)
+    played("player_games", TEAM_ID=1, PLAYER_ID=101, PLAYER_NAME="Ann", MIN=20, FGA=0, FG3A=0)
+    played("player_games", TEAM_ID=1, PLAYER_ID=102, PLAYER_NAME="Bo", MIN=35, PTS=30, FGM=12)
+    played("player_games", TEAM_ID=2, PLAYER_ID=201, PLAYER_NAME="Di", MIN=30, PTS=20)
+    con.commit()
+    db.save_slice(con, "game_periods", ["GAME_ID", "TEAM_ID", "PERIOD", "PTS"],
+                  [["g1", t, p, 25 + t * (p == 1)] for t in (1, 2) for p in (4, 3, 2, 1)], S, "All", {})
+    g = get("/games/g1")
+    home, away = g["home"], g["away"]
+    assert (g["season"], g["status"], g["arena"]) == (S, "final", "TD Garden")
+    assert (home["score"], home["periods"], away["periods"]) == (101, [26, 25, 25, 25], [27, 25, 25, 25])
+    assert (home["wins"], home["losses"]) == (1, 2)
+    assert home["record"] == {"wins": 0, "losses": 1} and away["record"] == {"wins": 1, "losses": 0}
+    assert [p["name"] for p in home["players"]] == ["Bo", "Ann"]  # by minutes
+    assert home["players"][0]["stats"]["FG_PCT"] == 0.15 and home["players"][1]["stats"]["FG_PCT"] is None
+    assert home["stats"]["PTS"] == 101 and home["stats"]["NETRTG"] == -away["stats"]["NETRTG"] < 0
+    assert home["top_scorers"] == [{"id": 102, "name": "Bo", "points": 30}]
+
+
+def test_records_at_home_count_until_the_game(get, con, games):
+    # Team 1 lost at home on the 23rd (g1). On the 24th it was away and lost (g2: 103-101).
+    assert get("/games/g2")["away"]["record"] == {"wins": 0, "losses": 1}
+    edit(con, "UPDATE schedule SET HOME_SCORE = 110 WHERE GAME_ID = 'g1'",
+         "UPDATE schedule SET STATUS = 'final', HOME_SCORE = 1, AWAY_SCORE = 2 WHERE GAME_ID = 'g7'")
+    assert get("/games/g1")["home"]["record"] == {"wins": 1, "losses": 0}  # g7 is later
+    assert get("/games/g7")["home"]["record"] == {"wins": 1, "losses": 1}
+    edit(con, "UPDATE schedule SET NEUTRAL = 1 WHERE GAME_ID = 'g1'")
+    assert get("/games/g7")["home"]["record"] == {"wins": 0, "losses": 1}
+
+
+@pytest.mark.parametrize("number, status", [(1, "final"), (3, "live"), (5, "scheduled"), (6, "postponed")])
+def test_game_without_stats(get, games, number, status):
+    g = get(f"/games/g{number}")  # g1 is final but not in the game logs, like preseason games
+    assert g["status"] == status
+    for side in (g["home"], g["away"]):
+        assert (side["stats"], side["players"], side["periods"]) == (None, [], [])
+
+
+def test_unknown_game(get, con, games):
+    get("/games/nope", 404)
+    get("/games/no.pe", 422)
+    edit(con, "DROP TABLE schedule")
+    get("/games/g1", 404)
+
+
 def test_schedule_that_was_never_downloaded(get, con):
     get("/schedule", 404)
     db.set_status(con, "schedule", S, "All", error="timeout")
@@ -583,6 +639,18 @@ def test_game_log_has_the_exact_start_when_it_is_known(get, con, games):
     edit(con, f"UPDATE schedule SET GAME_ID = '{newest}' WHERE GAME_ID = 'g1'")
     for url in ("/teams/1/games", "/players/101/games"):
         assert [g["START_UTC"] for g in get(url)["rows"]] == ["2026-12-23T20:00:00Z"] + [None] * 14
+
+
+def test_game_log_has_the_score_from_the_side_of_the_team(get, con, games):
+    newest = get("/teams/1/games")["rows"][0]["GAME_ID"]
+
+    def scores(url):
+        return [(g["TEAM_SCORE"], g["OPP_SCORE"]) for g in get(url)["rows"]][:2]
+    assert scores("/teams/1/games") == [(None, None)] * 2
+    edit(con, f"UPDATE schedule SET GAME_ID = '{newest}' WHERE GAME_ID = 'g1'")  # team 1 at home, 101-102
+    assert scores("/teams/1/games") == scores("/players/101/games") == [(101, 102), (None, None)]
+    edit(con, "UPDATE schedule SET HOME_TEAM_ID = 2, AWAY_TEAM_ID = 1")
+    assert scores("/teams/1/games") == scores("/players/101/games") == [(102, 101), (None, None)]
 
 
 def test_lineups(get, con):
