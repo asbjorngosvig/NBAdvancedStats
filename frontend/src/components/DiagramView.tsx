@@ -7,7 +7,9 @@ const REACH = 40 // how close to something the mouse must be
 export function DiagramView({ draw, label }: { draw: Draw; label: string }) {
   const place = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(800)
-  const [at, setAt] = useState(-1)
+  // What is marked belongs to one drawing, so it is gone when there is a new one.
+  const [marked, setMarked] = useState({ draw, at: -1 }), at = marked.draw === draw ? marked.at : -1
+  const setAt = (at: number) => setMarked({ draw, at })
   useEffect(() => {
     const element = place.current!
     const measure = () => element.clientWidth && setWidth(Math.round(element.clientWidth))
@@ -16,7 +18,6 @@ export function DiagramView({ draw, label }: { draw: Draw; label: string }) {
     watch.observe(element)
     return () => watch.disconnect()
   }, [])
-  useEffect(() => setAt(-1), [draw])
   const { height, body, spots } = draw(width), spot = spots[at]
 
   const point = (e: PointerEvent) => {
