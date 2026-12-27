@@ -297,6 +297,24 @@ it.each(["/", "/players", "/leaders/players", "/compare/players?ids=11,12", "/te
   expect(players.filter((l) => /font-(medium|normal|semibold)/.test(l.className))).toEqual([])
 })
 
+it("shows two weeks of a team's schedule, and two more for every click", async () => {
+  fake.noGames = true
+  fake.extraGames = [1, 14, 15, 40, 53, 54].map((n) => game(addDays(today, n)))
+  open("/teams/1")
+  const schedule = within(await screen.findByRole("region", { name: "Schedule" }))
+  const days = () => schedule.getAllByRole("row").slice(1).map((r) => r.querySelector("a")!.getAttribute("href")!.replace("/games/g-", ""))
+  const more = () => userEvent.click(screen.getByRole("button", { name: "Show more games" }))
+  const after = (...n: number[]) => n.map((d) => addDays(today, d))
+  expect(days()).toEqual(after(1, 14))
+  await more()
+  expect(days()).toEqual(after(1, 14, 15))
+  await more() // a break without games is skipped
+  expect(days()).toEqual(after(1, 14, 15, 40, 53))
+  await more()
+  expect(days()).toEqual(after(1, 14, 15, 40, 53, 54))
+  expect(screen.queryByRole("button", { name: "Show more games" })).toBeNull()
+})
+
 it("shows a team that is not known as plain text", async () => {
   open("/players/11")
   const log = within(await screen.findByRole("region", { name: "Game log" }))

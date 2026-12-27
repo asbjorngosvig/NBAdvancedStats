@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from "react"
 import { Link, useParams } from "react-router"
+import { GameLeaders } from "../components/GameLeaders"
 import { gameState, won } from "../components/GamesBar"
+import { Matchups } from "../components/Matchups"
 import { NameLink } from "../components/Names"
 import { Failed, Loading, Panel, usePageTitle } from "../components/Page"
 import { Section, SectionBar } from "../components/SectionBar"
@@ -189,8 +191,12 @@ export function GamePage() {
   return (
     <>
       <GameCard game={game} />
-      {!away.stats || !home.stats ? <NoStats game={game} /> : (
+      {!away.stats || !home.stats ? <><Matchups game={game} /><NoStats game={game} /></> : (
         <>
+          <div className="gap-4 lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+            <GameLeaders away={away} home={home} />
+            <Matchups game={game} />
+          </div>
           <SectionBar key={game.id} names={["Box score", "Team stats"]} />
           <Section id="box-score"><BoxScore side={away} other={home} /><BoxScore side={home} other={away} /></Section>
           <Section id="team-stats"><TeamStats away={away} home={home} /></Section>

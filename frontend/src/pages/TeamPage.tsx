@@ -1,6 +1,6 @@
-import { Fragment } from "react"
+import { Fragment, useState } from "react"
 import { useParams } from "react-router"
-import { Failed, Loading, Panel, PanelFailed, usePageTitle } from "../components/Page"
+import { Failed, Loading, MoreGames, Panel, PanelFailed, usePageTitle } from "../components/Page"
 import { Headline, ProfilePanel } from "../components/Profile"
 import { GameLog, OnOff, PlayTypes, ShotZones, type GameRow } from "../components/Sections"
 import { gameState } from "../components/GamesBar"
@@ -12,7 +12,7 @@ import { SmallTable } from "../components/SmallTable"
 import { TeamCard } from "../components/TeamCard"
 import { TeamMark } from "../components/TeamMark"
 import { useApi, type Game, type Table, type Team } from "../lib/api"
-import { showDay, showTime } from "../lib/dates"
+import { addDays, showDay, showTime } from "../lib/dates"
 import { format, type Format } from "../lib/format"
 import { titleOf } from "../lib/stats"
 import { Rated } from "../components/Tier"
@@ -38,11 +38,13 @@ function Roster({ id }: { id: number }) {
 
 const upcoming = (g: Game) => g.status === "scheduled" && (!g.start || Date.parse(g.start) > Date.now())
 
+/** Two weeks from the next game, and two more for every click. */
 function Upcoming({ id }: { id: number }) {
   const { games: left } = useNextGames(id) // the next game above this says when they cannot be loaded
-  const games = left?.slice(0, 6)
-  if (!games) return null
-  if (!games.length) return <Panel title="Schedule" className="mb-4"><p className="text-soft">No more games are planned right now.</p></Panel>
+  const [until, setUntil] = useState<string>()
+  if (!left) return null
+  if (!left.length) return <Panel title="Schedule" className="mb-4"><p className="text-soft">No more games are planned right now.</p></Panel>
+  const last = until ?? addDays(left[0].date, 13), games = left.filter((g) => g.date <= last), later = left.find((g) => g.date > last)
   return (
     <Panel title="Schedule" className="mb-4">
       <SmallTable label="Schedule" head={[["Day", "In your own time zone"], ["Opponent", "Home games are written with vs., away games with at"], ["Record", "Games the opponent has won and lost"], ["Start", "In your own time zone"]]} rows={games.map((g) => {
@@ -51,6 +53,7 @@ function Upcoming({ id }: { id: number }) {
           <span>{home || g.neutral ? "vs." : "at"}{" "}<TeamMark className="ml-1.5" team={other.team} id={other.id} /></span>,
           other.wins == null ? "–" : `${other.wins}-${other.losses}`, upcoming(g) ? showTime(g.start) : gameState(g)] }
       })} />
+      {later && <div className="mt-4 -mb-2"><MoreGames onClick={() => setUntil(addDays(later.date, 13))} /></div>}
     </Panel>
   )
 }
@@ -93,7 +96,7 @@ export function TeamPage() {
         <NextGame team={team.id} />
       </RecentGames>
       <Section id="stats"><ProfilePanel kind="teams" stats={team.stats} /></Section>
-      <Section id="schedule"><Upcoming id={team.id} /></Section>
+      <Section id="schedule"><Upcoming key={team.id} id={team.id} /></Section>
       <Section id="roster"><Roster id={team.id} /></Section>
       <div className="gap-4 lg:columns-2 [&>*]:break-inside-avoid [&>*+*]:mt-4">
         <Lineups id={team.id} />
