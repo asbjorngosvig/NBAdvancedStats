@@ -14,8 +14,9 @@ import { StandingsPage } from "./pages/StandingsPage"
 import { StatsPage } from "./pages/StatsPage"
 import { TeamPage } from "./pages/TeamPage"
 
-// Holds the chart library, which the other pages do not need.
+// Large parts that the other pages do not need: the chart library, and drawing.
 const PlayerPage = lazy(() => import("./pages/PlayerPage"))
+const DiagramsPage = lazy(() => import("./pages/DiagramsPage"))
 
 /** Sends a short address to the full one, with everything after the question mark. */
 function Forward({ to }: { to: string }) {
@@ -44,6 +45,7 @@ export function App() {
             <Route path="/compare" element={<Forward to="/compare/players" />} />
             <Route path="/compare/players" element={<ComparePage key="players" kind="players" />} />
             <Route path="/compare/teams" element={<ComparePage key="teams" kind="teams" />} />
+            <Route path="/diagrams" element={<DiagramsPage />} />
             <Route path="/standings" element={<StandingsPage />} />
             <Route path="/glossary" element={<GlossaryPage />} />
             <Route path="/ratings" element={<RatingsPage />} />

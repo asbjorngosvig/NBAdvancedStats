@@ -22,6 +22,7 @@ version of the website work. It is not online yet.
 - [x] A page for each game: score, points per quarter, box scores and team stats
 - [x] Website: leaderboards, and comparison of players or teams
 - [x] Website: earlier regular seasons, and the last ten games
+- [x] Website: diagrams of players and teams, which can be downloaded as images
 - [ ] Website: playoffs
 - [ ] Automatic updates after games
 - [ ] Deployment
@@ -232,12 +233,13 @@ to the API and answer every other unknown address with `index.html`.
 | `/players/{id}`, `/teams/{id}` | This season and the career of a player. Percentiles, games, shot zones, play types, on/off, and for teams lineups and players |
 | `/leaders/players`, `/leaders/teams` | The five best in twelve stats, and in every stat of a category |
 | `/compare/players?ids=1,2`, `/compare/teams?ids=1,2` | Up to four side by side, two of them with the stats between them, and with the best number in each row marked. Players with too few minutes also get bars |
+| `/diagrams` | Make a diagram of players or teams: scatter plot, bars, radar or the trend of a stat through the season. The address holds everything that is chosen |
 | `/glossary` | Every stat in plain words |
 | `/ratings` | How the ratings and the tiers work |
 | `/standings`, `/schedule` | Both conferences, and a week of games with the top scorers of finished ones and a button for more |
 | `/games/{id}` | One game. Every place that shows a game leads here |
 
-The tables, leaders, comparison and the pages of players and teams have a choice of season: this one, the last ten games, or an
+The tables, leaders, comparison, diagrams and the pages of players and teams have a choice of season: this one, the last ten games, or an
 earlier one. The address holds it as `season=2015-16` or `season=last-10`, and links between these pages keep it. Stats that
 don't exist for the choice are left out, and so are the filters for conference and age in earlier seasons. The page of a player offers the seasons in which that player played.
 
@@ -249,6 +251,23 @@ places in a tier. The colours of single stats use the same limits on the percent
 Player and team pages show the last five results, and the next game of the team with the day, time and channel, but not
 when an earlier season is chosen. Team pages also have a bar that scrolls to the stats, schedule, roster and game log. The schedule has two weeks and a button for more. The page of a game compares the leaders of both teams in points, assists, rebounds and stocks, and has the last five games between them. Every list with stats of players, games, lineups, plays or shots can be
 sorted by pressing the name of a stat: in tables, box scores, and on player and team pages.
+
+#### Diagrams
+
+Each type starts with an example of the best players or teams, until some are chosen.
+
+| Type | Shows |
+|---|---|
+| Scatter plot | Two stats for the whole league with the averages. Teams are their logos, and up to ten players or teams are pointed out |
+| Bars | One stat, for the 5 to 30 highest or lowest, or for up to 20 chosen ones |
+| Radar | The percentiles of up to three in 3 to 10 stats. Those with too few minutes are placed where their numbers would be among the ranked |
+| Trend | One stat in every game, for up to three, with the average of the last 5, 10 or 20 games. Percentages are made shots through attempts in all of those games. Only for this season |
+
+Where a low number is good, the scatter plot turns the axis around, the radar has it further out, and the bars and the trend say so. The scatter plot
+and the lists of the highest and lowest leave out players with too few minutes to be ranked, but the scatter plot can show everyone.
+
+"Download image" gives a PNG that is 1600 pixels wide, in the light or dark colours of the page, with the title, the season and the name of the site. It is
+made in the browser. `Diagrams.tsx` draws both the page and the image, and `picture.tsx` makes the PNG.
 
 #### Logos of teams
 
@@ -328,6 +347,7 @@ failed, incomplete or outdated datasets. It exits with code 1 if the data has er
 | `backend/tests/` | Tests |
 | `frontend/src/lib/stats.ts` | The categories and columns of the stats tables |
 | `frontend/src/lib/period.ts` | The chosen season, and which stats exist for it |
+| `frontend/src/lib/diagram.ts`, `frontend/src/lib/picture.tsx`, `frontend/src/components/Diagrams.tsx` | The numbers, the image and the drawing of the diagrams |
 | `frontend/src/lib/` | Loading from the API, dates, number formats, tiers, team colours |
 | `frontend/public/logos/` | Our own drawings for the teams |
 | `frontend/public/photos/`, `frontend/src/lib/photos.json` | Photos of players, and who took them under which license |
