@@ -14,7 +14,7 @@ function Team({ side, bold, home = false }: { side: Side; bold: boolean; home?: 
   return (
     <div className={`flex min-w-0 items-center gap-2.5 ${home ? "" : "flex-row-reverse"}`}>
       <TeamMark team={side.team} id={side.id} />
-      {side.id ? <NameLink kind="teams" id={side.id} className={`truncate max-md:hidden ${bold ? "font-bold" : "font-medium"}`}><span className="lg:max-[1360px]:hidden">{city}</span>{name}</NameLink>
+      {side.id ? <NameLink kind="teams" id={side.id} className={`truncate max-md:hidden ${bold ? "font-bold" : "font-medium"}`}><span className="lg:max-[85rem]:hidden">{city}</span>{name}</NameLink>
         : <span className="truncate text-soft max-md:hidden">To be decided</span>}
     </div>
   )
@@ -25,10 +25,10 @@ function TopScorer({ side }: { side: Side }) {
   const top = side.top_scorers ?? []
   if (!top.length) return <span />
   return (
-    <span className="flex min-w-0 items-baseline gap-1.5 text-[14px] lg:max-[1360px]:text-[13px]" title={`Most points for ${side.name}`}>
+    <span className="flex min-w-0 items-baseline gap-1.5 text-[14px] lg:max-[85rem]:gap-1 lg:max-[96rem]:text-[13px]" title={`Most points for ${side.name}`}>
       <span className="w-8 shrink-0 text-[12px] text-soft">{side.team}</span>
       <span className="truncate">{top.map((p, i) => <span key={p.id}>{i > 0 && ", "}<NameLink kind="players" id={p.id}>{p.name}</NameLink></span>)}</span>
-      <strong className="tabular-nums">{top[0].points}</strong>
+      <span className="shrink-0"><strong className="tabular-nums">{top[0].points}</strong> pts</span>
     </span>
   )
 }
@@ -39,7 +39,7 @@ function GameLine({ game }: { game: Game }) {
   const place = [game.arena, game.city].filter(Boolean).join(", ")
   const score = (side: Side, other: Side) => <span className={won(side, other) ? "font-bold" : "text-soft"}>{side.score}</span>
   return (
-    <article className="grid grid-cols-[76px_1fr_84px_1fr] items-center gap-x-3 gap-y-1.5 border-t border-row px-4 py-2.5 first:border-t-0 hover:bg-raised max-sm:px-3 lg:grid-cols-[72px_minmax(0,1fr)_80px_minmax(0,1fr)_minmax(0,2.7fr)] min-[1360px]:grid-cols-[84px_minmax(0,1fr)_88px_minmax(0,1fr)_minmax(0,1.8fr)]">
+    <article className="grid grid-cols-[76px_1fr_84px_1fr] items-center gap-x-3 gap-y-1.5 border-t border-row px-4 py-2.5 first:border-t-0 hover:bg-raised max-sm:px-3 lg:max-[85rem]:gap-x-2.5 lg:max-[85rem]:px-3 lg:grid-cols-[72px_minmax(0,1fr)_80px_minmax(0,1fr)_minmax(0,3.2fr)] min-[85rem]:grid-cols-[84px_minmax(0,1fr)_88px_minmax(0,1fr)_minmax(0,1.9fr)]">
       <strong className={`text-[13px] ${state === "In progress" ? "text-live" : "text-soft"}`}>{state}</strong>
       <Team side={away} bold={won(away, home)} />
       <span className="flex justify-center gap-1.5 text-[16px] tabular-nums">
