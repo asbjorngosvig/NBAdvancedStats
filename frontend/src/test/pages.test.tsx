@@ -241,7 +241,7 @@ it("opens the player from the badge on the front page too", async () => {
 it("shows a game whose American date is after the week, but which is on its last day here", async () => {
   fake.extraGames = [game(addDays(today, 7), { start: `${addDays(today, 6)}T12:00:00Z`, home: side(8) })]
   open("/schedule")
-  expect(await screen.findByText("Team 8")).toBeTruthy()
+  expect(await screen.findByRole("link", { name: "Team 8" })).toBeTruthy()
 })
 
 it("puts a player called exactly this before a team that only starts with it", async () => {
