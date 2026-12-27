@@ -4,6 +4,7 @@ import { format, placeOf } from "../lib/format"
 import { usePeriod } from "../lib/period"
 import { titleOf } from "../lib/stats"
 import { Panel, PanelFailed } from "./Page"
+import { GameCardLink } from "./CardLink"
 import { SmallTable } from "./SmallTable"
 import { GameLink, Matchup, NameLink } from "./Names"
 import { TeamMark } from "./TeamMark"
@@ -22,7 +23,9 @@ const TITLES: Record<string, string> = {
 
 const Rank = ({ rank, of }: { rank?: number | null; of?: number }) => <span className="text-soft max-sm:text-[12px]">{placeOf(rank, of)}</span>
 
-export function GameLog({ rows, kind }: { rows: GameRow[]; kind: Kind }) {
+/** With `player`, each game has a button that makes a card for that player. */
+export function GameLog({ rows, kind, player }: { rows: GameRow[]; kind: Kind; player?: number }) {
+  const day = (r: GameRow) => showDay(localDay(r.START_UTC, r.GAME_DATE), { month: "short", day: "numeric" })
   const whole = (r: GameRow, c: string) => format(r[c], "whole")
   const shots = (r: GameRow, made: string, tried: string) => `${whole(r, made)}-${whole(r, tried)}`
   const n = (r: GameRow, ...columns: string[]) => columns.map((c) => r[c] as number | null)
@@ -35,7 +38,7 @@ export function GameLog({ rows, kind }: { rows: GameRow[]; kind: Kind }) {
         ["+/−", kind === "players" ? "Plus/minus: team's margin with the player on the court" : "Final margin"]]}
         rows={rows.map((r) => ({ key: `${r.GAME_ID}`,
           values: [Date.parse(r.START_UTC ?? r.GAME_DATE), null, r.WL ? Number(r.WL === "W") : null, ...(kind === "players" ? n(r, "MIN") : []), ...n(r, "PTS", "REB", "AST", "STL", "BLK", "TOV", "FGM", "FG3M", "FTM", "PLUS_MINUS")], cells: [
-          <GameLink id={r.GAME_ID} className="whitespace-nowrap">{showDay(localDay(r.START_UTC, r.GAME_DATE), { month: "short", day: "numeric" })}</GameLink>, <Matchup text={r.MATCHUP} />,
+          <span className="flex items-center justify-between gap-1 whitespace-nowrap"><GameLink id={r.GAME_ID}>{day(r)}</GameLink>{player && <GameCardLink id={player} game={r.GAME_ID} label={`Make a card of the game on ${day(r)}`} />}</span>, <Matchup text={r.MATCHUP} />,
           <span className={`font-bold ${r.WL === "W" ? "text-good" : r.WL === "L" ? "text-bad" : ""}`}>{r.WL}</span>,
           ...(kind === "players" ? [whole(r, "MIN")] : []),
           <strong>{whole(r, "PTS")}</strong>, whole(r, "REB"), whole(r, "AST"), whole(r, "STL"), whole(r, "BLK"), whole(r, "TOV"),

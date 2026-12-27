@@ -1,11 +1,11 @@
 import type { ReactNode } from "react"
 import { useApi, type Player, type Table } from "../lib/api"
+import { photoOf } from "../lib/card"
 import { format, ordinal } from "../lib/format"
 import { usePeriod } from "../lib/period"
 import { RATING } from "../lib/tiers"
 import { NameLink, TeamNames } from "./Names"
-import { ProfileCard, type Photo } from "./ProfileCard"
-import PHOTOS from "../lib/photos.json"
+import { ProfileCard } from "./ProfileCard"
 import { TeamMark } from "./TeamMark"
 import { OverallRating, RatingParts } from "./Tier"
 
@@ -37,9 +37,8 @@ export function PlayerCard({ player }: { player: Player }) {
     player.team && <span className="flex items-center gap-2"><TeamMark team={player.team} id={player.team_id} />{team && player.team_id && <NameLink kind="teams" id={player.team_id}>{team}</NameLink>}</span>,
     player.number && `#${player.number}`, position,
   ].filter(Boolean)
-  const credit = (PHOTOS as Record<string, Omit<Photo, "src">>)[player.id]
   return (
-    <ProfileCard photo={credit && { ...credit, src: `/photos/${player.id}.webp` }} team={player.team} mark={player.number ?? ""} behind={player.team ?? ""} name={last ? [first, last] : ["", first]} about={about}
+    <ProfileCard photo={photoOf(player.id) ?? undefined} team={player.team} mark={player.number ?? ""} behind={player.team ?? ""} name={last ? [first, last] : ["", first]} about={about}
       note={earlier.length > 0 && <>Also played for <TeamNames teams={earlier} /> {period.last10 ? "in these games" : period.earlier ? `in ${player.season}` : "this season"}</>}
       compare={`/compare/players?ids=${player.id}`} facts={facts(player)}
       rating={<><OverallRating stat={player.stats[RATING]} /><RatingParts offense={player.stats.OFFENSE_RATING} defense={player.stats.DEFENSE_RATING} /></>} />

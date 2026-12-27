@@ -1,11 +1,17 @@
 import type { ReactNode } from "react"
 import { Link } from "react-router"
+import type { Photo } from "../lib/card"
 import { usePeriodLink } from "../lib/period"
 import { hasLogo, teamColor } from "../lib/teams"
 import { TeamLogo } from "./TeamMark"
 
-/** A photo with a free license, and what the license asks to be shown with it. */
-export type Photo = { src: string; by: string; license: string; license_url: string | null; page: string }
+/** Who took a photo and its license, with links to both. */
+export const PhotoCredit = ({ photo }: { photo: Photo }) => (
+  <p>
+    Photo: <a href={photo.page} className="underline hover:text-ink">{photo.by}</a>, {photo.license_url
+      ? <a href={photo.license_url} className="underline hover:text-ink">{photo.license}</a> : photo.license}, cropped
+  </p>
+)
 
 /** A photo with the jersey number in the corner, on a slanted panel. Without a photo it has the number or the team's logo on the
  *  team's colour. */
@@ -61,10 +67,7 @@ export function ProfileCard({ team, mark, behind, name: [first, last], about, no
           ])}
         </dl>}
       </header>
-      {photo && <p className="mb-3 px-1 text-right text-[11.5px] text-soft">
-        Photo: <a href={photo.page} className="underline hover:text-ink">{photo.by}</a>, {photo.license_url
-          ? <a href={photo.license_url} className="underline hover:text-ink">{photo.license}</a> : photo.license}, cropped
-      </p>}
+      {photo && <div className="mb-3 px-1 text-right text-[11.5px] text-soft"><PhotoCredit photo={photo} /></div>}
     </>
   )
 }

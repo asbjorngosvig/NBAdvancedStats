@@ -50,7 +50,7 @@ export default function PlayerPage() {
           <PlayTypes kind="players" id={id} />
           <OnOff kind="players" id={id} />
         </div>}
-        {!!games.data?.rows.length && <GameLog rows={games.data.rows} kind="players" />}
+        {!!games.data?.rows.length && <GameLog rows={games.data.rows} kind="players" player={player.id} />}
       </>}
     </>
   )

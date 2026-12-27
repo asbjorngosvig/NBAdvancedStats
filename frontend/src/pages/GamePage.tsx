@@ -1,5 +1,6 @@
 import { type ReactNode } from "react"
 import { Link, useParams } from "react-router"
+import { GameCardLink } from "../components/CardLink"
 import { GameLeaders } from "../components/GameLeaders"
 import { gameState, won } from "../components/GamesBar"
 import { Matchups } from "../components/Matchups"
@@ -90,7 +91,7 @@ const made = (s: Line, m: string, a: string) => `${format(s[m], "whole")}-${form
 /** What the columns of the box score are sorted by. Shots go by those made. */
 const SORTED_BY = ["MIN", ...COUNTS, ...SHOTS.map(([, m]) => m), "OREB", "DREB", "PF", "TS_PCT", "USG_PCT", "PLUS_MINUS"]
 
-function BoxScore({ side, other }: { side: GameSide; other: GameSide }) {
+function BoxScore({ game, side, other }: { game: string; side: GameSide; other: GameSide }) {
   const cells = (s: Line, plusMinus: number | null): ReactNode[] => [
     <strong>{format(s.PTS, "whole")}</strong>, ...COUNTS.slice(1).map((c) => format(s[c], "whole")),
     ...SHOTS.map(([, m, a]) => made(s, m, a)), format(s.OREB, "whole"), format(s.DREB, "whole"), format(s.PF, "whole"),
@@ -103,7 +104,7 @@ function BoxScore({ side, other }: { side: GameSide; other: GameSide }) {
       <SmallTable pin sorted="MIN" label={`Box score of ${name}`} head={[["Player", ""], ["MIN", "Minutes on the court"], ...COUNTS.map((c): [string, string] => [c, titleOf("players", c)]),
         ...SHOTS.map(([label, , , title]): [string, string] => [label, title]), ["OREB", titleOf("players", "OREB")], ["DREB", titleOf("players", "DREB")], ["PF", "Personal fouls"],
         ["TS%", titleOf("players", "TS_PCT")], ["USG%", titleOf("players", "USG_PCT")], ["+/−", "Plus/minus: team's margin with the player on the court"]]}
-        rows={[...side.players.map((p) => ({ key: p.id, values: [null, ...SORTED_BY.map((c) => p.stats[c])], cells: [<NameLink kind="players" id={p.id}>{p.name}</NameLink>, format(p.stats.MIN, "whole"), ...cells(p.stats, p.stats.PLUS_MINUS)] })),
+        rows={[...side.players.map((p) => ({ key: p.id, values: [null, ...SORTED_BY.map((c) => p.stats[c])], cells: [<span className="flex items-center justify-between gap-1"><NameLink kind="players" id={p.id}>{p.name}</NameLink><GameCardLink id={p.id} game={game} label={`Make a card for ${p.name}`} /></span>, format(p.stats.MIN, "whole"), ...cells(p.stats, p.stats.PLUS_MINUS)] })),
           ...(side.stats ? [{ key: "team", last: true, cells: [<strong className="font-extrabold">Team</strong>, "", ...cells(side.stats, side.score == null || other.score == null ? null : side.score - other.score)] }] : [])]} />
     </Panel>
   )
@@ -186,7 +187,7 @@ export function GamePage() {
             <Matchups game={game} />
           </div>
           <SectionBar key={game.id} names={["Box score", "Team stats"]} />
-          <Section id="box-score"><BoxScore side={away} other={home} /><BoxScore side={home} other={away} /></Section>
+          <Section id="box-score"><BoxScore game={game.id} side={away} other={home} /><BoxScore game={game.id} side={home} other={away} /></Section>
           <Section id="team-stats"><TeamStats away={away} home={home} /></Section>
         </>
       )}

@@ -22,6 +22,7 @@ version of the website work. It is not online yet.
 - [x] A page for each game: score, points per quarter, box scores and team stats
 - [x] Website: leaderboards, and comparison of players or teams
 - [x] Website: earlier regular seasons, and the last ten games
+- [x] Player cards: an image with the stats of a player to download
 - [ ] Website: playoffs
 - [ ] Automatic updates after games
 - [ ] Deployment
@@ -255,6 +256,14 @@ sorted by pressing the name of a stat: in tables, box scores, and on player and 
 Teams have a logo in front of their abbreviation, except beside the names of players in lists, where there are only the letters. The logos are our own drawings of something that fits the name of the team, not the
 logos of the NBA, which are trademarks: `frontend/public/logos/<abbreviation>.svg`. Each has a white edge, so that it can be seen on dark
 backgrounds too. Teams that no longer exist, in earlier seasons, only have their letters. `TeamMark` shows the logo and the letters, and `TeamLogo` only the logo.
+
+#### Player cards
+
+`/players/<id>/card` makes an image of 1080 x 1350 pixels with a player's name, photo and stats on the team's colour, to download and share.
+It has the average of this season, or of the last ten games or an earlier season (`?season=`, as on the other pages), or the stats of one game (`?game=<game id>`).
+The buttons are above the stats on the page of a player, beside each game in the player's game log, and beside each player in a box score.
+The browser draws the card itself: `lib/card.ts` decides what it says and `lib/draw.ts` how it looks. The photographer and the license are always written
+on the card. Players without a photo get their number or initials.
 
 #### Photos of players
 

@@ -16,6 +16,7 @@ import { TeamPage } from "./pages/TeamPage"
 
 // Holds the chart library, which the other pages do not need.
 const PlayerPage = lazy(() => import("./pages/PlayerPage"))
+const PlayerCardPage = lazy(() => import("./pages/PlayerCardPage"))
 
 /** Sends a short address to the full one, with everything after the question mark. */
 function Forward({ to }: { to: string }) {
@@ -37,6 +38,7 @@ export function App() {
             <Route path="/players" element={<StatsPage key="players" kind="players" />} />
             <Route path="/teams" element={<StatsPage key="teams" kind="teams" />} />
             <Route path="/players/:id" element={<PlayerPage />} />
+            <Route path="/players/:id/card" element={<PlayerCardPage />} />
             <Route path="/teams/:id" element={<TeamPage />} />
             <Route path="/leaders" element={<Forward to="/leaders/players" />} />
             <Route path="/leaders/players" element={<LeadersPage kind="players" />} />

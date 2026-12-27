@@ -1,9 +1,13 @@
+import type { ReactNode } from "react"
+import { Link } from "react-router"
 import type { Kind, Player, Stat, Stats } from "../lib/api"
 import { format, ordinal, unit } from "../lib/format"
 import { careerTotal, HEADLINE, perGame, PROFILE } from "../lib/profile"
-import { usePeriod } from "../lib/period"
+import { cardAddress } from "../lib/card-address"
+import { usePeriod, usePeriodLink } from "../lib/period"
 import type { Column } from "../lib/stats"
 import { tierOfStat } from "../lib/tiers"
+import { CardIcon } from "./CardLink"
 import { Panel } from "./Page"
 
 const rankOf = (s?: Stat) => (s?.rank ? `${ordinal(s.rank)} of ${s.of}` : "Not ranked")
@@ -31,7 +35,7 @@ export const Headline = ({ stats }: { stats: Stats }) => (
 )
 
 function PlayerBar({ title, note, ...numbers }: {
-  title: string; note?: string; value: (c: Column) => number | null | undefined; below: (c: Column) => string
+  title: string; note?: ReactNode; value: (c: Column) => number | null | undefined; below: (c: Column) => string
 }) {
   return (
     <section className="panel mb-4 overflow-hidden" aria-label={title}>
@@ -50,11 +54,12 @@ export const played = (stats: Stats) => Object.keys(stats).length > 0
 const count = (n: number, one: string) => `${format(n, "whole")} ${one}${n === 1 ? "" : "s"}`
 
 /** The big numbers at the top of a player's page: this season, or what is chosen, with ranks, and the career with totals. */
-export function PlayerBars({ player: { season, stats, career } }: { player: Player }) {
-  const { last10, earlier } = usePeriod()
+export function PlayerBars({ player: { id, season, stats, career } }: { player: Player }) {
+  const { last10, earlier } = usePeriod(), link = usePeriodLink()
   return (
     <>
-      {played(stats) && <PlayerBar title={last10 ? "Last 10 games" : season} value={(c) => stats[perGame(c)]?.value} below={(c) => rankOf(stats[perGame(c)])} />}
+      {played(stats) && <PlayerBar title={last10 ? "Last 10 games" : season}
+        note={<Link to={link(cardAddress(id))} className="inline-flex items-center gap-1.5 hover:text-accent hover:underline"><CardIcon />Make a card</Link>} value={(c) => stats[perGame(c)]?.value} below={(c) => rankOf(stats[perGame(c)])} />}
       {career && <PlayerBar title={earlier ? `Career through ${season}` : "Career"} note={`${count(career.seasons, "season")}, ${count(career.games, "game")}`}
         value={(c) => career.stats[perGame(c)]} below={(c) => careerTotal(c, career.stats)} />}
     </>
