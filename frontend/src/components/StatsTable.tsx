@@ -93,7 +93,7 @@ export function StatsTable({ kind, rows, category, mode, sorting, onSort, number
                 <th scope="row" className="sticky left-0 z-10 border-b border-b-row bg-surface px-2 py-2 text-left font-normal sm:px-3 whitespace-nowrap group-hover:bg-raised">
                   <span className="flex items-center gap-2.5">
                     <span className="w-6 text-right text-soft tabular-nums max-sm:hidden" title={ranked(row.original) ? undefined : "Not ranked: too few minutes or shots"}>{ranked(row.original) ? i + 1 : "–"}</span>
-                    <TeamMark team={row.original.team} id={kind === "teams" ? row.original.id : row.original.team_id} />
+                    <TeamMark letters={kind === "players"} team={row.original.team} id={kind === "teams" ? row.original.id : row.original.team_id} />
                     <NameLink kind={kind} id={row.original.id} className="max-w-[112px] truncate font-bold sm:max-w-[210px]">{row.original.name}</NameLink>
                     {kind === "players" && <span className="ml-auto pl-2 text-[12px] text-soft max-sm:hidden">{row.original.position}</span>}
                   </span>

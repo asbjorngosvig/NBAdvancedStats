@@ -27,7 +27,7 @@ function BoardCard({ kind, board, section, rows, mode, position, awards }: { kin
           <div className="min-w-0">
             <Title className="caps relative z-1 w-fit" title={column.title}>{board.title}</Title>
             <p className="mt-2 flex items-center gap-2.5">
-              <TeamMark team={row.team} id={kind === "teams" ? row.id : row.team_id} /><NameLink row kind={kind} id={row.id} className="truncate text-[16px] font-bold">{row.name}</NameLink>
+              <TeamMark letters={kind === "players"} team={row.team} id={kind === "teams" ? row.id : row.team_id} /><NameLink row kind={kind} id={row.id} className="truncate text-[16px] font-bold">{row.name}</NameLink>
             </p>
           </div>
           <strong className="text-[30px] leading-none font-extrabold tabular-nums">{show(value)}</strong>
@@ -38,7 +38,7 @@ function BoardCard({ kind, board, section, rows, mode, position, awards }: { kin
         {top.slice(1).map(({ row, rank, value }) => (
           <li key={row.id} className="relative flex items-center gap-2.5 border-t border-row px-4 py-2 hover:bg-raised">
             <span className="w-3 text-right text-soft tabular-nums">{rank}</span>
-            <TeamMark team={row.team} id={kind === "teams" ? row.id : row.team_id} />
+            <TeamMark letters={kind === "players"} team={row.team} id={kind === "teams" ? row.id : row.team_id} />
             <NameLink row kind={kind} id={row.id} className="truncate font-bold">{row.name}</NameLink>
             <span className="ml-auto font-semibold tabular-nums">{show(value)}</span>
           </li>
