@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { Children, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { bars, course, radar, scatter, type Picture } from "../components/Diagrams"
 import { DiagramView } from "../components/DiagramView"
 import { Choices } from "../components/Choices"
@@ -13,10 +13,12 @@ import { TeamMark } from "../components/TeamMark"
 import { useAddress } from "../lib/address"
 import { useApiAll, useApiEach, type Kind, type Row, type Table } from "../lib/api"
 import { localDay, showDay } from "../lib/dates"
-import { choices, COUNTS, examples, inside, isRanked, LEAST_STATS, LOG_STATS, mean, MOST, MOST_STATS, nameOf, ordered, parseIds, percentileOf, rolling, show, START,
+import { choices, COUNTS, examples, inside, isRanked, LEAST_STATS, LOG_STATS, mean, MOST, MOST_STATS, nameOf, ordered, parseIds, percentileOf, rolling, show, single as plain, START,
   TYPES, valueOf, WINDOWS, type DiagramType } from "../lib/diagram"
 import { format, unit } from "../lib/format"
 import { downloadPicture } from "../lib/picture"
+import { share } from "../lib/share"
+import { useNarrow } from "../lib/narrow"
 import { usePeriod } from "../lib/period"
 import { groupsNeeded, MODES, MODES_FOR, type Column, type Mode } from "../lib/stats"
 import { teamName } from "../lib/teams"
@@ -42,8 +44,15 @@ function StatChoice({ label, groups, value, first, onChange, shorter = [] }: {
   )
 }
 
+/** On phones the chips are in one row that scrolls sideways, so that the diagram is not far down. The newest one is in view. */
+function Chips({ label, children }: { label: string; children: ReactNode }) {
+  const row = useRef<HTMLUListElement>(null), count = Children.count(children)
+  useEffect(() => { if (row.current) row.current.scrollLeft = row.current.scrollWidth }, [count])
+  return <ul ref={row} aria-label={label} className={count ? "sm:contents max-sm:-m-1 max-sm:flex max-sm:w-[calc(100%+8px)] max-sm:gap-2 max-sm:overflow-x-auto max-sm:p-1" : "contents"}>{children}</ul>
+}
+
 const Chip = ({ name, onRemove, disabled = false, title, children }: { name: string; onRemove: () => void; disabled?: boolean; title?: string; children: ReactNode }) => (
-  <li className="flex h-[34px] items-center gap-2 rounded-md bg-raised pl-3" title={title}>{children}
+  <li className="flex h-[34px] shrink-0 items-center gap-2 rounded-md bg-raised pl-3 whitespace-nowrap" title={title}>{children}
     <button className="h-full rounded-md px-2.5 text-soft hover:text-ink disabled:opacity-40" aria-label={`Remove ${name}`} disabled={disabled} onClick={onRemove}>×</button>
   </li>
 )
@@ -95,9 +104,13 @@ function Maker({ kind, type, params, set }: { kind: Kind; type: DiagramType; par
   const key = (wanted ?? examples(rows, best, example)).join(",")
   const chosen = useMemo(() => key.split(",").flatMap((id) => rows.find((r) => String(r.id) === id) ?? []), [key, rows])
   const lost = !!data && !loading && !!wanted && wanted.length > chosen.length
-  const setIds = (ids: number[]) => set({ ids: ids.join(",") || (example ? "none" : null) }, true)
+  const setIds = (ids: number[]) => set({ ids: ids.join(",") || (example ? "none" : null), ...(!ids.length && params.get("top") === "chosen" && { top: null }) }, true)
+  // The examples make room for the first one that is chosen.
+  const own = wanted ? (data ? chosen.map((r) => r.id) : wanted) : [], add = (id: number) => setIds([...own, id])
+  const full = chosen.length >= MOST[type] && !!wanted, only = type === "bars" && params.get("top") === "chosen" && !!chosen.length
 
-  const logs = useApiEach<{ rows: GameRow[] }>(type === "line" && !noGames ? chosen.map((r) => period.path(`/${kind}/${r.id}/games`)) : [])
+  // The averages of the last ten games need the games before them too.
+  const logs = useApiEach<{ rows: GameRow[] }>(type === "line" && !noGames ? chosen.map((r) => (period.last10 ? `/${kind}/${r.id}/games` : period.path(`/${kind}/${r.id}/games`))) : [])
   const failed = error ?? (type === "line" ? logs.error : undefined), waiting = loading || !data || (type === "line" && logs.loading)
 
   const spokeKey = spokes.map((c) => c.stat).join(",")
@@ -107,6 +120,7 @@ function Maker({ kind, type, params, set }: { kind: Kind; type: DiagramType; par
     const nothing = "There are not enough numbers for this diagram yet."
     const shortened = (some: Row[]) => (teams ? some.map((r) => teamName(r.name)[1]) : shortNames(some.map((r) => r.name)))
     const without = (absent: Row[], what: string) => (absent.length ? [`No ${what} for ${list(absent.map((r) => r.name))}.`] : [])
+    const tooFew = (few: Row[]) => (few.length ? [`${list(few.map((r) => r.name))} ${few.length > 1 ? "have" : "has"} too few minutes or shots to be ranked.`] : [])
     if (type === "scatter") {
       const has = (r: Row) => valueOf(r, x, mode) !== null && valueOf(r, y, mode) !== null
       const shown = rows.filter((r) => has(r) && (everyone || chosen.includes(r) || (isRanked(kind, r, x, mode) && isRanked(kind, r, y, mode))))
@@ -123,14 +137,18 @@ function Maker({ kind, type, params, set }: { kind: Kind; type: DiagramType; par
       }
     }
     if (type === "bars") {
-      const league = rows.filter((r) => isRanked(kind, r, single, mode)), top = ordered(chosen.length ? chosen : league, single, mode, lowest).slice(0, chosen.length || Number(count))
+      const league = rows.filter((r) => isRanked(kind, r, single, mode)), ranking = ordered(league, single, mode, lowest)
+      const best = only ? ordered(chosen, single, mode, lowest) : ranking.slice(0, Number(count))
+      // The chosen ones who are not among the best come after them, with their place.
+      const extra = only ? [] : ordered(chosen.filter((r) => !best.some((b) => b.row === r)), single, mode, lowest), top = [...best, ...extra]
       if (!top.length) return nothing
+      const place = (row: Row, value: number) => (extra.length && league.includes(row) ? 1 + ranking.filter((o) => (lowest ? o.value < value : o.value > value)).length : undefined)
       const short = shortened(top.map((t) => t.row))
       return {
-        title: nameOf(single, mode) + (chosen.length ? "" : `: ${top.length} ${lowest ? "lowest" : "highest"}`),
+        title: nameOf(single, mode) + (only || !best.length ? "" : `: ${best.length} ${lowest ? "lowest" : "highest"}`),
         subtitle: season,
-        notes: without(chosen.filter((r) => valueOf(r, single, mode) === null), "number"),
-        draw: bars({ rows: top.map(({ row, value }, i) => ({ id: row.id, name: row.name, short: short[i], team: row.team, value })), column: single, mode, teams,
+        notes: [...without(chosen.filter((r) => valueOf(r, single, mode) === null), "number"), ...tooFew(extra.map((e) => e.row).filter((r) => !league.includes(r)))],
+        draw: bars({ rows: top.map(({ row, value }, i) => ({ id: row.id, name: row.name, short: short[i], team: row.team, value, rank: place(row, value) })), column: single, mode, teams, marked: only ? [] : chosen.map((r) => r.id), extra: extra.length,
           average: league.length > 1 ? mean(league.map((r) => valueOf(r, single, mode)!)) : null, averageName: teams ? "League average" : "Average of regulars" }),
         table: { head: [[teams ? "Team" : "Player", ""], [single.label, single.title]], rows: top.map(({ row, value }) => ({ key: row.id, cells: [name(row), show(value, single, mode)] })) },
       }
@@ -144,13 +162,13 @@ function Maker({ kind, type, params, set }: { kind: Kind; type: DiagramType; par
       return {
         title: list(chosen.map((r) => r.name)), subtitle: season + (spokes.some((c) => c.scaled) ? ` · ${MODES[mode].label}` : ""),
         notes: [...(spokes.some((c) => c.low) ? ["* Low is good"] : []),
-          ...(few.length ? [`${list(few.map((r) => r.name))} ${few.length > 1 ? "have" : "has"} too few minutes or shots to be ranked.`] : []), ...absent],
+          ...tooFew(few), ...absent],
         draw: radar({ shapes, columns: spokes, mode }),
         table: { head: [["Stat", ""], ...shortNames(chosen.map((r) => r.name)).flatMap((n): [string, string][] => [[n, `The number of ${n}`], ["Pct", `The percentile of ${n}, where 100 is best`]])],
           rows: spokes.map((c, i) => ({ key: c.stat, cells: [nameOf(c, mode), ...shapes.flatMap((s) => [show(s.values[i], c, mode), format(s.percentiles[i], "whole")])] })) },
       }
     }
-    const games = Number(size), courses = chosen.map((r, i) => ({ row: r, name: r.name, points: rolling(logs.data?.[i]?.rows ?? [], log, games) }))
+    const games = Number(size), courses = chosen.map((r, i) => ({ row: r, id: r.id, name: r.name, points: period.last10 ? rolling((logs.data?.[i]?.rows ?? []).filter((g) => g.WL), log, games).slice(-10) : rolling(logs.data?.[i]?.rows ?? [], log, games) }))
     if (!courses.some((c) => c.points.some((p) => p.value !== null))) return nothing
     const few = courses.filter((c) => !c.points.some((p) => p.average !== null)), text = (v: number | null) => format(v, log.format) + (v === null ? "" : unit(log.format))
     return {
@@ -159,18 +177,32 @@ function Maker({ kind, type, params, set }: { kind: Kind; type: DiagramType; par
       draw: course({ courses: courses.filter((c) => c.points.length || courses.length > 1), stat: log, size: games }),
       table: { head: [["Date", "Your time zone"], ["Game", ""], [teams ? "Team" : "Player", ""], [log.label, log.name], ...(games > 1 ? [[`Last ${games}`, `Average of the last ${games} games`] as [string, string]] : [])], sorted: "Date",
         rows: courses.flatMap((c, n) => c.points.map((p) => ({ key: `${n} ${p.game.GAME_ID}`, values: [p.at, null, null, p.value, p.average],
-          cells: [showDay(localDay(p.game.START_UTC, p.game.GAME_DATE), { month: "short", day: "numeric" }), p.game.MATCHUP, name(c.row), text(p.value), ...(games > 1 ? [text(p.average)] : [])] }))).sort((a, b) => b.values[0]! - a.values[0]!) },
+          cells: [showDay(localDay(p.game.START_UTC, p.game.GAME_DATE), { month: "short", day: "numeric" }), p.game.MATCHUP, name(c.row), plain(p.value, log.format), ...(games > 1 ? [text(p.average)] : [])] }))).sort((a, b) => b.values[0]! - a.values[0]!) },
     }
-  }, [waiting, data, logs.data, rows, chosen, type, x, y, single, spokeKey, log, mode, count, size, lowest, everyone, kind, period.last10])
+  }, [waiting, data, logs.data, rows, chosen, type, x, y, single, spokeKey, log, mode, count, size, lowest, everyone, only, kind, period.last10])
   // The old diagram stays while the new one is loading.
   const [last, setLast] = useState<Made | string | null>(null)
   useEffect(() => { if (made) setLast(made) }, [made])
   const shown = made ?? last
 
-  const scaled = columns.some((c) => c.scaled), full = chosen.length >= MOST[type]
+  const scaled = columns.some((c) => c.scaled), phone = useNarrow()
+  const people = (
+    <div className="flex flex-wrap items-center gap-2">
+      <Chips label={teams ? "Teams" : "Players"}>
+        {chosen.map((r) => <Chip key={r.id} name={r.name} onRemove={() => setIds(chosen.filter((c) => c !== r).map((c) => c.id))}>
+          {teams && <TeamMark team={r.team} />}<NameLink kind={kind} id={r.id} className={teams ? "max-sm:hidden" : ""}>{r.name}</NameLink>
+        </Chip>)}
+      </Chips>
+      {full ? <span className="text-soft">{MOST[type]} is the most here.</span> : (
+        <div className="w-64 max-w-full max-sm:w-full"><Search kind={kind} exclude={own} onPick={add}
+          label={type === "scatter" && teams ? "Point out a team" : type === "scatter" ? "Add the name of a player" : `Add a ${one}`} /></div>
+      )}
+      {type === "bars" && chosen.length > 1 && <button className="px-1 text-soft underline hover:text-ink" onClick={() => set({ ids: null }, true)}>Remove all</button>}
+    </div>
+  )
   return (
     <>
-      <section aria-label="Choices" className="panel mb-4 grid gap-3 p-4">
+      <section aria-label="Choices" className="panel mb-4 grid grid-cols-[minmax(0,1fr)] gap-3 p-4">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
           {type === "scatter" && <>
             <StatChoice label="Across" groups={groups} value={x.stat} onChange={(s) => set({ x: s === start.x ? null : s })} />
@@ -181,9 +213,10 @@ function Maker({ kind, type, params, set }: { kind: Kind; type: DiagramType; par
             <select className="control" aria-label="Order" value={lowest ? "lowest" : "highest"} onChange={(e) => set({ order: e.target.value })}>
               <option value="highest">Highest first</option><option value="lowest">Lowest first</option>
             </select>
-            {!chosen.length && <select className="control" aria-label="How many" value={count} onChange={(e) => set({ top: e.target.value === "10" ? null : e.target.value })}>
-              {COUNTS.map((n) => <option key={n} value={n}>{n} {teams ? "teams" : "players"}</option>)}
-            </select>}
+            <select className="control" aria-label="How many" value={only ? "chosen" : count} onChange={(e) => set({ top: e.target.value === "10" ? null : e.target.value })}>
+              {COUNTS.map((n) => <option key={n} value={n}>{n} {one}s</option>)}
+              {chosen.length > 0 && <option value="chosen">Only my {one}s</option>}
+            </select>
           </>}
           {type === "line" && <>
             <label className="flex min-w-0 items-center gap-2 max-sm:w-full"><span className="text-soft max-sm:w-14">Stat</span>
@@ -206,24 +239,13 @@ function Maker({ kind, type, params, set }: { kind: Kind; type: DiagramType; par
         </div>
         {type === "radar" && (
           <div className="flex flex-wrap items-center gap-2">
-            <ul aria-label="Stats" className="contents">
+            <Chips label="Stats">
               {spokes.map((c) => <Chip key={c.stat} name={c.label} title={nameOf(c, mode)} disabled={spokes.length <= LEAST_STATS} onRemove={() => set({ stats: spokes.filter((s) => s !== c).map((s) => s.stat).join(",") })}>{c.label}</Chip>)}
-            </ul>
+            </Chips>
             {spokes.length < MOST_STATS && <StatChoice label="" first="Add a stat" groups={groups} value="" shorter={spokes.map((c) => c.stat)} onChange={(s) => s && set({ stats: [...spokes.map((c) => c.stat), s].join(",") })} />}
           </div>
         )}
-        <div className="flex flex-wrap items-center gap-2">
-          <ul aria-label={teams ? "Teams" : "Players"} className="contents">
-            {chosen.map((r) => <Chip key={r.id} name={r.name} onRemove={() => setIds(chosen.filter((c) => c !== r).map((c) => c.id))}>
-              {teams && <TeamMark team={r.team} />}<NameLink kind={kind} id={r.id} className={teams ? "max-sm:hidden" : ""}>{r.name}</NameLink>
-            </Chip>)}
-          </ul>
-          {full ? <span className="text-soft">{MOST[type]} is the most here.</span> : (
-            <div className="w-64 max-w-full max-sm:w-full"><Search kind={kind} exclude={chosen.map((r) => r.id)} onPick={(id) => setIds([...(data ? chosen.map((r) => r.id) : wanted ?? []), id])}
-              label={type === "bars" && !chosen.length ? `Choose ${one}s yourself` : type === "scatter" && teams ? "Point out a team" : type === "scatter" ? "Add the name of a player" : `Add a ${one}`} /></div>
-          )}
-          {type === "bars" && chosen.length > 1 && <button className="px-1 text-soft underline hover:text-ink" onClick={() => set({ ids: null }, true)}>Remove all</button>}
-        </div>
+        {!phone && people}
         {gone.length > 0 && <p role="status" className="text-[13px] text-soft">{list(gone.map((c) => nameOf(c, "total")))} can only be shown for this season.</p>}
         {lost && <p role="status" className="text-[13px] text-soft">Someone in this address has no stats for this season, and is left out.</p>}
       </section>
@@ -231,31 +253,49 @@ function Maker({ kind, type, params, set }: { kind: Kind; type: DiagramType; par
         : failed ? <Failed error={failed} retry={() => { retry(); logs.retry() }} missing={period.missing("There are no stats for this part of the season yet.")} />
         : !shown ? <Loading />
         : typeof shown === "string" ? <p className="py-16 text-center text-soft">{shown}</p>
-        : <Result made={shown} busy={waiting} />}
+        : <Result made={shown} busy={waiting} kind={kind} marked={own} onMark={full || (type !== "scatter" && type !== "bars") ? undefined : add} />}
+      {phone && <section aria-label={`${teams ? "Teams" : "Players"} in the diagram`} className="panel mt-4 p-4">{people}</section>}
     </>
   )
 }
 
-function Result({ made, busy }: { made: Made; busy: boolean }) {
-  const [state, setState] = useState<"" | "working" | "failed">(""), [open, setOpen] = useState(false), gone = useRef(false)
+function Result({ made, busy, kind, marked, onMark }: { made: Made; busy: boolean; kind: Kind; marked: number[]; onMark?: (id: number) => void }) {
+  const [shared, setShared] = useState<"" | "copied" | "failed">("")
+  useEffect(() => {
+    if (shared !== "copied") return
+    const timer = setTimeout(() => setShared(""), 2500)
+    return () => clearTimeout(timer)
+  }, [shared])
+  const [state, setState] = useState<"" | "working" | "failed">(""), [open, setOpen] = useState(false), gone = useRef(false), phone = useNarrow()
   useEffect(() => { gone.current = false; return () => { gone.current = true } }, [])
   const save = async () => {
     setState("working")
     const result = await downloadPicture(made).then(() => "" as const, () => "failed" as const)
     if (!gone.current) setState(result)
   }
+  const problems = <>
+    {shared === "failed" && <p role="alert" className="mx-auto mb-3 max-w-[960px] text-bad">The link could not be copied. Copy the address of this page instead.</p>}
+    {state === "failed" && <p role="alert" className="mx-auto mb-3 max-w-[960px] text-bad">The image could not be made. Check your connection and try again.</p>}
+  </>
+  const buttons = (
+    <div className="flex gap-2">
+      <button className="control h-[38px]! px-4! font-bold" onClick={() => void share(made.title).then(setShared)}><span aria-live="polite">{shared === "copied" ? "Link copied" : "Share"}</span></button>
+      <button className="h-[38px] rounded-md bg-accent px-4 font-bold text-on-accent hover:brightness-110 disabled:opacity-60" disabled={busy || state === "working"} onClick={() => void save()}>
+        {state === "working" ? "Making the image…" : "Download image"}
+      </button>
+    </div>
+  )
   return (
     <section aria-label={made.title} aria-busy={busy} className={`panel p-4 sm:p-6 ${busy ? "opacity-60" : ""}`}>
       <div className="mx-auto mb-4 flex max-w-[960px] flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="min-w-0 flex-1 basis-[260px]"><h2 className="text-[20px]! leading-tight">{made.title}</h2><p className="mt-1 text-soft">{made.subtitle}</p></div>
-        <button className="h-[38px] rounded-md bg-accent px-4 font-bold text-on-accent hover:brightness-110 disabled:opacity-60" disabled={busy || state === "working"} onClick={() => void save()}>
-          {state === "working" ? "Making the image…" : "Download image"}
-        </button>
+        {!phone && buttons}
       </div>
-      {state === "failed" && <p role="alert" className="mx-auto mb-3 max-w-[960px] text-bad">The image could not be made. Check your connection and try again.</p>}
+      {!phone && problems}
       <div className="mx-auto max-w-[960px]">
-        <DiagramView draw={made.draw} label={`${made.title}. ${made.subtitle}. The numbers are in the table below.`} />
+        <DiagramView kind={kind} marked={marked} onMark={onMark} draw={made.draw} label={`${made.title}. ${made.subtitle}. The numbers are in the table below.`} />
         {made.notes.length > 0 && <div className="mt-3 text-[13px] text-soft">{made.notes.map((n) => <p key={n}>{n}</p>)}</div>}
+        {phone && <div className="mt-4">{buttons}{problems}</div>}
       <button className="mt-4 text-soft underline hover:text-ink" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide the numbers" : "Show the numbers"}</button>
       {open && <div className="mt-3"><SmallTable key={made.title + made.table.head.join()} tall label="The numbers in the diagram" {...made.table} /></div>}
       </div>

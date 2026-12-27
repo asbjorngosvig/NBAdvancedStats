@@ -267,12 +267,13 @@ sorted by pressing the name of a stat: in tables, box scores, and on player and 
 
 #### Diagrams
 
-Each type starts with an example of the best players or teams, until some are chosen.
+Each type starts with an example of the best players or teams, until some are chosen. A click on a dot, a bar or a
+game keeps it open with links, and the address can be shared with a button.
 
 | Type | Shows |
 |---|---|
 | Scatter plot | Two stats for the whole league with the averages. Teams are their logos, and up to ten players or teams are pointed out |
-| Bars | One stat, for the 5 to 30 highest or lowest, or for up to 20 chosen ones |
+| Bars | One stat, for the 5 to 30 highest or lowest, with the chosen ones pointed out. Those further down come after them with their place. Or only the chosen ones, up to 20 |
 | Radar | The percentiles of up to three in 3 to 10 stats. Those with too few minutes are placed where their numbers would be among the ranked |
 | Trend | One stat in every game, for up to three, with the average of the last 5, 10 or 20 games. Percentages are made shots through attempts in all of those games. Only for this season |
 

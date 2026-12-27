@@ -27,10 +27,10 @@ export function choices(kind: Kind, exists: (c: Column) => boolean): { name: str
     .filter((c) => c.columns.length)
 }
 
-/** The players or teams in the address, or null when there is nothing about them. */
+/** The players or teams in the address, or null when there is nothing about them. The latest ones stay when there are too many. */
 export function parseIds(text: string | null, most: number): number[] | null {
   if (!text) return null
-  return [...new Set(text.split(",").filter((id) => /^\d{1,12}$/.test(id)).map(Number))].slice(0, most)
+  return [...new Set(text.split(",").filter((id) => /^\d{1,12}$/.test(id)).map(Number))].slice(-most)
 }
 
 const PER: Record<Mode, string> = { game: " per game", 36: " per 36 minutes", 100: " per 100 possessions", total: "" }
@@ -92,6 +92,8 @@ export const LOG_STATS: Record<Kind, LogStat[]> = {
 }
 
 export type LogPoint = { game: GameRow; at: number; value: number | null; average: number | null }
+/** The number of one game or bar, without ".0" when it is whole. */
+export const single = (v: number | null, as: Format) => format(v, as).replace(/\.0$/, "") + (v === null ? "" : unit(as))
 /** Every game, oldest first, with the average of it and those before, `size` games in all. There is none until that many were played. */
 export function rolling(games: GameRow[], stat: LogStat, size: number): LogPoint[] {
   const all = games.map((game) => ({ game, at: Date.parse(game.START_UTC ?? game.GAME_DATE), made: stat.made(game), tried: stat.tried ? stat.tried(game) : 1 }))
