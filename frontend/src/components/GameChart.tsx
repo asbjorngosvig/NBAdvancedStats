@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
-import { showDay } from "../lib/dates"
+import { localDay, showDay } from "../lib/dates"
 import { Panel } from "./Page"
 import type { GameRow } from "./Sections"
 
@@ -11,7 +11,7 @@ const CHOICES: [string, string][] = [["PTS", "Points"], ["REB", "Rebounds"], ["A
 export default function GameChart({ rows }: { rows: GameRow[] }) {
   const [stat, setStat] = useState("PTS")
   const name = CHOICES.find(([id]) => id === stat)![1]
-  const games = rows.toReversed().map((r) => ({ id: r.GAME_ID, date: r.GAME_DATE, game: r.MATCHUP, value: Number(r[stat] ?? 0) }))
+  const games = rows.toReversed().map((r) => ({ id: r.GAME_ID, date: localDay(r.START_UTC, r.GAME_DATE), game: r.MATCHUP, value: Number(r[stat] ?? 0) }))
   const average = games.reduce((sum, g) => sum + g.value, 0) / games.length
   const short = (id: string) => {
     const date = games.find((g) => g.id === id)?.date

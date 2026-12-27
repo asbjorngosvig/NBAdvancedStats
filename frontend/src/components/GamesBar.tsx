@@ -1,7 +1,8 @@
 import { Fragment, useEffect, useRef, useState } from "react"
 import { Link, useLocation, useSearchParams } from "react-router"
-import { useApi, type Game, type Schedule, type Side } from "../lib/api"
-import { addDays, gameDay, isDay, showDay, showStart } from "../lib/dates"
+import type { Game, Side } from "../lib/api"
+import { addDays, isDay, showDay, showStart, visitorDay } from "../lib/dates"
+import { useSchedule } from "../lib/schedule"
 import { Calendar } from "./Calendar"
 import { TeamMark } from "./TeamMark"
 
@@ -37,11 +38,10 @@ function ScoreLine({ game }: { game: Game }) {
   )
 }
 
-/** What is being played now, or otherwise the next game of today and tomorrow. */
+/** What is being played now, also since before midnight, or otherwise the next game of today and tomorrow. */
 function NowOrNext() {
-  const today = gameDay()
-  const { data } = useApi<Schedule>(`/schedule?start=${today}&end=${addDays(today, 1)}&limit=100`)
-  const games = data?.rows ?? []
+  const today = visitorDay()
+  const { games = [] } = useSchedule(addDays(today, -1), addDays(today, 1))
   const playing = games.filter((g) => gameState(g) === "In progress")
   const next = games.filter((g) => g.status === "scheduled" && g.start && Date.parse(g.start) > Date.now())
     .sort((a, b) => Date.parse(a.start!) - Date.parse(b.start!))[0]
@@ -66,17 +66,17 @@ const SIDE = 3 // days shown on each side of the middle one
 export function GamesBar() {
   const { pathname, search } = useLocation()
   const [params, setParams] = useSearchParams()
-  const [picked, setPicked] = useState(gameDay)
+  const [picked, setPicked] = useState(() => visitorDay())
   const [open, setOpen] = useState<"scores" | "calendar" | null>(null)
   const box = useRef<HTMLElement>(null)
   const focusOn = useRef<string>(null) // the day to focus when the calendar is gone
   const onGamesPage = pathname === "/games"
   const inAddress = params.get("day")
-  const day = !onGamesPage ? picked : isDay(inAddress) ? inAddress : gameDay()
+  const day = !onGamesPage ? picked : isDay(inAddress) ? inAddress : visitorDay()
   const [middle, setMiddle] = useState(day)
-  const { data, error, retry } = useApi<Schedule>(`/schedule?start=${addDays(middle, -SIDE)}&end=${addDays(middle, SIDE)}&limit=200`)
-  const gamesOn = (d: string) => data?.rows.filter((g) => g.date === d) ?? []
-  const today = gameDay()
+  const { games: week, error, retry } = useSchedule(addDays(middle, -SIDE), addDays(middle, SIDE))
+  const gamesOn = (d: string) => week?.filter((g) => g.date === d) ?? []
+  const today = visitorDay()
 
   const pick = (d: string) => {
     setPicked(d)
@@ -127,7 +127,7 @@ export function GamesBar() {
             return (
               <Fragment key={d}>
                 <button data-day={d} aria-pressed={chosen} aria-expanded={onGamesPage ? undefined : chosen} onClick={() => pick(d)}
-                  aria-label={`${showDay(d, { weekday: "long", month: "long", day: "numeric" })}${data ? `, ${list.length} ${list.length === 1 ? "game" : "games"}` : ""}`}
+                  aria-label={`${showDay(d, { weekday: "long", month: "long", day: "numeric" })}${week ? `, ${list.length} ${list.length === 1 ? "game" : "games"}` : ""}`}
                   className={`flex h-10 min-w-0 flex-col items-center justify-center gap-1 rounded-md text-[13px] leading-none max-sm:flex-1 sm:w-[74px]
                     ${i === 0 || i === 2 * SIDE ? "max-sm:hidden" : ""} ${chosen ? "bg-raised text-ink ring-2 ring-accent ring-inset" : "text-soft hover:bg-raised hover:text-ink"}`}>
                   <span className="whitespace-nowrap">
@@ -144,7 +144,7 @@ export function GamesBar() {
                     {games.length > 0 && <Link to={`/games?day=${day}`} className="text-[13px] text-soft hover:text-ink">Arenas and TV ›</Link>}
                   </p>
                   {error ? <p className="flex items-center gap-3 px-2 pb-2 text-soft">The schedule is not available right now <button className="control" onClick={() => { focusOn.current = day; retry() }}>Try again</button></p>
-                    : !data ? <p className="px-2 pb-2 text-soft">Loading</p>
+                    : !week ? <p className="px-2 pb-2 text-soft">Loading</p>
                     : !games.length ? <p className="px-2 pb-2 text-soft">No games on this day</p>
                     : <div className="grid max-h-[60vh] grid-cols-1 gap-x-8 overflow-y-auto md:grid-cols-2 lg:grid-cols-3">{games.map((g) => <ScoreLine key={g.id} game={g} />)}</div>}
                 </div>

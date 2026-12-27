@@ -8,7 +8,7 @@ import os
 import random
 import sys
 import tempfile
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -87,21 +87,28 @@ def fill(con):
         save("lineups_advanced", [{**five, "OFF_RATING": 115.0, "DEF_RATING": 104.0, "NET_RATING": 11.0}], TEAM_ID=t)
 
     today, rows = api.game_day(), []
+
+    def scheduled(number, day, start, status, home, away):
+        rows.append({
+            "GAME_ID": number, "GAME_TYPE": TYPE, "GAME_DATE": day, "START_UTC": start, "STATUS": status,
+            "STATUS_TEXT": "Final", "WEEK": 1, "LABEL": None, "SUB_LABEL": None, "SERIES_TEXT": None,
+            "IF_NECESSARY": 0, "ARENA": "Arena", "ARENA_CITY": "City", "NEUTRAL": 0, "NATIONAL_TV": "ABC, ESPN",
+            **{f"{side}_{c}": v for side, t in (("HOME", home), ("AWAY", away)) for c, v in {
+                "TEAM_ID": t, "TEAM_ABBREVIATION": abbreviation[t], "TEAM_NAME": TEAMS[t - 1][1],
+                "WINS": 5, "LOSSES": 5, "SCORE": 100 + t if status == "final" else None}.items()}})
+
+    # The games of the game logs, in the evening in New York, which is the next day in UTC.
+    for (number, day), sides in team_games.groupby(["GAME_ID", "GAME_DATE"]).TEAM_ID:
+        scheduled(number, day, f"{date.fromisoformat(day) + timedelta(days=1)}T01:30:00Z", "final", *map(int, sides))
     for offset in range(-20, 40):
         if offset == 1:
             continue  # a day without games
         for number in range(3):
             home, away = rng.sample(list(abbreviation), 2)
-            day, final = today + timedelta(days=offset), offset < 0
-            rows.append({
-                "GAME_ID": f"{offset + 20:03}{number}", "GAME_TYPE": TYPE, "GAME_DATE": day.isoformat(),
-                "START_UTC": f"{day + timedelta(days=1)}T0{number}:30:00Z",
-                "STATUS": "final" if final else "postponed" if offset == 2 and not number else "scheduled",
-                "STATUS_TEXT": "Final", "WEEK": 1, "LABEL": None, "SUB_LABEL": None, "SERIES_TEXT": None,
-                "IF_NECESSARY": 0, "ARENA": "Arena", "ARENA_CITY": "City", "NEUTRAL": 0, "NATIONAL_TV": "ABC, ESPN",
-                **{f"{side}_{c}": v for side, t in (("HOME", home), ("AWAY", away)) for c, v in {
-                    "TEAM_ID": t, "TEAM_ABBREVIATION": abbreviation[t], "TEAM_NAME": TEAMS[t - 1][1],
-                    "WINS": 5, "LOSSES": 5, "SCORE": 100 + t if final else None}.items()}})
+            day = today + timedelta(days=offset)
+            status = "final" if offset < 0 else "postponed" if offset == 2 and not number else "scheduled"
+            scheduled(f"{offset + 20:03}{number}", day.isoformat(), f"{day + timedelta(days=1)}T0{number}:30:00Z",
+                      status, home, away)
     save("schedule", rows, season_type="All")
     assert calculate.run(con, SEASON, TYPE)
     db.set_status(con, "team_games", SEASON, TYPE, len(team_games) // 2, len(team_games))

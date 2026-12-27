@@ -72,6 +72,26 @@ test("late games have the visitor's own day", async ({ page }) => {
   await expect(page.getByRole("region", { name: "Next games" })).toContainText(day)
 })
 
+for (const [timezoneId, moves] of [["America/Los_Angeles", false], ["Europe/Copenhagen", true], ["Pacific/Auckland", true]] as const) {
+  test.describe(`in ${timezoneId}`, () => {
+    test.use({ timezoneId })
+
+    test("games are listed on the visitor's own day everywhere", async ({ page }) => {
+      const { rows } = await (await page.request.get("/api/teams/1/games")).json()
+      const { GAME_DATE, START_UTC } = rows[0]
+      const inZone = (options: Intl.DateTimeFormatOptions) => new Date(START_UTC).toLocaleDateString("en-US", { ...options, timeZone: timezoneId })
+      const own = new Date(START_UTC).toLocaleDateString("en-CA", { timeZone: timezoneId })
+      expect(own !== GAME_DATE).toBe(moves) // the made-up games are at 0:30 to 2:30 UTC
+      await page.goto("/teams/1")
+      await expect(page.getByRole("region", { name: "Game log" }).getByRole("row").nth(1)).toContainText(inZone({ month: "short", day: "numeric" }))
+      await page.goto(`/games?day=${own}`)
+      const day = inZone({ weekday: "long", month: "long", day: "numeric" })
+      await expect(page.getByRole("heading", { level: 2 }).first()).toContainText(`${day}`)
+      await expect(page.getByRole("region", { name: "Games by day" }).getByRole("button", { name: new RegExp(`^${day}, [1-9]`) })).toHaveAttribute("aria-pressed", "true")
+    })
+  })
+}
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 375, height: 800 }, hasTouch: true })
 

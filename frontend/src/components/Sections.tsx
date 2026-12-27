@@ -1,13 +1,13 @@
 import { Link } from "react-router"
 import { useApi, type Kind, type Stats } from "../lib/api"
-import { showDay } from "../lib/dates"
+import { localDay, showDay } from "../lib/dates"
 import { format } from "../lib/format"
 import { titleOf } from "../lib/stats"
 import { Panel, PanelFailed } from "./Page"
 import { SmallTable } from "./SmallTable"
 import { Rated } from "./Tier"
 
-export type GameRow = { GAME_ID: string; GAME_DATE: string; MATCHUP: string; WL: string | null } & Record<string, number | string | null>
+export type GameRow = { GAME_ID: string; GAME_DATE: string; START_UTC: string | null; MATCHUP: string; WL: string | null } & Record<string, number | string | null>
 type PlayType = { PLAY_TYPE: string; TYPE_GROUPING: string; TEAM_ID: number; TEAM_ABBREVIATION: string; PERCENTILE: number | null; POSS: number | null; POSS_PCT: number | null; PPP: number | null; EFG_PCT: number | null }
 type Side = { MIN: number; OFF_RATING: number; DEF_RATING: number; NET_RATING: number } | null
 type OnOff = { team_id: number; team: string; player_id: number; name: string; on: Side; off: Side; net_difference: number | null }
@@ -23,13 +23,13 @@ export function GameLog({ rows, kind }: { rows: GameRow[]; kind: Kind }) {
   const shots = (r: GameRow, made: string, tried: string) => `${whole(r, made)}-${whole(r, tried)}`
   return (
     <Panel title="Game log" className="mt-4" note={`${rows.length} ${rows.length === 1 ? "game" : "games"}`}>
-      <SmallTable tall label="Game log" head={[["Date", ""], ["Game", "Home games are written with vs., away games with @"], ["W/L", "Won or lost"],
+      <SmallTable tall label="Game log" head={[["Date", "In your own time zone"], ["Game", "Home games are written with vs., away games with @"], ["W/L", "Won or lost"],
         ...(kind === "players" ? [["MIN", "Minutes on the court"] as [string, string]] : []),
         ...["PTS", "REB", "AST", "STL", "BLK", "TOV"].map((s): [string, string] => [s, titleOf(kind, s)]),
         ["FG", "Shots made and taken, twos and threes"], ["3P", "Threes made and taken"], ["FT", "Free throws made and taken"],
         ["+/−", kind === "players" ? "Points the team won or lost by with the player on the court" : "Points won or lost by"]]}
         rows={rows.map((r) => ({ key: `${r.GAME_ID}`, cells: [
-          <span className="whitespace-nowrap">{showDay(r.GAME_DATE, { month: "short", day: "numeric" })}</span>, r.MATCHUP,
+          <span className="whitespace-nowrap">{showDay(localDay(r.START_UTC, r.GAME_DATE), { month: "short", day: "numeric" })}</span>, r.MATCHUP,
           <span className={r.WL === "W" ? "font-bold" : "text-soft"}>{r.WL}</span>,
           ...(kind === "players" ? [whole(r, "MIN")] : []),
           <strong>{whole(r, "PTS")}</strong>, whole(r, "REB"), whole(r, "AST"), whole(r, "STL"), whole(r, "BLK"), whole(r, "TOV"),

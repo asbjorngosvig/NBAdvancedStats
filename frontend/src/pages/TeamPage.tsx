@@ -5,8 +5,9 @@ import { GameLog, OnOff, PlayTypes, ShotZones, type GameRow } from "../component
 import { gameState } from "../components/GamesBar"
 import { SmallTable } from "../components/SmallTable"
 import { TeamMark } from "../components/TeamMark"
-import { useApi, type Game, type Schedule, type Table, type Team } from "../lib/api"
-import { addDays, gameDay, localDay, showDay, showTime } from "../lib/dates"
+import { useApi, type Game, type Table, type Team } from "../lib/api"
+import { addDays, showDay, showTime, visitorDay } from "../lib/dates"
+import { useSchedule } from "../lib/schedule"
 import { format, ordinal, type Format } from "../lib/format"
 import { titleOf } from "../lib/stats"
 import { RATING } from "../lib/tiers"
@@ -35,16 +36,17 @@ function Roster({ id }: { id: number }) {
 const upcoming = (g: Game) => g.status === "scheduled" && (!g.start || Date.parse(g.start) > Date.now())
 
 function Upcoming({ id }: { id: number }) {
-  const today = gameDay()
-  const { data, error, retry } = useApi<Schedule>(`/schedule?team_id=${id}&start=${today}&end=${addDays(today, 60)}&limit=10`)
+  const today = visitorDay()
+  const { games: near, error, retry } = useSchedule(addDays(today, -1), addDays(today, 60), `team_id=${id}&limit=12`)
   if (error) return <PanelFailed title="Next games" error={error} retry={retry} />
-  const games = data?.rows.filter((g) => g.status !== "final").slice(0, 6)
+  // A game that began before midnight can still be played.
+  const games = near?.filter((g) => g.status !== "final" && (g.date >= today || gameState(g) === "In progress")).slice(0, 6)
   if (!games?.length) return null
   return (
     <Panel title="Next games">
-      <SmallTable label="Next games" head={[["Day", ""], ["Opponent", "Home games are written with vs., away games with at"], ["Record", "Games the opponent has won and lost"], ["Start", "In your own time zone"]]} rows={games.map((g) => {
+      <SmallTable label="Next games" head={[["Day", "In your own time zone"], ["Opponent", "Home games are written with vs., away games with at"], ["Record", "Games the opponent has won and lost"], ["Start", "In your own time zone"]]} rows={games.map((g) => {
         const home = g.home.id === id, other = home ? g.away : g.home
-        return { key: g.id, cells: [showDay(localDay(g.start, g.date), { weekday: "short", month: "short", day: "numeric" }),
+        return { key: g.id, cells: [showDay(g.date, { weekday: "short", month: "short", day: "numeric" }),
           <span>{home || g.neutral ? "vs." : "at"}{" "}<TeamMark className="ml-1.5" team={other.team} id={other.id} /></span>,
           other.wins == null ? "–" : `${other.wins}-${other.losses}`, upcoming(g) ? showTime(g.start) : gameState(g)] }
       })} />

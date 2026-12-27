@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event"
 import { expect, it } from "vitest"
 import { gameState } from "../components/GamesBar"
 import { clearAnswers } from "../lib/api"
-import { addDays, localDay, showDay } from "../lib/dates"
+import { addDays, localDay, showDay, visitorDay } from "../lib/dates"
 import { fake, address, today, side, game, open, label, gamesBar } from "./site"
 
 it("unfolds the scores of a day in the bar", async () => {
@@ -152,6 +152,17 @@ it("shows the next games of a team on the visitor's own day, and says when one i
   expect(rows[0].textContent).toContain("In progress")
   expect(rows[1].textContent).toContain(showDay(localDay(start, today), { weekday: "short", month: "short", day: "numeric" }))
   expect(rows.some((r) => r.textContent!.includes("Final"))).toBe(false)
+})
+
+it("shows a game on the visitor's day when the American day is another one", async () => {
+  const start = new Date(`${addDays(today, 1)}T12:00:00`) // noon tomorrow here
+  fake.extraGames = [game(today, { id: "abroad", start: start.toISOString(), home: side(7) })]
+  open(`/games?day=${addDays(today, 1)}`)
+  const heading = await screen.findByRole("heading", { name: new RegExp(`${label(visitorDay(start)).source}.*1 game$`) })
+  expect(within(heading.parentElement!).getByRole("link", { name: "Team 7" })).toBeTruthy()
+  expect(within(heading.parentElement!).getByText(/^0?12[:.]00/)).toBeTruthy() // without a weekday
+  expect(gamesBar().getByRole("button", { name: new RegExp(`${label(addDays(today, 1)).source}, 1 game$`) })).toBeTruthy()
+  expect(gamesBar().getByRole("button", { name: new RegExp(`${label(today).source}, 0 games$`) })).toBeTruthy()
 })
 
 it("says when the chosen day has no games", async () => {

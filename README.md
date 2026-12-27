@@ -200,7 +200,8 @@ places in a tier. The colours of single stats use the same limits on the percent
 3%, S the top 10% and so on.
 
 The bar at the top shows a week with a mark for every game. A day unfolds its scores, the month opens
-a calendar, and on wide screens the game being played now or next is shown to the right.
+a calendar, and on wide screens the game being played now or next is shown to the right. All days and times are in the visitor's own time zone, also in the game logs. The API has
+American days, so the website asks for a day more at both ends and sorts the games into days itself.
 
 ## Testing
 
