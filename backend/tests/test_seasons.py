@@ -120,7 +120,7 @@ def path(tmp_path_factory):
                                 for i in ids])
         save(f"{kind}_play_types", [{f"{kind.upper()}_ID": i, "PLAY_TYPE": "Cut", "TYPE_GROUPING": "offensive",
                                      "PPP": 1.0} for i in ids])
-    save("lineups_base", [{"TEAM_ID": 1, "GROUP_ID": "-1-2-", "MIN": 50}])
+    save("lineups_base", [{"TEAM_ID": 1, "GROUP_ID": "-1-2-", "GROUP_NAME": "A - B", "MIN": 50}])
     save("player_on_off", [{"TEAM_ID": 1, "TEAM_ABBREVIATION": "T1", "VS_PLAYER_ID": 101, "VS_PLAYER_NAME": "P",
                             "COURT_STATUS": s, "GP": 1, "MIN": 1, "OFF_RATING": 1, "DEF_RATING": 1, "NET_RATING": 0}
                            for s in ("On", "Off")])
