@@ -135,8 +135,8 @@ function TeamStats({ away, home }: { away: GameSide; home: GameSide }) {
     <Panel title="Team stats">
       <table aria-label="Team stats" className="w-full table-fixed">
         <thead><tr>
-          <th scope="col" className="w-[30%] pb-2 text-left text-[15px] sm:w-[36%]">{away.team}</th><td />
-          <th scope="col" className="w-[30%] pb-2 text-right text-[15px] sm:w-[36%]">{home.team}</th>
+          <th scope="col" className="w-[30%] pb-2 text-right text-[15px] sm:w-[36%]">{away.team}</th><td />
+          <th scope="col" className="w-[30%] pb-2 text-left text-[15px] sm:w-[36%]">{home.team}</th>
         </tr></thead>
         <tbody>
           {COMPARED.map(({ stat, name, as, shots, low, plain }) => {
@@ -146,7 +146,7 @@ function TeamStats({ away, home }: { away: GameSide; home: GameSide }) {
               const count = shots && <span className="text-[13px] font-normal text-soft">{made(side.stats!, ...shots)}</span>
               return (
                 <td className="border-t border-row py-2">
-                  <span className={`flex items-baseline gap-2 ${right ? "flex-row-reverse" : ""} ${better ? "font-bold" : ""}`}>{format(own, as)}{as === "share" && own != null && "%"}{count}</span>
+                  <span className={`flex items-baseline gap-2 ${right ? "" : "flex-row-reverse"} ${better ? "font-bold" : ""}`}>{format(own, as)}{as === "share" && own != null && "%"}{count}</span>
                   <span aria-hidden className={`mt-1 flex h-1.5 overflow-hidden rounded-full bg-raised ${right ? "" : "justify-end"}`}>
                     <span className="rounded-full" style={{ width: `${total ? (100 * (own ?? 0)) / total : 0}%`, background: better || plain ? teamColor(side.team) : "var(--bar)" }} />
                   </span>
