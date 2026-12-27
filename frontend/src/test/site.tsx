@@ -35,7 +35,7 @@ const EXTRA = [{ id: 12, name: "Bo Berg", team_id: 2, team: "T2", PASSES_MADE: 5
 export const fake = {
   asked: [] as string[], down: false, extraGames: [] as Game[], noGames: false, ranks: [1],
   broken: /^$/, // addresses that fail
-  game: null as GameDetails | null,
+  game: null as GameDetails | null, noScores: false, // games that are in the log but not in the schedule yet
 }
 
 function answer(url: string): unknown {
@@ -71,7 +71,7 @@ function answer(url: string): unknown {
       stats: { W: stat(9, 80), NETRTG: stat(4.2, 80) } }
     case "/api/players/11/games": case "/api/teams/1/games": return { rows: [
       { GAME_ID: "2", GAME_DATE: "2026-12-23", START_UTC: "2026-12-23T17:00:00Z", MATCHUP: "T1 vs. T2", WL: "W", TEAM_SCORE: 113, OPP_SCORE: 104, PTS: 31, MIN: 30, FGM: 10, FGA: 20, PLUS_MINUS: 12 },
-      { GAME_ID: "1", GAME_DATE: "2026-12-21", START_UTC: null, MATCHUP: "T1 @ T3", WL: "L", TEAM_SCORE: 90, OPP_SCORE: 98, PTS: 10, MIN: 30, FGM: 4, FGA: 20, PLUS_MINUS: -8 }] }
+      { GAME_ID: "1", GAME_DATE: "2026-12-21", START_UTC: null, MATCHUP: "T1 @ T3", WL: "L", TEAM_SCORE: 90, OPP_SCORE: 98, PTS: 10, MIN: 30, FGM: 4, FGA: 20, PLUS_MINUS: -8 }].map((r) => fake.noScores ? { ...r, TEAM_SCORE: null, OPP_SCORE: null } : r) }
     case "/api/players/11/play-types": case "/api/teams/1/play-types": return { rows: [
       { PLAY_TYPE: "PRBallHandler", TYPE_GROUPING: "offensive", TEAM_ID: 1, PERCENTILE: 0.9, POSS: 5, POSS_PCT: 0.4, PPP: 1.02, EFG_PCT: 0.5, RANK: 21, OF: 213 },
       { PLAY_TYPE: "Postup", TYPE_GROUPING: "defensive", TEAM_ID: 1, PERCENTILE: 0.1, POSS: 5, POSS_PCT: 0.4, PPP: 0.9, EFG_PCT: 0.5 }] }
@@ -107,7 +107,7 @@ beforeAll(() => import("../pages/PlayerPage"), 60_000)
 
 beforeEach(() => {
   clearAnswers()
-  Object.assign(fake, { asked: [], down: false, extraGames: [], noGames: false, ranks: [1], broken: /^$/, game: PLAYED })
+  Object.assign(fake, { asked: [], down: false, extraGames: [], noGames: false, ranks: [1], broken: /^$/, game: PLAYED, noScores: false })
   window.scrollTo = () => {}
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
   vi.stubGlobal("fetch", async (url: string) => {

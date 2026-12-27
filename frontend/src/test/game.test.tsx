@@ -30,8 +30,8 @@ it("shows the players of each team, with the team in the last row", async () => 
 })
 
 it("sorts the players of one team by the stat that is pressed, with the team still last", async () => {
-  const player = (id: number, name: string, REB: number, TS_PCT: number | null) => ({ id, name, stats: { ...PLAYED.home.players[0].stats, REB, TS_PCT } })
-  fake.game = { ...PLAYED, home: { ...PLAYED.home, players: [player(1, "Ann", 5, null), player(2, "Bo", 11, 0.4), player(3, "Cy", 5, 0.7)] } }
+  const player = (id: number, name: string, REB: number, TS_PCT: number | null, FG3M: number) => ({ id, name, stats: { ...PLAYED.home.players[0].stats, REB, TS_PCT, FG3M, FG3A: 9 - FG3M } })
+  fake.game = { ...PLAYED, home: { ...PLAYED.home, players: [player(1, "Ann", 5, null, 0), player(2, "Bo", 11, 0.4, 4), player(3, "Cy", 5, 0.7, 2)] } }
   open(page)
   const box = within(await screen.findByRole("region", { name: "Box score of Team 1" }))
   const names = () => box.getAllByRole("rowheader").map((r) => r.textContent)
@@ -46,6 +46,8 @@ it("sorts the players of one team by the stat that is pressed, with the team sti
   expect(names()).toEqual(["Cy", "Bo", "Ann", "Team"])
   await press("TS%")
   expect(names()).toEqual(["Bo", "Cy", "Ann", "Team"]) // without a percentage still last
+  await press("3P")
+  expect(names()).toEqual(["Bo", "Cy", "Ann", "Team"]) // by those made, not by those taken
   expect(within(screen.getByRole("region", { name: "Box score of Team 2" })).getByRole("columnheader", { name: "MIN" }).getAttribute("aria-sort")).toBe("descending")
 })
 

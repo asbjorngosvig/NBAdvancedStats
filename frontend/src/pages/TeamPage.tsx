@@ -88,11 +88,10 @@ export function TeamPage() {
     <>
       <TeamCard team={team} />
       <SectionBar key={team.id} names={["Stats", "Schedule", "Roster", "Game log"]} />
-      <div className={games.data?.rows.length ? "lg:grid lg:grid-cols-[232px_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-4" : ""}>
+      <RecentGames rows={games.data?.rows}>
         <Headline stats={team.stats} />
         <NextGame team={team.id} />
-        <RecentGames rows={games.data?.rows} />
-      </div>
+      </RecentGames>
       <Section id="stats"><ProfilePanel kind="teams" stats={team.stats} /></Section>
       <Section id="schedule"><Upcoming id={team.id} /></Section>
       <Section id="roster"><Roster id={team.id} /></Section>

@@ -18,7 +18,7 @@ export function SmallTable({ label, head, rows, tall = false, pin = false, sort 
                 className={`border-b border-line px-2 py-1.5 caps max-sm:px-[3px] ${i ? "text-right" : `text-left ${pin ? "sticky left-0 z-2 bg-surface" : ""}`}`}>
                 {!sort || !i ? name : (
                   <button title={title} onClick={() => sort.press(name)} className={`relative uppercase hover:text-ink ${sort.by === name ? "text-accent" : ""}`}>
-                    {name}{sort.by === name && <span aria-hidden className="absolute top-1/2 right-full -translate-y-1/2 pr-px text-[8px]">{sort.up ? "▲" : "▼"}</span>}
+                    {name}{sort.by === name && <span aria-hidden className="absolute top-1/2 right-full max-sm:hidden -translate-y-1/2 pr-px text-[8px]">{sort.up ? "▲" : "▼"}</span>}
                   </button>)}
               </th>
             ))}

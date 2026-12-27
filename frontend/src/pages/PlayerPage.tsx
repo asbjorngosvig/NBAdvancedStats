@@ -18,11 +18,10 @@ export default function PlayerPage() {
   return (
     <>
       <PlayerCard player={player} />
-      <div className={games.data?.rows.length ? "lg:grid lg:grid-cols-[232px_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-4" : ""}>
+      <RecentGames rows={games.data?.rows}>
         <div><PlayerBars player={player} /></div>
         {player.team_id && <NextGame team={player.team_id} />}
-        <RecentGames rows={games.data?.rows} />
-      </div>
+      </RecentGames>
       <ProfilePanel kind="players" stats={player.stats}
         note={player.qualified ? undefined : "No rating or percentiles yet. They need at least 10 minutes per team game."} />
       {games.error && <div className="mb-4"><PanelFailed title="Games" error={games.error} retry={games.retry} /></div>}

@@ -45,7 +45,9 @@ def team_stats(own: dict, other: dict) -> dict:
 
 
 def player_stats(p: dict, team: dict) -> dict:
-    """Usage: the share of the team's plays that ended with this player, while on the court."""
+    """Usage: the share of the team's plays that ended with this player, while on the court.
+
+    Minutes are whole numbers, so a very short time could give more than all of them."""
     usage = percent(plays(p), (p["MIN"] or 0) / (team["MIN"] / 5) * plays(team)) if team["MIN"] else None
     return {"MIN": p["MIN"], **{c: p[c] for c in BOX}, **percentages(p), "STOCKS": p["STL"] + p["BLK"],
-            "PLUS_MINUS": p["PLUS_MINUS"], "USG_PCT": usage}
+            "PLUS_MINUS": p["PLUS_MINUS"], "USG_PCT": usage and min(usage, 100)}

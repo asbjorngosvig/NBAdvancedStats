@@ -361,6 +361,14 @@ it.each(["/teams/1", "/players/11"])("shows the last games in short on %s, with 
   await waitFor(() => expect(within(lines[0]).getByRole("link", { name: "T2" }).getAttribute("href")).toBe("/teams/2"))
 })
 
+it.each(["/teams/1", "/players/11"])("gives the numbers on %s the whole width while no score is known", async (page) => {
+  fake.noScores = true
+  open(page)
+  await screen.findByRole("region", { name: "Game log" })
+  expect(screen.queryByRole("region", { name: "Recent games" })).toBeNull()
+  expect(document.querySelector('[class*="grid-cols-[232px"]')).toBeNull()
+})
+
 it("shows more of the schedule with a button, skips days without games, and stops at the last game", async () => {
   fake.extraGames = [game(addDays(today, 20), { id: "a" }), game(addDays(today, 27), { id: "b" })]
   open(`/schedule?day=${today}`)
