@@ -18,6 +18,18 @@ it("compares players and points out the best, also when low is good", async () =
   expect((await screen.findByText(/^Add another player to compare/)).textContent).toBe("Add another player to compare with Bo Berg.")
 })
 
+it("has the stats between two players, and before three", async () => {
+  const roles = (label: string) => [...screen.getByRole("rowheader", { name: label }).parentElement!.children].map((c) => c.getAttribute("role"))
+  const head = () => screen.getAllByRole("row")[0].textContent
+  open("/compare/players?ids=11,12")
+  await screen.findByRole("table", { name: "Comparison" })
+  expect([roles("PTS"), head()]).toEqual([["cell", "rowheader", "cell"], "ČapekPer gameBerg"])
+  cleanup()
+  open("/compare/players?ids=11,12,13")
+  await screen.findByRole("table", { name: "Comparison" })
+  expect([roles("PTS"), head()]).toEqual([["rowheader", "cell", "cell", "cell"], "Per gameČapekBergDahl"])
+})
+
 it("adds a player to the comparison with the search, without leaving the page", async () => {
   open("/compare")
   expect(await screen.findByText("Add two players to start.")).toBeTruthy()

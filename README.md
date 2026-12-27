@@ -231,7 +231,7 @@ to the API and answer every other unknown address with `index.html`.
 | `/players`, `/teams` | Tables divided into categories, with tiers from S+ to F. The address holds the category, sorting and filters, so a view can be shared |
 | `/players/{id}`, `/teams/{id}` | This season and the career of a player. Percentiles, games, shot zones, play types, on/off, and for teams lineups and players |
 | `/leaders/players`, `/leaders/teams` | The five best in twelve stats |
-| `/compare/players?ids=1,2`, `/compare/teams?ids=1,2` | Up to four side by side, with the best number in each row marked. Players with too few minutes also get bars |
+| `/compare/players?ids=1,2`, `/compare/teams?ids=1,2` | Up to four side by side, two of them with the stats between them, and with the best number in each row marked. Players with too few minutes also get bars |
 | `/glossary` | Every stat in plain words |
 | `/ratings` | How the ratings and the tiers work |
 | `/standings`, `/schedule` | Both conferences, and a week of games with the top scorers of finished ones and a button for more |

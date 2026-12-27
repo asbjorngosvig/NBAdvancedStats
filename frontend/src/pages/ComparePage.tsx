@@ -1,4 +1,4 @@
-import { Fragment } from "react"
+import { Fragment, type ReactNode } from "react"
 import { Link, useSearchParams } from "react-router"
 import { Failed, Loading, PageHead, usePageTitle } from "../components/Page"
 import { PeriodChoice } from "../components/PeriodChoice"
@@ -49,7 +49,11 @@ export function ComparePage({ kind }: { kind: Kind }) {
   const missing = !loading && !!data && chosen.length < ids.length
   const absent = chosen.filter((d) => !played(d.stats)).map((d) => d.name)
   const short = shortNames(chosen.map((d) => d.name))
-  const columns = { gridTemplateColumns: `minmax(86px, 1.1fr) repeat(${chosen.length}, minmax(0, 2fr))` }
+  // Two have the stats between them, with the numbers beside the name of the stat. More are in columns, close to each other.
+  const two = chosen.length === 2, layout = `grid items-center ${two ? "gap-x-3 sm:gap-x-6" : "gap-x-2 sm:gap-x-8"}`
+  const paddingInline = two ? "1rem" : `max(1rem, calc((100% - ${170 + chosen.length * 232}px) / 2))`
+  const columns = { paddingInline, gridTemplateColumns: two ? "minmax(0, 1fr) minmax(74px, 0.3fr) minmax(0, 1fr)" : `minmax(58px, 0.85fr) repeat(${chosen.length}, minmax(0, 1fr))` }
+  const inRow = (label: ReactNode, cells: ReactNode[]) => two ? [cells[0], label, cells[1]] : [label, ...cells]
 
   return (
     <>
@@ -84,37 +88,37 @@ export function ComparePage({ kind }: { kind: Kind }) {
         : (
           <section className="panel overflow-hidden" aria-busy={loading}>
             <div role="table" aria-label="Comparison">
-              <div role="row" className="sticky top-0 z-10 grid items-center gap-x-3 border-b border-line bg-raised px-4 py-2.5 sm:gap-x-8" style={columns}>
-                <span role="columnheader" className="caps">Per game</span>
-                {chosen.map((d, i) => <span key={d.id} role="columnheader" lang="en" className="text-right leading-tight font-bold wrap-break-word hyphens-auto max-sm:text-[12px]">
+              <div role="row" className={`sticky top-0 z-10 border-b border-line bg-raised py-2.5 ${layout}`} style={columns}>
+                {inRow(<span key="stat" role="columnheader" className={`caps ${two ? "text-center" : ""}`}>Per game</span>,
+                chosen.map((d, i) => <span key={d.id} role="columnheader" lang="en" className={`leading-tight font-bold wrap-break-word hyphens-auto ${two && i ? "text-left" : "text-right"} ${two ? "sm:text-[16px]" : "max-sm:text-[12px]"}`}>
                   <NameLink kind={kind} id={d.id}>{kind === "players" ? short[i] : <><span className="max-sm:hidden">{d.name}</span><span className="sm:hidden">{d.team}</span></>}</NameLink>
-                </span>)}
+                </span>))}
               </div>
               {[...PLAYED[kind], ...PROFILE[kind].filter((part) => part.columns.some((c) => period.has(kind, c)))].map((part) => (
                 <Fragment key={part.name}>
-                  <div role="row"><div role="columnheader" aria-colspan={chosen.length + 1}><h2 className="caps px-4 pt-5 pb-1.5">{part.name}</h2></div></div>
+                  <div role="row"><div role="columnheader" aria-colspan={chosen.length + 1}><h2 className={`caps pt-5 pb-1.5 ${two ? "text-center" : ""}`} style={{ paddingInline }}>{part.name}</h2></div></div>
                   {part.columns.filter((c) => period.has(kind, c)).map((c) => {
                     const best = bestOf(chosen.map((d) => d.stats), c)
                     return (
-                      <div key={c.stat} role="row" className="grid items-center gap-x-3 px-4 py-1.5 hover:bg-raised sm:gap-x-8" style={columns}>
-                        <span role="rowheader" title={c.title} className="font-semibold">{c.label}</span>
-                        {chosen.map((d, i) => {
+                      <div key={c.stat} role="row" className={`py-1.5 hover:bg-raised ${layout}`} style={columns}>
+                        {inRow(<span key="stat" role="rowheader" title={c.title} className={`font-semibold ${two ? "text-center" : ""}`}>{c.label}</span>,
+                        chosen.map((d, i) => {
                           const s = d.stats[perGame(c)]
                           const percentile = s?.percentile ?? s?.would_be
                           const tier = c.plain || percentile == null ? undefined : tierOfStat(c.stat, s?.value, percentile)
                           const place = s?.rank ? `${s.rank} of ${s.of}`
                             : c.plain || s?.would_be == null ? "not ranked" : `better than ${Math.floor(s.would_be)}% of ranked players, but has too few minutes to be ranked`
                           return (
-                            <span key={d.id} role="cell" title={`${d.name}: ${place}`} className="flex items-center justify-end gap-3">
-                              {!c.plain && <span aria-hidden className="h-2 flex-1 overflow-hidden rounded-full bg-raised max-sm:hidden">
+                            <span key={d.id} role="cell" title={`${d.name}: ${place}`} className={`flex items-center gap-3 ${two && i ? "flex-row-reverse" : ""} justify-end ${two ? `max-sm:flex-col-reverse max-sm:gap-1 ${i ? "max-sm:items-start" : "max-sm:items-end"}` : ""}`}>
+                              {!c.plain && <span aria-hidden className={`h-2 flex-1 overflow-hidden rounded-full bg-raised ${two ? "flex max-sm:h-1.5 max-sm:w-full max-sm:flex-none" : "max-sm:hidden"} ${two && !i ? "justify-end" : ""}`}>
                                 {tier && <span className="grow-bar block h-full rounded-full" style={{ width: `${Math.max(percentile!, 1.5)}%`, background: tier.color }} />}
                               </span>}
-                              <span className={`w-16 rounded px-1.5 py-0.5 text-right tabular-nums ${best[i] ? "bg-accent font-bold text-on-accent" : "text-soft"}`}>
+                              <span className={`w-16 rounded px-1.5 py-0.5 tabular-nums ${two && i ? "text-left" : "text-right"} ${best[i] ? "bg-accent font-bold text-on-accent" : "text-soft"}`}>
                                 {format(s?.value, c.format)}{s?.value == null ? "" : unit(c.format)}{best[i] && <span className="sr-only"> best</span>}
                               </span>
                             </span>
                           )
-                        })}
+                        }))}
                       </div>
                     )
                   })}
