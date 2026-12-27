@@ -70,6 +70,8 @@ def calc_player(games: pd.DataFrame, team: pd.DataFrame, positions: pd.Series) -
     p["POSITION"] = positions.reindex(p.index)
     p["GP"] = grouped.size()
     p = p.join(grouped[["MIN", *BOX]].sum())
+    p["STOCKS"] = p.STL + p.BLK
+    counted = [*BOX, "STOCKS"]
 
     by_player = stints.groupby("PLAYER_ID")
     # min_count: a player without any minutes gets a missing value instead of 0.
@@ -80,10 +82,10 @@ def calc_player(games: pd.DataFrame, team: pd.DataFrame, positions: pd.Series) -
     rates = [c[:-len("_TOP")] for c in total if c.endswith("_TOP")]
     return add_columns(p, {
         "MIN_PG": p.MIN / p.GP,
-        **{f"{c}_PG": p[c] / p.GP for c in BOX},
-        **{f"{c}_PER36": 36 * ratio(p[c], p.MIN) for c in BOX},
+        **{f"{c}_PG": p[c] / p.GP for c in counted},
+        **{f"{c}_PER36": 36 * ratio(p[c], p.MIN) for c in counted},
         "POSS": total.POSS,
-        **{f"{c}_PER100": 100 * ratio(p[c], total.POSS) for c in BOX},
+        **{f"{c}_PER100": 100 * ratio(p[c], total.POSS) for c in counted},
         **shooting(p),
         **{c: 100 * ratio(total[c + "_TOP"], total[c + "_BOTTOM"]) for c in rates},
         "PER": 15 * ratio(ratio(total.PER_MIN, p.MIN), league_per),

@@ -48,6 +48,45 @@ test("a game being played is readable in both themes", async ({ page }) => {
   }
 })
 
+test("the bars of a player fit from phone to desktop, also with a long career", async ({ page }) => {
+  await page.route("**/api/players/101", async (route) => {
+    const response = await route.fetch(), body = await response.json()
+    const stats = { ...body.career.stats, PTS: 43874, PTS_PG: 26.7, REB: 12254, FGM: 16124, BPM: -10.1 }
+    await route.fulfill({ response, json: { ...body, career: { seasons: 24, games: 1646, stats } } })
+  })
+  await ready(page, "/players/101")
+  for (const width of [360, 375, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 800 })
+    for (const name of ["2026-27", "Career"]) {
+      const cells = page.getByRole("region", { name, exact: true }).locator("dl > div")
+      await expect(cells).toHaveCount(9)
+      const bad = await cells.evaluateAll((all) => all.filter((e) => e.scrollWidth > e.clientWidth || e.lastElementChild!.getBoundingClientRect().height > 40).map((e) => e.textContent))
+      expect(bad, `${name} at ${width}`).toEqual([])
+    }
+  }
+  await ready(page, "/players/108") // began before the seasons that are stored
+  await expect(page.getByRole("region", { name: "2026-27", exact: true })).toBeVisible()
+  await expect(page.getByRole("region", { name: "Career" })).toHaveCount(0)
+})
+
+test("ranks up to three digits line up beside the percentiles", async ({ page }) => {
+  await page.route("**/api/players/101", async (route) => {
+    const response = await route.fetch(), body = await response.json()
+    for (const [stat, rank] of [["PTS_PG", 303], ["FGA_PG", 2], ["FTA_PG", null]] as const) body.stats[stat].rank = rank
+    await route.fulfill({ response, json: body })
+  })
+  await ready(page, "/players/101")
+  const rows = page.locator("section", { has: page.getByRole("heading", { name: "Compared to the league" }) }).locator("section").first().locator("li")
+  await expect(rows.nth(0)).toContainText("303rd")
+  for (const width of [360, 375, 768, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    const bad = await rows.evaluateAll((all) => all.flatMap((li) => [...li.children].slice(2)).filter((e) => e.scrollWidth > e.clientWidth || e.clientHeight > 24).map((e) => e.textContent))
+    expect(bad, `cut or wrapped at ${width}`).toEqual([])
+    const edges = await rows.evaluateAll((all) => all.map((li) => Math.round(li.children[3].getBoundingClientRect().right)))
+    expect(new Set(edges).size).toBe(1)
+  }
+})
+
 test("small tables fit beside each other and on phones", async ({ page }) => {
   await ready(page, "/teams/1")
   for (const width of [375, 1024]) {

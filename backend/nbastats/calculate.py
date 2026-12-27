@@ -46,14 +46,8 @@ def to_rows(frame: pd.DataFrame) -> tuple[list[str], list]:
     return list(frame.columns), frame.where(frame.notna(), None).to_numpy().tolist()
 
 
-def calculate(con, season, season_type, log=print) -> int:
-    """Replace the calculated stats of one part of a season. Returns the number of games used."""
-    team_games = finished(read(
-        con, "team_games", ["GAME_ID", "GAME_DATE", "TEAM_ID", "TEAM_ABBREVIATION", "TEAM_NAME",
-                            "WL", "MIN", *BOX], season, season_type))
-    if team_games.empty:
-        log(f"{season} {season_type}: no finished games")
-        return 0
+def season_stats(team_games, player_games, positions, log=print) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """calc_team and calc_player from the finished() game logs of one part of a season."""
     complete = team_games.groupby("GAME_ID").TEAM_ID.transform("nunique") == 2
     if not complete.all():
         log(f"Skipped {team_games.GAME_ID[~complete].nunique()} games with only one team in team_games")
@@ -62,9 +56,6 @@ def calculate(con, season, season_type, log=print) -> int:
             raise ValueError("no game has both teams")
     team = calc_team(team_games)
 
-    player_games = finished(read(
-        con, "player_games", ["GAME_ID", "GAME_DATE", "PLAYER_ID", "PLAYER_NAME", "TEAM_ID",
-                              "TEAM_ABBREVIATION", "WL", "MIN", *BOX], season, season_type))
     # Players are measured against their team, so both must cover the same games. They can differ
     # when one of the two downloads failed.
     sides = player_games.groupby("GAME_ID").TEAM_ID.nunique()
@@ -75,14 +66,28 @@ def calculate(con, season, season_type, log=print) -> int:
     if missing := team_games.GAME_ID.nunique() - len(shared):
         log(f"Player stats leave out {missing} games that are not in player_games")
         context = calc_team(team_games[team_games.GAME_ID.isin(shared)])
-    player = calc_player(player_games[player_games.GAME_ID.isin(shared)], context,
-                         read_positions(con, season, season_type))
+    return team, calc_player(player_games[player_games.GAME_ID.isin(shared)], context, positions)
+
+
+def calculate(con, season, season_type, log=print) -> int:
+    """Replace the calculated stats of one part of a season. Returns the number of games used."""
+    team_games = finished(read(
+        con, "team_games", ["GAME_ID", "GAME_DATE", "TEAM_ID", "TEAM_ABBREVIATION", "TEAM_NAME",
+                            "WL", "MIN", *BOX], season, season_type))
+    if team_games.empty:
+        log(f"{season} {season_type}: no finished games")
+        return 0
+    player_games = finished(read(
+        con, "player_games", ["GAME_ID", "GAME_DATE", "PLAYER_ID", "PLAYER_NAME", "TEAM_ID",
+                              "TEAM_ABBREVIATION", "WL", "MIN", *BOX], season, season_type))
+    team, player = season_stats(team_games, player_games, read_positions(con, season, season_type), log)
+    games = int(team.GP.sum()) // 2
 
     db.save_slices(con, [("calc_team", *to_rows(team), {}), ("calc_player", *to_rows(player), {})],
                    season, season_type)
     log(f"{season} {season_type}: calculated {len(team)} teams and {len(player)} players "
-        f"from {team_games.GAME_ID.nunique()} games")
-    return team_games.GAME_ID.nunique()
+        f"from {games} games")
+    return games
 
 
 def run(con, season, season_type, log=print) -> bool:

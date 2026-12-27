@@ -1,3 +1,5 @@
+import { STOCKS } from "./stats"
+
 /** What the short names in the tables stand for, by the name in the API. Also what the glossary can be searched for. */
 export const FULL_NAMES: Record<string, string> = {
   RATING: "Overall rating and tier", OFFENSE_RATING: "Offense rating", DEFENSE_RATING: "Defense rating",
@@ -33,6 +35,7 @@ export const OTHER_STATS: { label: string; name?: string; title: string }[] = [
   { label: "Off", name: "Off court", title: "The team's net rating while the player is off the court" },
   { label: "Diff", name: "On/off difference", title: "How much better or worse the team is with the player on the court" },
   { label: "+/−", name: "Plus/minus", title: "Points won or lost by while on the court" },
+  { label: STOCKS.label, name: "Steals plus blocks", title: STOCKS.title },
   { label: "PPP", name: "Points per possession", title: "Points scored per possession with a kind of play" },
   { label: "Poss", name: "Possessions", title: "Possessions per game that ended with a kind of play" },
   { label: "Share%", title: "Share of all shots or possessions that were of this kind" },

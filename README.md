@@ -16,6 +16,7 @@ version of the website work. It is not online yet.
 - [x] Download job and local database
 - [x] Automated tests and data checks
 - [x] Calculated stats: season averages from game logs, SRS, expected wins, PER, Win Shares, BPM, VORP
+- [x] Career averages and career BPM for every player
 - [x] API
 - [x] Website, first version: sortable stats tables, games calendar, standings, team and player pages, search
 - [x] Website: leaderboards, and comparison of players or teams
@@ -102,6 +103,24 @@ To calculate without downloading:
 It uses the latest season in the database and every part of it, unless you pass `--season`,
 `--season-type` or `--db`.
 
+### Careers
+
+The page of a player also shows the career, which needs the earlier seasons. Download them once, after the
+first download of the current season:
+
+```powershell
+.venv\Scripts\python -m nbastats.history
+```
+
+It goes back to the season where the longest career in the league began. That is 23 seasons, 47 requests and about
+four minutes. Each season is calculated in memory from its game logs, and only one small row per player is stored,
+which adds about 1.5 MB. It can be stopped and started again, skips seasons that are done, and refuses a season
+where games or players are missing. `--season 2012-13` repeats one season, `--allow-fewer` accepts a season with fewer games
+than expected, and `--db` works as above.
+
+After that the download job keeps careers complete by itself: it gets a season that is over when a new one begins, and older
+seasons if someone returns who began before all others. Without the earlier seasons, only rookies have a career.
+
 ### API
 
 Start the API on http://localhost:8000. It needs a database, and only reads from it.
@@ -123,7 +142,7 @@ http://localhost:8000/api/docs shows every option and lets you try it out.
 | `/api/search?q=jokic` | Teams and players by name, accents optional |
 | `/api/teams`, `/api/players` | Everyone with their stats. Can be sorted and filtered, for tables and leaderboards, with `percentiles=true` for the percentile of every stat, and `award_eligible_only=true` for players on pace for season awards |
 | `/api/compare/players?ids=1,2` | Two to ten players, or `teams`, side by side |
-| `/api/teams/{id}`, `/api/players/{id}` | Details and calculated stats |
+| `/api/teams/{id}`, `/api/players/{id}` | Details and calculated stats, and for players the career until this season |
 | `/api/players/{id}/stats/{group}` | Another group, such as `shot_zones` or `track_drives`. Also for teams |
 | `/api/players/{id}/games`, `/play-types`, `/on-off` | Game log, play types, on/off. Also for teams |
 | `/api/players/{id}/shot-defense` | How opponents shoot against a player |
@@ -187,7 +206,7 @@ to the API and answer every other unknown address with `index.html`.
 |---|---|
 | `/` | Search, the five best players in overall, offensive and defensive rating, points, assists and rebounds, the best teams, and the top of the standings |
 | `/players`, `/teams` | Tables divided into categories, with tiers from Z to F. The address holds the category, sorting and filters, so a view can be shared |
-| `/players/{id}`, `/teams/{id}` | Percentiles, games, shot zones, play types, on/off, and for teams lineups and players |
+| `/players/{id}`, `/teams/{id}` | This season and the career of a player. Percentiles, games, shot zones, play types, on/off, and for teams lineups and players |
 | `/leaders/players`, `/leaders/teams` | The five best in twelve stats |
 | `/compare/players?ids=1,2`, `/compare/teams?ids=1,2` | Up to four side by side, with the best number in each row marked |
 | `/glossary` | Every stat in plain words |
@@ -233,7 +252,7 @@ Check that the downloaded data itself is complete and consistent:
 .venv\Scripts\python -m nbastats.validate
 ```
 
-It compares game logs, schedule, standings, player totals and calculated stats with each other, and looks for missing,
+It compares game logs, schedule, standings, player totals, calculated stats and careers with each other, and looks for missing,
 failed, incomplete or outdated datasets. It exits with code 1 if the data has errors.
 
 ## Project layout
@@ -245,6 +264,8 @@ failed, incomplete or outdated datasets. It exits with code 1 if the data has er
 | `backend/nbastats/update.py` | Download job |
 | `backend/nbastats/db.py` | Database storage |
 | `backend/nbastats/calculate.py` | Calculates season stats and stores them |
+| `backend/nbastats/history.py` | Downloads what careers need from earlier seasons |
+| `backend/nbastats/career.py` | Adds up careers |
 | `backend/nbastats/calc/` | The formulas, without database access |
 | `backend/nbastats/api.py` | The API |
 | `backend/nbastats/nicknames.py` | Nicknames of teams and players, for the search |
@@ -294,6 +315,7 @@ and everything that depends on the team is calculated per team and then combined
 | Columns | Meaning and unit |
 |---|---|
 | `PTS`, `MIN` and other plain names | Season totals. A team's `MIN` counts all five players |
+| `STOCKS` | Steals plus blocks, only for players |
 | `*_PG`, `*_PER36`, `*_PER100` | Per game, per 36 minutes, per 100 team possessions |
 | `OPP_*` | The opponents' stats against this team |
 | `W_PCT`, `FG_PCT`, `FG3_PCT`, `FT_PCT`, `EFG_PCT`, `TS_PCT` | Fractions, 0.5 is 50% |
@@ -306,6 +328,12 @@ and everything that depends on the team is calculated per team and then combined
 | `PER`, `OWS`, `DWS`, `WS`, `WS_PER48` | League average PER is 15. Win Shares are in wins |
 | `OBPM`, `DBPM`, `BPM`, `VORP` | BPM is points per 100 possessions above average |
 | `BPM_POSITION`, `BPM_ROLE` | Estimates used by BPM: 1 is point guard or creator, 5 is center or receiver |
+
+`player_history` has one row per player for each earlier regular season: games, minutes, possessions, box score totals
+and BPM. It has everyone who played, so that a player who returns to the league has a career at once. These seasons
+cannot be chosen in the API. Careers are regular season only and are added up when they are shown: percentages come from the total
+number of shots, and BPM is the average weighted by possessions. If one of a player's seasons is missing, no career is shown.
+Career minutes can differ from NBA.com's by a few, because the game logs have whole minutes.
 
 A stat that cannot be calculated, such as FT% without attempts, is empty (`NULL`).
 

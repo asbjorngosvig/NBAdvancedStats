@@ -58,12 +58,50 @@ it("shows a player", async () => {
   expect(cells(/Dec 21/).slice(0, 4)).toEqual(["T1 @ T3", "L", "30", "10"])
 })
 
+/** The numbers of a bar at the top of the page: name, value and what is below. */
+const bar = (title: string) => within(screen.getByRole("region", { name: title })).getAllByRole("term").map((t) => [...t.parentElement!.children].map((c) => c.textContent))
+
+it("shows the season with ranks and the career with totals", async () => {
+  open("/players/11")
+  await screen.findByRole("heading", { name: "Career" }, { timeout: 5000 })
+  expect(bar("2026-27").map(([name]) => name)).toEqual(["PTS", "AST", "REB", "STOCKS", "FG%", "3P%", "FT%", "TS%", "BPM"])
+  expect(bar("2026-27").filter(([name]) => ["PTS", "STOCKS", "BPM"].includes(name!))).toEqual([["PTS", "20.0", "102nd of 303"], ["STOCKS", "2.5", "1st of 30"], ["BPM", "+5.0", "Not ranked"]])
+  expect(bar("Career")).toEqual([["PTS", "22.0", "33,000 total"], ["AST", "–", "– total"], ["REB", "–", "– total"], ["STOCKS", "2.0", "3,000 total"],
+    ["FG%", "50.0", "12,000 made"], ["3P%", "–", "0 made"], ["FT%", "–", "– made"], ["TS%", "60.0"], ["BPM", "−1.3"]])
+  expect(screen.getByText("7 seasons, 1,500 games")).toBeTruthy()
+  const stocks = screen.getAllByTitle("Steals and blocks added together")
+  expect(stocks.length).toBe(2)
+})
+
+it("shows only the season when the career is not known", async () => {
+  open("/players/12")
+  expect(await screen.findByRole("heading", { name: "2026-27" }, { timeout: 5000 })).toBeTruthy()
+  expect(screen.queryByText("Career")).toBeNull()
+  expect(bar("2026-27")).toHaveLength(9)
+})
+
+it("counts one season and one game", async () => {
+  open("/players/13")
+  expect(await screen.findByText("1 season, 1 game", {}, { timeout: 5000 })).toBeTruthy()
+})
+
 it("gives the bars the colour of their tier", async () => {
   open("/players/11")
   await screen.findByRole("heading", { name: "Ann Čapek" }, { timeout: 5000 })
-  const bar = (title: RegExp) => screen.getAllByTitle(title).find((e) => e.tagName === "LI")!.querySelector<HTMLElement>(".grow-bar")!.style
-  expect([bar(/^Points scored/).width, bar(/^Points scored/).background]).toEqual(["97%", "var(--tier-z)"])
-  expect([bar(/^Times the ball was lost/).width, bar(/^Times the ball was lost/).background]).toEqual(["3%", "var(--tier-f)"])
+  const line = (title: RegExp) => screen.getAllByTitle(title).find((e) => e.tagName === "LI")!.querySelector<HTMLElement>(".grow-bar")!.style
+  expect([line(/^Points scored/).width, line(/^Points scored/).background]).toEqual(["97%", "var(--tier-z)"])
+  expect([line(/^Times the ball was lost/).width, line(/^Times the ball was lost/).background]).toEqual(["3%", "var(--tier-f)"])
+})
+
+it.each([["/players/11", /^Points scored/, "102nd"], ["/teams/1", /^Points better than opponents/, "1st"]] as const)("shows the rank next to the percentile on %s", async (path, title, rank) => {
+  open(path)
+  await screen.findByRole("heading", { name: "Compared to the league" }, { timeout: 5000 })
+  const row = (stat: RegExp) => screen.getAllByTitle(stat).find((e) => e.tagName === "LI")!
+  const numbers = (stat: RegExp) => [...row(stat).children].slice(3).map((e) => e.textContent)
+  expect(numbers(title)).toEqual([`Rank ${rank}`, `${path === "/teams/1" ? 80 : 97} percentile`])
+  expect(row(title).title).toContain(path === "/teams/1" ? "1st of 30" : "102nd of 303")
+  if (path === "/players/11") expect(numbers(/^Points added per 100/)).toEqual(["–", "–"]) // BPM, not ranked
+  expect(screen.getAllByTitle(/^Place in the league/)).toHaveLength(screen.getAllByText("Pctl").length)
 })
 
 it.each(["/players/11", "/teams/1"])("says which parts of %s could not be loaded, and tries them again", async (path) => {

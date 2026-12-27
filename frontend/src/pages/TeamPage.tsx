@@ -92,7 +92,7 @@ export function TeamPage() {
           <span>{ordinal(s.conference_rank)} in the {s.conference}</span>
           <span>Home {s.home}</span><span>Road {s.road}</span><span>Last ten {s.last_10}</span><span>Streak {s.streak}</span>
         </p>} />
-      <Headline kind="teams" stats={team.stats} />
+      <Headline stats={team.stats} />
       <NextGame team={team.id} />
       <ProfilePanel kind="teams" stats={team.stats} />
       <Roster id={team.id} />
