@@ -7,7 +7,7 @@ import argparse
 import sys
 from contextlib import closing
 
-from . import calculate, career, db
+from . import calculate, career, db, periods
 from .datasets import SCHEDULE, WHOLE_SEASON, build_catalog
 from .update import current_season
 
@@ -102,6 +102,9 @@ def validate(con, season: str, season_type: str) -> tuple[list[str], list[str]]:
                         (season,)).fetchone()[0]
         if n:
             errors.append(f"schedule: {n} games are listed twice")
+        if days := periods.missing(con, season):
+            n = sum(map(len, days.values()))
+            warnings.append(f"{periods.TABLE}: {n} finished games have no points per quarter that add up to the score")
 
     # Against NBA.com's own season tables
     log = {r["TEAM_ID"]: r for r in rows("""SELECT TEAM_ID, TEAM_NAME, SUM(WL = 'W') W, SUM(WL = 'L') L, SUM(PTS) PTS

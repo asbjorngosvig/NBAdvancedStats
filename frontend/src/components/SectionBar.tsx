@@ -1,7 +1,10 @@
-import { useEffect, useState } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 
 const GAP = 12
 const at = (name: string) => document.getElementById(name.toLowerCase().replaceAll(" ", "-"))
+
+/** A part of a page that the bar can scroll to, below the bar itself. */
+export const Section = ({ id, children }: { id: string; children: ReactNode }) => <div id={id} tabIndex={-1} className="scroll-mt-15 outline-none">{children}</div>
 
 /** Buttons that scroll to the sections of a page, which have the same ids: "Game log" is "game-log". It stays at the top
  *  of the screen, and marks the section that is being read. */

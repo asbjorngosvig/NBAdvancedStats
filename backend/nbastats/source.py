@@ -71,7 +71,19 @@ def parse_schedule(payload: dict) -> Table:
     return Table(list(rows[0]) if rows else [], [list(r.values()) for r in rows])
 
 
+def parse_scoreboard(payload: dict) -> Table:
+    """The points of every team in every period of the finished games of a day. Overtimes are period 5 and up."""
+    rows = []
+    for g in payload["scoreboard"]["games"]:
+        if GAME_STATUS.get(g.get("gameStatus")) == "final":
+            rows += [[g["gameId"], t["teamId"], p["period"], p["score"]]
+                     for t in (g["homeTeam"], g["awayTeam"]) for p in t.get("periods") or []]
+    return Table(["GAME_ID", "TEAM_ID", "PERIOD", "PTS"], rows)
+
+
 def parse(payload: dict, result_set: str | None = None) -> Table:
+    if "scoreboard" in payload:
+        return parse_scoreboard(payload)
     if "leagueSchedule" in payload:
         return parse_schedule(payload)
     sets = payload.get("resultSets", payload.get("resultSet"))
@@ -102,7 +114,7 @@ class NbaSource:
               result_set: str | None = None) -> Table:
         cls = getattr(endpoints, endpoint)
         accepted = inspect.signature(cls.__init__).parameters
-        kwargs = dict(params, season=season)
+        kwargs = dict(params, season=season) if "season" in accepted else dict(params)
         for name in ("season_type_all_star", "season_type"):
             if name in accepted:
                 kwargs[name] = season_type

@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { useNavigate } from "react-router"
 import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { localDay, showDay } from "../lib/dates"
 import { Panel } from "./Page"
@@ -10,6 +11,7 @@ const CHOICES: [string, string][] = [["PTS", "Points"], ["REB", "Rebounds"], ["A
 /** One bar per game, oldest first, with the season average as a line. */
 export default function GameChart({ rows }: { rows: GameRow[] }) {
   const [stat, setStat] = useState("PTS")
+  const navigate = useNavigate()
   const name = CHOICES.find(([id]) => id === stat)![1]
   const games = rows.toReversed().map((r) => ({ id: r.GAME_ID, date: localDay(r.START_UTC, r.GAME_DATE), game: r.MATCHUP, value: Number(r[stat] ?? 0) }))
   const average = games.reduce((sum, g) => sum + g.value, 0) / games.length
@@ -27,7 +29,8 @@ export default function GameChart({ rows }: { rows: GameRow[] }) {
       </span>}>
       <div className="h-56" role="img" aria-label={`${name} in each game. The numbers are in the game log.`}>
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={games} margin={{ top: 8, right: 4, bottom: 0, left: 0 }} barCategoryGap={2}>
+          <BarChart data={games} margin={{ top: 8, right: 4, bottom: 0, left: 0 }} barCategoryGap={2} className="cursor-pointer"
+            onClick={({ activeTooltipIndex: i }) => { const g = games[Number(i ?? -1)]; if (g) void navigate(`/games/${g.id}`) }}>
             <CartesianGrid vertical={false} stroke="var(--line)" />
             <XAxis dataKey="id" tickFormatter={short} minTickGap={36} tickLine={false} axisLine={{ stroke: "var(--line)" }} tick={{ fill: "var(--soft)", fontSize: 12 }} />
             <YAxis width={32} tickLine={false} axisLine={false} allowDecimals={false} tick={{ fill: "var(--soft)", fontSize: 12 }} />

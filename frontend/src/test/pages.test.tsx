@@ -316,7 +316,7 @@ it("shows a finished game on one line with who scored the most for both teams", 
   open(`/schedule?day=${addDays(today, -1)}`)
   const [finished, next] = await screen.findAllByRole("article")
   expect(finished.textContent).toMatch(/^Final\/OTT2Team 299–101T1Team 1/)
-  const tops = within(finished).getAllByTitle(/^Most points/).map((e) => e.textContent)
+  const tops = within(finished).getAllByTitle(/^Most points/).map((e) => e.parentElement!.textContent)
   expect(tops).toEqual(["T2Bo Berg, Cy Young24 pts", "T1Ann Čapek31 pts"])
   expect(within(finished).getAllByTitle(/^Most points/)[0].title).toMatch(/: Bo Berg, Cy Young$/) // when there is no room for both
   expect(within(finished).getByRole("link", { name: "Ann Čapek" }).getAttribute("href")).toBe("/players/11")

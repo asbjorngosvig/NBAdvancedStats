@@ -1,13 +1,13 @@
-import { Fragment, type ReactNode } from "react"
+import { Fragment } from "react"
 import { useParams } from "react-router"
 import { Failed, Loading, Panel, PanelFailed, usePageTitle } from "../components/Page"
 import { Headline, ProfilePanel } from "../components/Profile"
 import { GameLog, OnOff, PlayTypes, ShotZones, type GameRow } from "../components/Sections"
 import { gameState } from "../components/GamesBar"
-import { NameLink } from "../components/Names"
+import { GameLink, NameLink } from "../components/Names"
 import { NextGame, useNextGames } from "../components/NextGame"
 import { RecentGames } from "../components/RecentGames"
-import { SectionBar } from "../components/SectionBar"
+import { Section, SectionBar } from "../components/SectionBar"
 import { SmallTable } from "../components/SmallTable"
 import { TeamCard } from "../components/TeamCard"
 import { TeamMark } from "../components/TeamMark"
@@ -38,9 +38,6 @@ function Roster({ id }: { id: number }) {
 
 const upcoming = (g: Game) => g.status === "scheduled" && (!g.start || Date.parse(g.start) > Date.now())
 
-/** A part of the page that the bar can scroll to, below the bar itself. */
-const Section = ({ id, children }: { id: string; children: ReactNode }) => <div id={id} tabIndex={-1} className="scroll-mt-15 outline-none">{children}</div>
-
 function Upcoming({ id }: { id: number }) {
   const { games: left } = useNextGames(id) // the next game above this says when they cannot be loaded
   const games = left?.slice(0, 6)
@@ -50,7 +47,7 @@ function Upcoming({ id }: { id: number }) {
     <Panel title="Schedule" className="mb-4">
       <SmallTable label="Schedule" head={[["Day", "In your own time zone"], ["Opponent", "Home games are written with vs., away games with at"], ["Record", "Games the opponent has won and lost"], ["Start", "In your own time zone"]]} rows={games.map((g) => {
         const home = g.home.id === id, other = home ? g.away : g.home
-        return { key: g.id, cells: [showDay(g.date, { weekday: "short", month: "short", day: "numeric" }),
+        return { key: g.id, cells: [<GameLink id={g.id}>{showDay(g.date, { weekday: "short", month: "short", day: "numeric" })}</GameLink>,
           <span>{home || g.neutral ? "vs." : "at"}{" "}<TeamMark className="ml-1.5" team={other.team} id={other.id} /></span>,
           other.wins == null ? "–" : `${other.wins}-${other.losses}`, upcoming(g) ? showTime(g.start) : gameState(g)] }
       })} />

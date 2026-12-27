@@ -14,5 +14,5 @@ export const test = base.extend<{ noErrors: void }>({
 export { expect }
 
 export const PAGES = ["/", "/players", "/players?view=shooting&mode=total", "/teams", "/teams?view=strength", "/players/101", "/teams/1",
-  "/leaders/players", "/leaders/teams", "/compare/players?ids=101,203,305,406", "/compare/teams?ids=1,2", "/standings", "/schedule",
+  "/leaders/players", "/leaders/teams", "/compare/players?ids=101,203,305,406", "/compare/teams?ids=1,2", "/standings", "/schedule", "/games/1", "/games/0600",
   "/ratings", "/glossary"]

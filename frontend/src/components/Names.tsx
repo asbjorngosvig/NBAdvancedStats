@@ -9,12 +9,17 @@ export function NameLink({ kind, id, row = false, className = "", children }: { 
   return <Link to={`/${kind}/${id}`} className={`hover:underline ${row ? "after:absolute after:inset-0" : ""} ${className}`}>{children}</Link>
 }
 
+/** Makes the whole row or box around it lead to the page of a game. That must be `relative`, and other links in it need `relative z-1`. */
+export function GameLink({ id, label, className = "", children }: { id: string; label?: string; className?: string; children: React.ReactNode }) {
+  return <Link to={`/games/${id}`} aria-label={label} className={`after:absolute after:inset-0 hover:underline ${className}`}>{children}</Link>
+}
+
 /** Teams by their abbreviation, for the places where NBA.com gives nothing else. Unknown ones are plain text. */
 export function TeamNames({ teams, between = ", " }: { teams: string[]; between?: string }) {
   const { data } = useApi<Table>("/teams?columns=W")
   return teams.map((team, i) => {
     const id = data?.rows.find((t) => t.team === team)?.id
-    return <Fragment key={team}>{i > 0 && between}{id ? <NameLink kind="teams" id={id}>{team}</NameLink> : team}</Fragment>
+    return <Fragment key={team}>{i > 0 && between}{id ? <NameLink kind="teams" id={id} className="relative z-1">{team}</NameLink> : team}</Fragment>
   })
 }
 

@@ -21,6 +21,12 @@ export type Game = {
   label: string | null; sub_label: string | null; series: string | null; if_necessary: boolean
   arena: string | null; city: string | null; neutral: boolean; national_tv: string | null; home: Side; away: Side
 }
+/** A team in one game, with `record` its games at home or away until then. */
+export type GameSide = Side & {
+  record: { wins: number; losses: number }; periods: number[]; stats: Record<string, number | null> | null
+  players: { id: number; name: string; stats: Record<string, number | null> }[]
+}
+export type GameDetails = Omit<Game, "home" | "away"> & { season: string; home: GameSide; away: GameSide }
 export type Schedule = { season: string; updated_at: string; total: number; rows: Game[] }
 /** Regular seasons until this one, with plain numbers instead of ranks. */
 export type Career = { seasons: number; games: number; stats: Record<string, number | null> }
