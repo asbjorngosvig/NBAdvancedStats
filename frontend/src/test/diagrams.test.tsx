@@ -162,36 +162,40 @@ const numbers = async () => {
   return within(screen.getByRole("region", { name: "The numbers in the diagram" })).getAllByRole("row").slice(1).map((r) => [...r.children].map((c) => c.textContent))
 }
 
-it("opens with offense against defense for all teams", async () => {
+it("opens with players, and has offense against defense for all teams", async () => {
+  players()
   fake.replies["/api/teams"] = { season: "2026-27", rows: [["BOS", 118, 107], ["NYK", 114, 111]].map(([team, ORTG, DRTG], i) => ({ id: i + 1, name: `City ${team}`, team, team_id: i + 1, ORTG, DRTG })) }
-  open("/diagrams")
+  open("/diagrams?of=teams")
   await title("Offensive rating and defensive rating")
   expect(screen.getByText("2026-27")).toBeTruthy()
   expect(words(drawing())).toEqual(expect.arrayContaining(["City BOS", "City NYK"]))
   expect(await numbers()).toEqual([["City BOS", "118.0", "107.0"], ["City NYK", "114.0", "111.0"]])
   expect(screen.getAllByRole("link", { name: "Diagrams" })[0].getAttribute("href")).toBe("/diagrams")
+  await userEvent.click(screen.getByRole("button", { name: "Players" }))
+  expect(address).toBe("/diagrams")
+  await title("Usage rate and true shooting percentage")
 })
 
 it("leaves out players with few minutes, unless they are asked for or chosen", async () => {
   players()
-  open("/diagrams?of=players&ids=11")
+  open("/diagrams?ids=11")
   await title("Usage rate and true shooting percentage")
   expect((await numbers()).map((r) => r[0])).toEqual(["Ann Čapek", "Bo Berg", "Cy Young"])
   expect(words(drawing())).toContain("Ann Čapek")
   expect(words(drawing())).not.toContain("Bo Berg")
   await userEvent.click(screen.getByRole("checkbox", { name: "Regulars only" }))
-  expect(address).toBe("/diagrams?of=players&ids=11&all=1")
+  expect(address).toBe("/diagrams?ids=11&all=1")
   expect(within(screen.getByRole("region", { name: "The numbers in the diagram" })).getAllByRole("row")).toHaveLength(1 + 4)
   await userEvent.click(screen.getByRole("checkbox", { name: "Regulars only" }))
   await userEvent.type(screen.getByRole("combobox", { name: "Add the name of a player" }), "berg")
   await userEvent.click(await screen.findByRole("option", { name: /Bo Berg/ }))
-  expect(address).toBe("/diagrams?of=players&ids=11%2C12")
+  expect(address).toBe("/diagrams?ids=11%2C12")
   expect(words(drawing())).toContain("Bo Berg")
 })
 
 it("shows the best in a stat as bars, with the lowest first when low is good", async () => {
   players()
-  open("/diagrams?type=bars&of=players")
+  open("/diagrams?type=bars")
   await title("Points per game: 3 highest")
   expect(await numbers()).toEqual([["Ann Čapek", "30.0"], ["Bo Berg", "20.0"], ["Cy Young", "10.0"]])
   await userEvent.selectOptions(screen.getByRole("combobox", { name: "Stat" }), "TOV")
@@ -199,12 +203,12 @@ it("shows the best in a stat as bars, with the lowest first when low is good", a
   expect(words(drawing()).filter((t) => /^\d/.test(t!))).toEqual(["1.0", "2.0", "3.0"])
   await userEvent.selectOptions(screen.getByRole("combobox", { name: "Order" }), "highest")
   await title("Turnovers per game: 3 highest")
-  expect(address).toBe("/diagrams?type=bars&of=players&stat=TOV&order=highest")
+  expect(address).toBe("/diagrams?type=bars&stat=TOV&order=highest")
 })
 
 it("shows only the chosen ones as bars, and says who has no number", async () => {
   fake.replies["/api/players"] = { season: "2026-27", rows: [...SOME, { id: 15, name: "El None", team: "BOS", team_id: 1, PTS_PG: null }] }
-  open("/diagrams?type=bars&of=players&ids=14,12,15,999")
+  open("/diagrams?type=bars&ids=14,12,15,999")
   await title("Points per game")
   expect(await numbers()).toEqual([["Di Few", "40.0"], ["Bo Berg", "20.0"]])
   expect(screen.getByText("No number for El None.")).toBeTruthy()
@@ -215,12 +219,12 @@ it("shows only the chosen ones as bars, and says who has no number", async () =>
 
 it("starts a radar with the two best, and says who has too few minutes", async () => {
   players()
-  open("/diagrams?type=radar&of=players&stats=PTS,TS_PCT,TOV")
+  open("/diagrams?type=radar&stats=PTS,TS_PCT,TOV")
   await title("Ann Čapek and Bo Berg")
   expect(await numbers()).toEqual([["Points per game", "30.0", "60", "20.0", "40"], ["True shooting percentage", "60.0%", "60", "55.0%", "40"], ["Turnovers per game", "3.0", "60", "1.0", "40"]])
   expect((screen.getByRole("button", { name: "Remove PTS" }) as HTMLButtonElement).disabled).toBe(true) // three are needed
   await userEvent.selectOptions(screen.getByRole("combobox", { name: "Add a stat" }), "USG_PCT")
-  expect(address).toBe("/diagrams?type=radar&of=players&stats=PTS%2CTS_PCT%2CTOV%2CUSG_PCT")
+  expect(address).toBe("/diagrams?type=radar&stats=PTS%2CTS_PCT%2CTOV%2CUSG_PCT")
   await userEvent.click(screen.getByRole("button", { name: "Remove Ann Čapek" }))
   await title("Bo Berg")
   await userEvent.click(screen.getByRole("button", { name: "Remove Bo Berg" }))
@@ -231,7 +235,7 @@ it("starts a radar with the two best, and says who has too few minutes", async (
 
 it("shows where the numbers of someone with few minutes would be in a radar", async () => {
   players()
-  open("/diagrams?type=radar&of=players&stats=PTS,TS_PCT,TOV&ids=14,11,12,13")
+  open("/diagrams?type=radar&stats=PTS,TS_PCT,TOV&ids=14,11,12,13")
   await title("Di Few, Ann Čapek and Bo Berg") // three at most
   expect(screen.getByText(/^Di Few has too few minutes or shots to be ranked/)).toBeTruthy()
   expect(screen.getByText("3 is the most here.")).toBeTruthy()
@@ -240,7 +244,7 @@ it("shows where the numbers of someone with few minutes would be in a radar", as
 
 it("follows a stat through the season with the average of some games", async () => {
   players()
-  open("/diagrams?type=line&of=players&ids=11")
+  open("/diagrams?type=line&ids=11")
   await title("Ann Čapek")
   expect(screen.getByText(/^Ann Čapek has not played 5 games/)).toBeTruthy()
   expect(words(drawing())).toContain("Points per game, 5-game average")
@@ -249,30 +253,30 @@ it("follows a stat through the season with the average of some games", async () 
   expect(await numbers()).toEqual([["Dec 23", "T1 vs. T2", "Ann Čapek", "31.0"], ["Dec 21", "T1 @ T3", "Ann Čapek", "10.0"]])
   await userEvent.selectOptions(screen.getByRole("combobox", { name: "Stat" }), "FG_PCT")
   await waitFor(() => expect(words(drawing())).toContain("Field goal percentage"))
-  expect(address).toBe("/diagrams?type=line&of=players&ids=11&games=1&stat=FG_PCT")
+  expect(address).toBe("/diagrams?type=line&ids=11&games=1&stat=FG_PCT")
 })
 
 it("only offers what an earlier season has", async () => {
-  open("/diagrams?type=line&of=players&season=2025-26")
+  open("/diagrams?type=line&season=2025-26")
   expect(await screen.findByText("Single games are only there for this season.")).toBeTruthy()
   await userEvent.click(screen.getByRole("tab", { name: "Bars" }))
   expect((await numbers())[0]).toEqual(["Old Timer", "28.0"])
   expect(screen.queryByRole("option", { name: "Drives" })).toBeNull()
-  expect(address).toBe("/diagrams?type=bars&of=players&season=2025-26")
+  expect(address).toBe("/diagrams?type=bars&season=2025-26")
 })
 
 it("says when a stat in the address is not there for the season", async () => {
-  open("/diagrams?type=bars&of=players&season=2025-26&stat=DRIVES")
+  open("/diagrams?type=bars&season=2025-26&stat=DRIVES")
   expect(await screen.findByText("Drives can only be shown for this season.")).toBeTruthy()
   await title(/^Points per game/)
 })
 
 it("keeps the type and season when it goes from teams to players, and back undoes it", async () => {
   players()
-  open("/diagrams?type=bars&stat=DRTG&ids=1,2")
+  open("/diagrams?type=bars&of=teams&stat=DRTG&ids=1,2")
   await title("Defensive rating")
   await userEvent.click(screen.getByRole("button", { name: "Players" }))
-  expect(address).toBe("/diagrams?type=bars&of=players")
+  expect(address).toBe("/diagrams?type=bars")
   await title(/^Points per game/)
   back()
   await title("Defensive rating")
@@ -280,7 +284,7 @@ it("keeps the type and season when it goes from teams to players, and back undoe
 
 it("has something to say when there are no numbers, or they can't be loaded", async () => {
   fake.replies["/api/players"] = { season: "2026-27", rows: [] }
-  open("/diagrams?of=players&x=nonsense&type=nonsense")
+  open("/diagrams?x=nonsense&type=nonsense")
   expect(await screen.findByText("There are not enough numbers for this diagram yet.")).toBeTruthy()
   fake.broken = /\/api\/teams/
   await userEvent.click(screen.getByRole("button", { name: "Teams" }))
@@ -293,7 +297,7 @@ it("has something to say when there are no numbers, or they can't be loaded", as
 it("tries the games again after they could not be loaded", async () => {
   players()
   fake.broken = /\/games/
-  open("/diagrams?type=line&of=players&ids=11&games=1")
+  open("/diagrams?type=line&ids=11&games=1")
   await screen.findByRole("alert")
   fake.broken = /^$/
   await userEvent.click(screen.getByRole("button", { name: "Try again" }))
@@ -302,7 +306,7 @@ it("tries the games again after they could not be loaded", async () => {
 
 it("downloads what is shown, and says when that fails", async () => {
   players()
-  open("/diagrams?type=bars&of=players")
+  open("/diagrams?type=bars")
   await title("Points per game: 3 highest")
   await userEvent.click(screen.getByRole("button", { name: "Download image" }))
   expect(vi.mocked(downloadPicture).mock.calls[0][0]).toMatchObject({ title: "Points per game: 3 highest", subtitle: "2026-27" })
@@ -327,7 +331,7 @@ it("keeps the mark of a key that is pressed at once, and drops it for a new draw
 
 it("goes through the numbers with the arrow keys", async () => {
   players()
-  open("/diagrams?type=bars&of=players")
+  open("/diagrams?type=bars")
   await title("Points per game: 3 highest")
   const diagram = screen.getByRole("group", { name: /^Diagram\./ }), said = () => within(diagram).getByRole("status").textContent
   fireEvent.keyDown(diagram, { key: "ArrowDown" })
