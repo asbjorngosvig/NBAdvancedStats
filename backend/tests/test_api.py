@@ -1,3 +1,4 @@
+import math
 import os
 import shutil
 import sqlite3
@@ -249,8 +250,12 @@ def test_overall_rating(get, con):
     assert next(r for r in players if r["id"] == 108)["RATING"] is None  # hardly played
     best = get(f"/players/{players[0]['id']}")["stats"]
     assert best["RATING"]["rank"] == 1
-    assert best["RATING"]["value"] == pytest.approx(
-        0.75 * best["OFFENSE_RATING"]["value"] + 0.25 * best["DEFENSE_RATING"]["value"], abs=0.06)
+    # The halves are combined before the last step, which moves ratings above 50 closer to 100.
+    def before(name):
+        value = best[name]["value"]
+        return value if value <= 50 else 50 + 50 * math.tanh(math.atanh(value / 50 - 1) / 1.3)
+    assert before("RATING") == pytest.approx(
+        0.75 * before("OFFENSE_RATING") + 0.25 * before("DEFENSE_RATING"), abs=0.2)
     assert [get("/players/108")["stats"][s]["value"] for s in ("OFFENSE_RATING", "DEFENSE_RATING")] == [None, None]
     teams = get("/teams", columns="RATING", sort="RATING")["rows"]
     assert len(teams) == 4 and teams[0]["RATING"] > 50 > teams[-1]["RATING"]

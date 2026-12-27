@@ -162,6 +162,10 @@ average is measured in standard deviations, and these are added with a weight:
 
 \* pulled towards average for players with few minutes.
 
+As a last step, every finished rating above 50 is stretched towards 100, so that the very best get above 90:
+80 becomes 85.8, for example. This keeps the order. `RATING` is combined first and stretched afterwards, so it
+can differ a little from 75% and 25% of the other two as they are shown.
+
 The method and weights are this project's own judgement. The API calculates the ratings when it reads
 the data, so they are not in the database. In the first 15 games of a season they stay closer to 50.
 Only players who play enough to be ranked get them.
@@ -190,7 +194,7 @@ to the API and answer every other unknown address with `index.html`.
 | `/ratings` | How the ratings and the tiers work |
 | `/standings`, `/games` | Both conferences, and a week of games |
 
-The badge next to a player or team comes from their overall rating: S+ from 90, S from 80, A from 65,
+The badge next to a player or team comes from their overall rating: S+ from 90, S from 85, A from 65,
 B from 50, C from 35 and D below, so that S and S+ stay rare. There is no fixed number of places in a tier. The colours of single
 stats are percentiles instead: S+ is the top 3%, S the top 10%, A the top 30%, B the top 60%, C the
 top 85% and D the rest.

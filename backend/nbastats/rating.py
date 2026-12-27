@@ -40,6 +40,8 @@ FULL_SPREAD_GAMES = 15
 # How fast the rating approaches 0 and 100. Stars are further from the average player than the best
 # teams are from the average team.
 PLAYER_SPREAD, TEAM_SPREAD = 3, 2
+# Finished ratings above average are moved closer to 100, so that the very best end up above 90.
+STRETCH = 1.3
 
 
 def distances(values: list) -> list[float]:
@@ -58,6 +60,15 @@ def combine(parts: dict[str, list], weights: dict[str, float], spread: float, ga
     columns = [(weights[name], distances(values)) for name, values in parts.items()]
     totals = [sum(weight * column[i] for weight, column in columns) for i in range(len(columns[0][1]))]
     return [round(50 + 50 * math.tanh(sure * d / spread), 1) for d in distances(totals)]
+
+
+def stretch(rating: float) -> float:
+    """The last step. It keeps the order, and leaves 50 and below as they are."""
+    if rating <= 50:
+        return rating
+    # The same as 50 + 50 * tanh(STRETCH * atanh(rating / 50 - 1)), but it can handle 100.
+    up, down = (rating / 50) ** STRETCH, (2 - rating / 50) ** STRETCH
+    return round(50 + 50 * (up - down) / (up + down), 1)
 
 
 def on_off(rows: list[dict], stat: str) -> dict[int, float]:
@@ -127,8 +138,10 @@ def player_ratings(players: list[dict], on_off_rows: list[dict], shot_rows: list
         "dws": [p["DWS"] for p in players],
         "on_off": [-allows.get(i, 0) for i in ids],
     }, DEFENSE_WEIGHTS, PLAYER_SPREAD, games)
-    return {i: dict(zip(PLAYER_RATINGS, (round(OFFENSE_SHARE * o + (1 - OFFENSE_SHARE) * d, 1), o, d), strict=True))
-            for i, o, d in zip(ids, offense, defense, strict=True)}
+    # Combined before stretching, so that stretching never changes who is ahead.
+    ratings = {i: (round(OFFENSE_SHARE * o + (1 - OFFENSE_SHARE) * d, 1), o, d)
+               for i, o, d in zip(ids, offense, defense, strict=True)}
+    return {i: dict(zip(PLAYER_RATINGS, map(stretch, three), strict=True)) for i, three in ratings.items()}
 
 
 def form(teams: list[dict], games: list[dict]) -> dict[int, float]:
@@ -155,4 +168,4 @@ def team_ratings(teams: list[dict], games: list[dict]) -> dict[int, float]:
         "record": [t.get("W_PCT") for t in teams],
         "form": [recent.get(t["TEAM_ID"]) for t in teams],
     }, TEAM_WEIGHTS, TEAM_SPREAD, most_games(teams))
-    return {t["TEAM_ID"]: rating for t, rating in zip(teams, ratings, strict=True)}
+    return {t["TEAM_ID"]: stretch(rating) for t, rating in zip(teams, ratings, strict=True)}

@@ -43,6 +43,7 @@ export function RatingsPage() {
         <section className="panel p-5">
           <h2>Overall rating and tiers</h2>
           <p className="mt-1 text-soft">A player's overall rating is {OFFENSE_SHARE}% offense and {100 - OFFENSE_SHARE}% defense, because offense can be measured better and differs more between players. Players are compared to everyone who plays at least 10 minutes per team game. The others get no rating.</p>
+          <p className="mt-3 text-soft">In the end, every rating above 50 is moved closer to 100, so that the very best get above 90. An 80 becomes about 86, for example. This never changes the order, but it means that the overall rating can differ a little from {OFFENSE_SHARE}% of the offense and {100 - OFFENSE_SHARE}% of the defense you see.</p>
           <p className="mt-3 text-soft">The badge next to a name comes from the overall rating. S and S+ are meant to be rare. There is no fixed number of places in a tier, so some months nobody may be S+.</p>
           <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-2">
             {TIERS.map((t, i) => (
