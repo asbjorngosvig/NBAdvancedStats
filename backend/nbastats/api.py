@@ -785,6 +785,24 @@ def player(season: CurrentSeason, id: Id):
         career=whole, seasons=seasons)
 
 
+SEASON_BY_SEASON = ("GP", "MIN_PG", "PTS_PG", "REB_PG", "AST_PG", "FG_PCT", "FG3_PCT", "TS_PCT", "BPM")
+
+
+@app.get("/api/players/{id}/seasons")
+def season_by_season(season: CurrentSeason, id: Id):
+    """Every season the player played, the latest first, whichever season is chosen.
+
+    There is one row for a season with several teams, and `teams` has them in the order the player had them. `stats`
+    have the same names as in the career of the player.
+    """
+    if not periods.has_table(season.con, "calc_player"):
+        return season.answer(rows=[])
+    found = season.con.execute(f"SELECT SEASON, TEAMS, {', '.join(SEASON_BY_SEASON)} FROM calc_player "
+                               "WHERE PLAYER_ID = ? AND SEASON_TYPE = ? ORDER BY SEASON DESC", (id, season.season_type))
+    return season.answer(rows=[{"season": r["SEASON"], "teams": r["TEAMS"].split(", "),
+                                "stats": {c: r[c] for c in SEASON_BY_SEASON}} for r in found])
+
+
 @app.get("/api/{kind}/{id}/stats/{group}")
 def group_stats(season: CurrentSeason, kind: KindName, id: Id, group: str):
     """One group of stats, such as shot_zones, hustle or track_drives, with ranks."""

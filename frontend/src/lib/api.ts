@@ -32,6 +32,8 @@ export type GameDetails = Omit<Game, "home" | "away"> & { season: string; home: 
 export type Schedule = { season: string; updated_at: string; total: number; rows: Game[] }
 /** Regular seasons until this one, with plain numbers instead of ranks. */
 export type Career = { seasons: number; games: number; stats: Record<string, number | null> }
+/** One season of a player, with the same stats as a career. */
+export type SeasonRow = { season: string; teams: string[]; stats: Career["stats"] }
 export type Player = {
   id: number; name: string; team_id: number | null; team: string | null; teams_this_season: string[]
   position: string | null; age: number | null; number: string | null; height: string | null; weight: string | null

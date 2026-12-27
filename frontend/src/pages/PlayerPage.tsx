@@ -8,6 +8,7 @@ import { GameLog, OnOff, PlayTypes, ShotZones, type GameRow } from "../component
 import { NameLink } from "../components/Names"
 import { NextGame } from "../components/NextGame"
 import { RecentGames } from "../components/RecentGames"
+import { SeasonTable } from "../components/SeasonTable"
 import { useApi, type Player } from "../lib/api"
 import { usePeriod } from "../lib/period"
 
@@ -46,6 +47,7 @@ export default function PlayerPage() {
           <PlayTypes kind="players" id={id} />
           <OnOff kind="players" id={id} />
         </div>}
+        <SeasonTable player={player} />
         {!!games.data?.rows.length && <GameLog rows={games.data.rows} kind="players" />}
       </>}
     </>

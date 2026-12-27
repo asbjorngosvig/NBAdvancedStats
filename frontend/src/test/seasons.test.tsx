@@ -8,8 +8,8 @@ import { address, back, cells, fake, names, open } from "./site"
 
 const choice = () => screen.findByRole<HTMLSelectElement>("combobox", { name: "Season" })
 const options = async () => within(await choice()).getAllByRole("option").map((o) => o.textContent)
-/** What was asked for stats, without the bar with games and the list of seasons. */
-const asked = () => fake.asked.filter((u) => /^\/api\/(players|teams)/.test(u))
+/** What was asked for stats, without the bar with games and the lists of seasons, which are the same for every choice. */
+const asked = () => fake.asked.filter((u) => /^\/api\/(players|teams)/.test(u) && !u.endsWith("/seasons"))
 
 it("chooses a season for the table of players, which the address and the back button know", async () => {
   open("/players?view=scoring")

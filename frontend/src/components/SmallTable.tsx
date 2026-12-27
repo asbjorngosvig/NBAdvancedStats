@@ -1,13 +1,13 @@
 import { useState, type ReactNode } from "react"
 
-export type SmallRow = { key: string | number; cells: ReactNode[]; values?: (number | null | undefined)[]; last?: boolean }
+export type SmallRow = { key: string | number; cells: ReactNode[]; values?: (number | null | undefined)[]; last?: boolean; marked?: boolean }
 
 /** A plain table: the first column is text, the rest are numbers. Every column has a hover text, which is only empty where the name says it all.
  *  With `left` they are text too. With `pin` the first column stays when a wide table is scrolled sideways.
  *
  *  Rows with `values`, one for each cell, can be sorted by pressing the name of a column. A column without any values can't be pressed.
  *  The highest comes first, or the lowest in a column in `low`, and pressing again turns it around. Rows without a number come after the
- *  others, and a row with `last` after them all. `sorted` is the column that the rows are in the order of to begin with. */
+ *  others, and a row with `last` after them all. A `marked` row has another background. `sorted` is the column that the rows are in the order of to begin with. */
 export function SmallTable({ label, head, rows, tall = false, pin = false, left = false, sorted, low = [] }: {
   label: string; head: [name: string, title: string][]; tall?: boolean; pin?: boolean; left?: boolean
   sorted?: string; low?: string[]; rows: SmallRow[]
@@ -40,9 +40,9 @@ export function SmallTable({ label, head, rows, tall = false, pin = false, left 
         </thead>
         <tbody>
           {ordered.map((r) => (
-            <tr key={r.key} className="group/row relative hover:bg-raised">
+            <tr key={r.key} className={`group/row relative hover:bg-raised ${r.marked ? "bg-raised" : ""}`}>
               {r.cells.map((cell, i) => i === 0
-                ? <th key={i} scope="row" className={`border-b border-row px-2 py-1.5 text-left font-medium whitespace-normal max-sm:px-[3px] ${pin ? `sticky left-0 z-2 bg-surface group-hover/row:bg-raised ${left ? "" : "max-sm:min-w-[104px]"}` : ""}`}>{cell}</th>
+                ? <th key={i} scope="row" className={`border-b border-row px-2 py-1.5 text-left font-medium whitespace-normal max-sm:px-[3px] ${pin ? `sticky left-0 z-2 ${r.marked ? "bg-raised" : "bg-surface"} group-hover/row:bg-raised ${left ? "" : "max-sm:min-w-[104px]"}` : ""}`}>{cell}</th>
                 : <td key={i} className={`border-b border-row px-2 py-1.5 max-sm:px-[3px] ${left ? "text-left" : "text-right"}`}>{cell}</td>)}
             </tr>
           ))}
