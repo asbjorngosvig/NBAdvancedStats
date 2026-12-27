@@ -4,6 +4,7 @@ Earlier seasons come from player_history, one row per player and season, filled 
 The season that is shown comes from calc_player, so that a career is always as recent as the season.
 """
 HISTORY = "player_history"  # the table, and the row in dataset_status
+ALL_PLAYERS = "all_players"  # everyone who ever played, also from history.py
 SEASON_TYPE = "Regular Season"
 BOX = ["PTS", "FGM", "FGA", "FG3M", "FG3A", "FTM", "FTA", "OREB", "DREB", "REB", "AST", "STL", "BLK", "TOV", "PF"]
 
@@ -29,8 +30,18 @@ def first_year(con, season: str, player: int | None = None) -> int | None:
     only, args = (" AND PERSON_ID = ?", (player,)) if player else ("", ())
     if "FROM_YEAR" not in {r["name"] for r in con.execute("PRAGMA table_info(players)")}:
         return None
-    return con.execute(f"SELECT MIN(CAST(FROM_YEAR AS INTEGER)) FROM players WHERE SEASON = ? AND FROM_YEAR > 0{only}",
-                       (season, *args)).fetchone()[0]
+    found = con.execute(f"SELECT MIN(CAST(FROM_YEAR AS INTEGER)) FROM players WHERE SEASON = ? AND FROM_YEAR > 0{only}",
+                        (season, *args)).fetchone()[0]
+    if not found and player:  # not in the league in this season
+        found = (known_player(con, player) or {}).get("FROM_YEAR")
+    return int(found) if found else None
+
+
+def known_player(con, player: int) -> dict | None:
+    if not con.execute("SELECT 1 FROM sqlite_master WHERE name = ?", (ALL_PLAYERS,)).fetchone():
+        return None
+    found = con.execute(f"SELECT * FROM {ALL_PLAYERS} WHERE PERSON_ID = ?", (player,)).fetchone()
+    return found and dict(found)
 
 
 def missing_seasons(con, season: str, player: int | None = None) -> list[str] | None:

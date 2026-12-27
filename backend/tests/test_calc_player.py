@@ -5,7 +5,7 @@ from calc_league import make_league, round_robin
 
 from nbastats.calc.common import BOX
 from nbastats.calc.per import adjusted_per_minutes
-from nbastats.calc.player import calc_player, calc_stints
+from nbastats.calc.player import calc_player, calc_stints, league_totals
 from nbastats.calc.team import calc_team
 from nbastats.calc.win_shares import (
     defensive_rating,
@@ -121,7 +121,7 @@ def test_league_invariants(traded):
 
 def test_traded_player_is_one_row_with_both_teams():
     team, games, p, positions = solve(traded=True)
-    s = calc_stints(games, team, positions)
+    s = calc_stints(games, team, positions, league_totals(team))
     s, row = s[s.PLAYER_ID == 101].set_index("TEAM_ID"), p.loc[101]
     assert len(p) == 32 and list(s.index) == [1, 2]
     assert (row.TEAMS, row.TEAM_COUNT, row.TEAM_ID, row.TEAM_ABBREVIATION) == ("T1, T2", 2, 2, "T2")

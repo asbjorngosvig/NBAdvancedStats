@@ -5,12 +5,12 @@ from nbastats.datasets import build_catalog
 from nbastats.validate import BOX_SCORE, main, validate
 
 S, ST = "2026-27", "Regular Season"
-COLUMNS = ["GAME_ID", "TEAM_ID", "TEAM_NAME", "PLAYER_ID", "WL", "PLUS_MINUS", *BOX_SCORE]
+COLUMNS = ["GAME_ID", "TEAM_ID", "TEAM_NAME", "PLAYER_ID", "GAME_DATE", "WL", "PLUS_MINUS", *BOX_SCORE]
 
 
 def line(game, team, player, wl, pm, fgm):
     box = dict.fromkeys(BOX_SCORE, 0) | {"FGM": fgm, "FGA": 2 * fgm, "PTS": 2 * fgm}
-    return [game, team, f"Team {team}", player, wl, pm, *box.values()]
+    return [game, team, f"Team {team}", player, "2026-12-01", wl, pm, *box.values()]
 
 
 @pytest.fixture
@@ -28,10 +28,12 @@ def con(tmp_path):
                   [[t, t % 2, 1 - t % 2] for t in range(1, 31)], S, ST, {})
     db.save_slice(c, "team_base_totals", ["TEAM_ID", "PTS"],
                   [[t, 100 if t % 2 else 80] for t in range(1, 31)], S, ST, {})
-    db.save_slice(c, "calc_team", ["TEAM_ID", "W", "L", "PTS"],
-                  [[t, t % 2, 1 - t % 2, 100 if t % 2 else 80] for t in range(1, 31)], S, ST, {})
-    db.save_slice(c, "calc_player", ["PLAYER_ID", "GP", "PTS"],
-                  [[10 * t + i, 1, 50 if t % 2 else 40] for t in range(1, 31) for i in (0, 1)], S, ST, {})
+    for table in ("calc_team", "calc_team_last_10"):
+        db.save_slice(c, table, ["TEAM_ID", "GP", "W", "L", "PTS"],
+                      [[t, 1, t % 2, 1 - t % 2, 100 if t % 2 else 80] for t in range(1, 31)], S, ST, {})
+    for table in ("calc_player", "calc_player_last_10"):
+        db.save_slice(c, table, ["PLAYER_ID", "GP", "PTS"],
+                      [[10 * t + i, 1, 50 if t % 2 else 40] for t in range(1, 31) for i in (0, 1)], S, ST, {})
     db.save_slice(c, "schedule", ["GAME_ID", "GAME_DATE", "STATUS", "HOME_TEAM_ID", "HOME_SCORE",
                                     "AWAY_TEAM_ID", "AWAY_SCORE"],
                   [[g, "2026-12-01", "final", 2 * g + 2, 80, 2 * g + 1, 100] for g in range(15)]
@@ -77,6 +79,9 @@ def test_good_data_passes(con, tmp_path):
     ("DELETE FROM calc_player WHERE PLAYER_ID IN (10, 11)", "calc_player: 2 players"),
     ("INSERT INTO calc_player (SEASON, SEASON_TYPE, PLAYER_ID, GP) VALUES ('2026-27', 'Regular Season', 5, 1)",
      "calc_player: 1 players"),
+    ("UPDATE calc_team_last_10 SET PTS = 1 WHERE TEAM_ID = 3", "calc_team_last_10: 1 rows"),
+    ("UPDATE calc_player_last_10 SET GP = 2 WHERE PLAYER_ID = 10", "calc_player_last_10: 1 rows"),
+    ("DELETE FROM calc_player_last_10", "calc_player_last_10: 60 rows"),
     ("UPDATE player_games SET AST = 5 WHERE PLAYER_ID = 10", "do not add up to the team in ['AST']"),
     ("DELETE FROM player_games WHERE TEAM_ID = 1", "do not add up"),
     ("UPDATE standings SET WINS = 9 WHERE TEAMID = 1", "9-0 in the standings"),
@@ -118,14 +123,16 @@ def test_live_games_are_ignored(con):
 
 def test_playoffs_need_no_standings_and_fewer_teams(con):
     with con:
-        for t in ("team_games", "player_games", "team_base_totals", "calc_team", "calc_player", "dataset_status"):
+        for t in ("team_games", "player_games", "team_base_totals", "calc_team", "calc_player", "calc_team_last_10",
+                  "calc_player_last_10", "dataset_status"):
             con.execute(f"UPDATE {t} SET SEASON_TYPE = 'Playoffs'")
         con.execute("DELETE FROM standings")
         con.execute("DELETE FROM dataset_status WHERE dataset = 'standings'")
         for t in ("team_games", "player_games", "team_base_totals"):
             con.execute(f"DELETE FROM {t} WHERE TEAM_ID > 16")
-        con.execute("DELETE FROM calc_team WHERE TEAM_ID > 16")
-        con.execute("DELETE FROM calc_player WHERE PLAYER_ID > 169")
+        for last in ("", "_last_10"):
+            con.execute(f"DELETE FROM calc_team{last} WHERE TEAM_ID > 16")
+            con.execute(f"DELETE FROM calc_player{last} WHERE PLAYER_ID > 169")
         con.execute("UPDATE dataset_status SET games = 8")
         con.execute("UPDATE dataset_status SET season_type = 'All' WHERE dataset = 'schedule'")
         for t, n in (("team_games", 16), ("player_games", 32), ("team_base_totals", 16)):

@@ -129,6 +129,20 @@ def validate(con, season: str, season_type: str) -> tuple[list[str], list[str]]:
             WHERE g.GP IS NOT c.GP OR g.PTS IS NOT c.PTS""")[0]["n"]
         if wrong:
             errors.append(f"calc_player: {wrong} players do not match the game log")
+        # The last ten games, added up in another way than in calc/recent.py.
+        for log_table, one in (("team_games", "TEAM_ID"), ("player_games", "PLAYER_ID")):
+            table = calculate.LAST_10[f"calc_{one[:-3].lower()}"]
+            if table not in tables:
+                errors.append(f"{table}: never calculated")
+                continue
+            wrong = rows(f"""SELECT COUNT(*) n FROM
+                (SELECT {one}, COUNT(*) GP, SUM(PTS) PTS FROM
+                    (SELECT {one}, PTS, ROW_NUMBER() OVER (PARTITION BY {one} ORDER BY GAME_DATE DESC, GAME_ID DESC) n
+                     FROM {log_table} WHERE {{scope}} AND WL IS NOT NULL) WHERE n <= 10 GROUP BY {one}) g
+                FULL JOIN (SELECT {one}, GP, PTS FROM {table} WHERE {{scope}}) c USING ({one})
+                WHERE g.GP IS NOT c.GP OR g.PTS IS NOT c.PTS""")[0]["n"]
+            if wrong:
+                errors.append(f"{table}: {wrong} rows do not match the last ten games in the game log")
     if "standings" in tables:
         for r in rows("SELECT * FROM standings WHERE {scope}"):
             g = log.get(r["TEAMID"])
@@ -190,6 +204,41 @@ def validate_careers(con, season: str) -> tuple[list[str], list[str]]:
     return errors, warnings
 
 
+def validate_earlier(con, season: str) -> tuple[list[str], list[str]]:
+    """The stats of earlier seasons, which are kept without their game logs."""
+    errors, warnings, args = [], [], (career.SEASON_TYPE,)
+    stored = {r["season"]: r["games"] for r in con.execute(
+        "SELECT season, games FROM dataset_status WHERE dataset = ? AND season_type = ? AND season < ? AND games > 0",
+        (calculate.STATUS, career.SEASON_TYPE, season))}
+    if without := sorted(career.stored_seasons(con) - {season} - stored.keys()):
+        warnings.append(f"earlier seasons: {len(without)} have no stats ({without[0]} to {without[-1]}), "
+                        "run nbastats.history")
+    if not stored:
+        return errors, warnings
+    teams = {r["SEASON"]: r for r in con.execute("""
+        SELECT SEASON, COUNT(*) n, COUNT(DISTINCT TEAM_ID) teams, SUM(GP) gp, SUM(W) w, SUM(PTS) - SUM(OPP_PTS) points,
+               SUM(FORM IS NULL) no_form FROM calc_team WHERE SEASON_TYPE = ? GROUP BY SEASON""", args)}
+    # Careers have the same numbers, from the same download.
+    players = {r["SEASON"]: r["n"] for r in con.execute(f"""
+        SELECT SEASON, SUM(c.GP IS NOT h.GP OR c.PTS IS NOT h.PTS) n
+        FROM (SELECT * FROM calc_player WHERE SEASON_TYPE = ?) c
+        FULL JOIN (SELECT * FROM {career.HISTORY} WHERE SEASON_TYPE = ?) h USING (SEASON, PLAYER_ID)
+        GROUP BY SEASON""", args * 2)}
+    for name, games in sorted(stored.items()):
+        t = teams.get(name)
+        if not t or (t["gp"], t["w"], t["points"]) != (2 * games, games, 0) or t["n"] != t["teams"]:
+            errors.append(f"calc_team: {name} does not add up to {games} games")
+        elif t["no_form"]:
+            errors.append(f"calc_team: {name} has {t['no_form']} teams without form")
+        if players.get(name) != 0:
+            errors.append(f"calc_player: {name} has {players.get(name) or 'no'} players who do not match the careers")
+    unknown = con.execute(f"""SELECT COUNT(DISTINCT PLAYER_ID) FROM calc_player WHERE SEASON < ? AND PLAYER_ID NOT IN
+                              (SELECT PERSON_ID FROM {career.ALL_PLAYERS})""", (season,)).fetchone()[0]
+    if unknown:
+        warnings.append(f"{career.ALL_PLAYERS}: {unknown} players of earlier seasons are missing")
+    return errors, warnings
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--season", default=current_season())
@@ -204,8 +253,9 @@ def main(argv=None) -> int:
     with closing(con):
         errors, warnings = validate(con, a.season, a.season_type)
         if a.season_type == career.SEASON_TYPE and not (errors and errors[0].startswith("no game logs")):
-            more = validate_careers(con, a.season)
-            errors, warnings = errors + more[0], warnings + more[1]
+            for check in (validate_careers, validate_earlier):
+                more = check(con, a.season)
+                errors, warnings = errors + more[0], warnings + more[1]
     for w in warnings:
         print(f"warning: {w}")
     for e in errors:

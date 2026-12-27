@@ -31,12 +31,11 @@ def edit(con, *statements):
         db.new_data_version(con)
 
 
-@pytest.fixture
-def con(tmp_path, monkeypatch):
+@pytest.fixture(scope="module")
+def league(tmp_path_factory):
     """Four teams with eight players each, 30 games, calculated by the real code."""
-    path = tmp_path / "t.sqlite"
-    monkeypatch.setenv("NBA_DB", str(path))
-    con = db.connect()
+    path = tmp_path_factory.mktemp("league") / "t.sqlite"
+    con = db.connect(path)
     team_games, player_games, positions = make_league(round_robin())
     player_games.loc[player_games.PLAYER_ID == 108, "MIN"] = 1  # not enough to be ranked
     save(con, "team_games", team_games.to_dict("records"))
@@ -57,6 +56,15 @@ def con(tmp_path, monkeypatch):
                                 for p, d in ((101, 3.0), (102, 1.0), (103, 3.0), (104, None), (108, 9.0))])
     assert calculate.run(con, S, ST, lambda m: None)
     db.set_status(con, "team_games", S, ST, 30, 60)
+    con.close()
+    return path
+
+
+@pytest.fixture
+def con(league, tmp_path, monkeypatch):
+    path = shutil.copy(league, tmp_path)
+    monkeypatch.setenv("NBA_DB", str(path))
+    con = db.connect()
     yield con
     con.close()
 

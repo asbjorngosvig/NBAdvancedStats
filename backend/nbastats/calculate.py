@@ -1,6 +1,7 @@
 """Calculate season stats from the downloaded game logs:  python -m nbastats.calculate
 
-Fills calc_team and calc_player. No downloads: it only reads and writes the database.
+Fills calc_team and calc_player, and the same for the last ten games. No downloads: it only reads and writes
+the database.
 The download job runs this by itself after new game logs.
 """
 import argparse
@@ -12,10 +13,13 @@ import pandas as pd
 from . import db
 from .calc.common import BOX
 from .calc.player import calc_player
+from .calc.recent import recent_players, recent_teams
 from .calc.team import calc_team
 
 STATUS = "calculated_stats"  # the row in dataset_status
 INPUTS = ("team_games", "player_games", "players")
+# The tables, with the ones that have the same stats for the last ten games.
+LAST_10 = {"calc_team": "calc_team_last_10", "calc_player": "calc_player_last_10"}
 
 
 def read(con, table, columns, season, season_type=None) -> pd.DataFrame:
@@ -46,15 +50,15 @@ def to_rows(frame: pd.DataFrame) -> tuple[list[str], list]:
     return list(frame.columns), frame.where(frame.notna(), None).to_numpy().tolist()
 
 
-def season_stats(team_games, player_games, positions, log=print) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """calc_team and calc_player from the finished() game logs of one part of a season."""
+def shared_games(team_games, player_games, log=print) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """The usable part of the finished() game logs: all games with two teams, and the games that both logs have,
+    for teams and for players."""
     complete = team_games.groupby("GAME_ID").TEAM_ID.transform("nunique") == 2
     if not complete.all():
         log(f"Skipped {team_games.GAME_ID[~complete].nunique()} games with only one team in team_games")
         team_games = team_games[complete]
         if team_games.empty:
             raise ValueError("no game has both teams")
-    team = calc_team(team_games)
 
     # Players are measured against their team, so both must cover the same games. They can differ
     # when one of the two downloads failed.
@@ -62,11 +66,24 @@ def season_stats(team_games, player_games, positions, log=print) -> tuple[pd.Dat
     shared = set(sides.index[sides == 2]) & set(team_games.GAME_ID)
     if not shared:
         raise ValueError("no finished games in player_games")
-    context = team
     if missing := team_games.GAME_ID.nunique() - len(shared):
         log(f"Player stats leave out {missing} games that are not in player_games")
-        context = calc_team(team_games[team_games.GAME_ID.isin(shared)])
-    return team, calc_player(player_games[player_games.GAME_ID.isin(shared)], context, positions)
+    return (team_games, *(f[f.GAME_ID.isin(shared)] for f in (team_games, player_games)))
+
+
+def season_stats(team_games, player_games, positions, log=print) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """calc_team and calc_player from the finished() game logs of one part of a season."""
+    team_games, shared, player_games = shared_games(team_games, player_games, log)
+    team = calc_team(team_games)
+    context = team if len(shared) == len(team_games) else calc_team(shared)
+    return team, calc_player(player_games, context, positions)
+
+
+def last_10_stats(team_games, player_games, positions) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """The same for the last ten games of every team, and the last ten that every player played."""
+    team_games, shared, player_games = shared_games(team_games, player_games, lambda message: None)
+    return (recent_teams(team_games, calc_team(team_games)),
+            recent_players(player_games, shared, calc_team(shared), positions))
 
 
 def calculate(con, season, season_type, log=print) -> int:
@@ -80,11 +97,13 @@ def calculate(con, season, season_type, log=print) -> int:
     player_games = finished(read(
         con, "player_games", ["GAME_ID", "GAME_DATE", "PLAYER_ID", "PLAYER_NAME", "TEAM_ID",
                               "TEAM_ABBREVIATION", "WL", "MIN", *BOX], season, season_type))
-    team, player = season_stats(team_games, player_games, read_positions(con, season, season_type), log)
+    positions = read_positions(con, season, season_type)
+    team, player = season_stats(team_games, player_games, positions, log)
+    recent = last_10_stats(team_games, player_games, positions)
     games = int(team.GP.sum()) // 2
 
-    db.save_slices(con, [("calc_team", *to_rows(team), {}), ("calc_player", *to_rows(player), {})],
-                   season, season_type)
+    tables = zip([*LAST_10, *LAST_10.values()], [team, player, *recent], strict=True)
+    db.save_slices(con, [(table, *to_rows(stats), {}) for table, stats in tables], season, season_type)
     log(f"{season} {season_type}: calculated {len(team)} teams and {len(player)} players "
         f"from {games} games")
     return games
@@ -103,14 +122,23 @@ def run(con, season, season_type, log=print) -> bool:
         return False
 
 
+def has_last_10(con, season, season_type) -> bool:
+    table = LAST_10["calc_team"]
+    return bool(con.execute("SELECT 1 FROM sqlite_master WHERE name = ?", (table,)).fetchone() and con.execute(
+        f"SELECT 1 FROM {table} WHERE SEASON = ? AND SEASON_TYPE = ? LIMIT 1", (season, season_type)).fetchone())
+
+
 def outdated(con, season, season_type) -> bool:
-    """True if game logs or players were downloaded after the last successful calculation."""
+    """True if game logs or players were downloaded after the last successful calculation, or if that was made before
+    there were stats for the last ten games."""
     status = {r["dataset"]: r for r in con.execute(
         "SELECT * FROM dataset_status WHERE season=? AND season_type=?", (season, season_type))}
     last = status.get(STATUS)
     downloaded = {d: status[d]["updated_at"] for d in INPUTS if d in status and status[d]["updated_at"]}
     if not {"team_games", "player_games"} <= downloaded.keys():
         return False  # nothing to calculate from yet
+    if not has_last_10(con, season, season_type):
+        return True
     # Times are in whole seconds, so equal can mean later.
     return not last or bool(last["error"]) or last["updated_at"] <= max(downloaded.values())
 

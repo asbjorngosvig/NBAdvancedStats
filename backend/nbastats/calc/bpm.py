@@ -52,37 +52,42 @@ def between(ends, place):
     return low + (high - low) * (place - 1) / 4
 
 
-def balance(estimate: pd.Series, minutes: pd.Series) -> pd.Series:
-    """Limit to 1-5, shifting everyone equally so that the team's average by minutes is 3."""
-    shift = 0.0
+def balance(estimate: pd.Series, minutes: pd.Series, teams=0) -> pd.Series:
+    """Limit to 1-5, shifting everyone on a team equally so that the team's average by minutes is 3.
+    teams: the team of each player, if there are several."""
+    team = pd.factorize(np.broadcast_to(teams, len(estimate)))[0]
+    values, weights = estimate.to_numpy(float), minutes.to_numpy(float)
+    total = np.bincount(team, weights)
+    shift = np.zeros(len(total))
     for _ in range(100):
-        limited = (estimate + shift).clip(1, 5)
-        off = 3 - np.average(limited, weights=minutes)
-        if abs(off) < 1e-9:
+        limited = (values + shift[team]).clip(1, 5)
+        off = 3 - np.bincount(team, limited * weights) / total
+        off[abs(off) < 1e-9] = 0
+        if not off.any():
             break
         shift += off
-    return limited
+    return pd.Series(limited, index=estimate.index)
 
 
 def with_prior(estimate, minutes, prior):
     return (estimate * minutes + prior * PRIOR_MINUTES) / (minutes + PRIOR_MINUTES)
 
 
-def estimate_position(p: pd.DataFrame, t: pd.Series) -> pd.Series:
+def estimate_position(p: pd.DataFrame, t, teams=0) -> pd.Series:
     on_court = p.MIN / (t.MIN / 5)
     estimate = POSITION_INTERCEPT + sum(
         weight * ratio(p[c], on_court * t[c]).fillna(0) for c, weight in POSITION_WEIGHTS.items())
-    return balance(with_prior(estimate, p.MIN, listed_position(p.POSITION)), p.MIN)
+    return balance(with_prior(estimate, p.MIN, listed_position(p.POSITION)), p.MIN, teams)
 
 
-def estimate_role(p: pd.DataFrame, t: pd.Series) -> pd.Series:
+def estimate_role(p: pd.DataFrame, t, teams=0) -> pd.Series:
     on_court = p.MIN / (t.MIN / 5)
     threshold = t.PTS / shot_attempts(t) - THRESHOLD_BELOW_TEAM
     points = p.PTS - threshold * shot_attempts(p)
     team_points = t.PTS - threshold * shot_attempts(t)
     estimate = (ROLE_INTERCEPT + ROLE_AST * ratio(p.AST, on_court * t.AST).fillna(0)
                 + ROLE_THRESHOLD_PTS * ratio(points, on_court * team_points).fillna(0))
-    return balance(with_prior(estimate, p.MIN, DEFAULT_ROLE), p.MIN)
+    return balance(with_prior(estimate, p.MIN, DEFAULT_ROLE), p.MIN, teams)
 
 
 def raw_rating(per100, position, role, by_position, by_role, constants):
@@ -93,7 +98,7 @@ def raw_rating(per100, position, role, by_position, by_role, constants):
             + at_guard * (3 - position).clip(lower=0) / 2 + at_receiver * (role - 3) / 2)
 
 
-def team_targets(t: pd.Series, league_ortg: float) -> tuple[float, float]:
+def team_targets(t, league_ortg: float) -> tuple:
     """What a team's BPM and OBPM must add up to: its schedule adjusted rating, corrected for
     teams playing worse with a lead. The offense gets half of the correction."""
     average_lead = t.ADJ_NETRTG * t.PACE / 100 / 2
@@ -105,20 +110,24 @@ def vorp(bpm, minutes_share, team_games):
     return (bpm - REPLACEMENT_LEVEL) * minutes_share * team_games / 82
 
 
-def team_bpm(p: pd.DataFrame, t: pd.Series, league_ortg: float) -> pd.DataFrame:
-    """BPM for the players of one team. p needs MIN > 0 and the listed POSITION."""
-    position, role = estimate_position(p, t), estimate_role(p, t)
+def team_bpm(p: pd.DataFrame, t, league_ortg: float, teams=0) -> pd.DataFrame:
+    """BPM for the players of a team. p needs MIN > 0 and the listed POSITION.
+
+    For many teams at once, `teams` has the team of every player, and t the totals of that team in the same rows."""
+    position, role = estimate_position(p, t, teams), estimate_role(p, t, teams)
     per100 = p[BOX].div(p.MIN * t.PACE / 48, axis=0) * 100
     context = t.PTS / shot_attempts(t) - BASELINE_PTS_PER_ATTEMPT
     per100["PTS"] -= context * shot_attempts(per100)
     on_court = p.MIN / (t.MIN / 5)
+    team = np.broadcast_to(teams, len(p))
     out = {"BPM_POSITION": position, "BPM_ROLE": role}
     models = (("BPM", BPM_BY_POSITION, BPM_BY_ROLE, BPM_CONSTANTS),
               ("OBPM", OBPM_BY_POSITION, OBPM_BY_ROLE, OBPM_CONSTANTS))
     for target, (name, *model) in zip(team_targets(t, league_ortg), models, strict=True):
         raw = raw_rating(per100, position, role, *model)
         # Shares of minutes add up to 5, give or take rounded minutes in the game logs.
-        out[name] = raw + (target - (raw * on_court).sum()) / on_court.sum()
+        out[name] = raw + ((target - (raw * on_court).groupby(team).transform("sum"))
+                           / on_court.groupby(team).transform("sum"))
     out["DBPM"] = out["BPM"] - out["OBPM"]
     out["VORP"] = vorp(out["BPM"], on_court, t.GP)
     return pd.DataFrame(out)

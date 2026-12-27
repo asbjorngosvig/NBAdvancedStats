@@ -68,9 +68,30 @@ def pythagorean_wins(gp, pts, opp_pts):
     return gp * ratio(1, 1 + ratio(opp_pts, pts) ** PYTHAGOREAN_EXPONENT)
 
 
+def season_strength(pairs, mov, ortg, drtg, league):
+    """SRS, and the adjusted offensive and defensive rating, when the games are everything there is."""
+    sched = schedule(pairs, mov.index)
+    return adjust_for_schedule(mov.to_numpy(float), sched), *adjusted_ratings(
+        ortg.to_numpy(float), drtg.to_numpy(float), sched, league)
+
+
+def known_strength(season: pd.DataFrame, league: float):
+    """For a part of the season: the same formula as season_strength(), but how good the opponents are comes from
+    calc_team() of the whole season, because a few games say little about that."""
+    def strength(pairs, mov, ortg, drtg, _):
+        faced = season.loc[pairs.OPP_TEAM_ID, ["SRS", "ADJ_ORTG", "ADJ_DRTG"]].groupby(pairs.TEAM_ID.to_numpy()).mean()
+        return mov + faced.SRS, ortg - (faced.ADJ_DRTG - league), drtg - (faced.ADJ_ORTG - league)
+    return strength
+
+
 def calc_team(games: pd.DataFrame) -> pd.DataFrame:
     """One row per team, indexed by TEAM_ID, from the team rows of finished games."""
-    pairs = pair_games(games).sort_values(["GAME_DATE", "GAME_ID"])
+    return team_stats(pair_games(games), season_strength)
+
+
+def team_stats(pairs: pd.DataFrame, strength) -> pd.DataFrame:
+    """One row per TEAM_ID in the pairs of pair_games()."""
+    pairs = pairs.sort_values(["GAME_DATE", "GAME_ID"])
     opp_box = [f"OPP_{c}" for c in BOX]
     grouped = pairs.groupby("TEAM_ID")
     t = grouped[["TEAM_ABBREVIATION", "TEAM_NAME"]].last()
@@ -82,11 +103,8 @@ def calc_team(games: pd.DataFrame) -> pd.DataFrame:
 
     poss = possessions(t)
     ortg, drtg = 100 * ratio(t.PTS, poss), 100 * ratio(t.OPP_PTS, poss)
-    sched = schedule(pairs, t.index)
     mov = (t.PTS - t.OPP_PTS) / t.GP
-    srs = adjust_for_schedule(mov.to_numpy(float), sched)
-    adj_ortg, adj_drtg = adjusted_ratings(
-        ortg.to_numpy(float), drtg.to_numpy(float), sched, 100 * ratio(t.PTS.sum(), poss.sum()))
+    srs, adj_ortg, adj_drtg = strength(pairs, mov, ortg, drtg, 100 * ratio(t.PTS.sum(), poss.sum()))
     wins = pythagorean_wins(t.GP, t.PTS, t.OPP_PTS)
     return add_columns(t, {
         **{f"{c}_PG": t[c] / t.GP for c in [*BOX, *opp_box]},
