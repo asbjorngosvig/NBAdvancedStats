@@ -93,7 +93,7 @@ export function StatsPage({ kind }: { kind: Kind }) {
       <div className="panel overflow-hidden">
       <div className="flex flex-wrap items-center gap-2 border-b border-line p-3">
         <input className="control w-44 placeholder:text-soft" type="search" value={name} onChange={(e) => setName(e.target.value)}
-          placeholder={isPlayers ? "Filter by name" : "Filter by team"} aria-label={isPlayers ? "Filter by name" : "Filter by team"} />
+          placeholder={isPlayers ? "Search player" : "Search team"} aria-label={isPlayers ? "Search player" : "Search team"} />
         <Choices<Mode> label="Box score numbers" options={MODES_FOR[kind].map((m) => [m, MODES[m].label])} value={mode}
           onChange={(m) => set({ mode: m === "game" ? null : m })} />
         {isPlayers && <>
