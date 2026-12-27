@@ -10,8 +10,8 @@ import { TeamLogo } from "./TeamMark"
 export function useNextGames(team: number) {
   const today = visitorDay()
   const { games, ...rest } = useSchedule(addDays(today, -1), addDays(today, 300), `team_id=${team}&limit=120`)
-  // A game that began before midnight can still be played.
-  return { ...rest, games: games?.filter((g) => (g.status !== "final" || g.score_at) && (g.date >= today || isPlaying(g))) }
+  // A game that began before midnight can still be played, or have ended just now.
+  return { ...rest, games: games?.filter((g) => (g.status !== "final" || g.score_at) && (g.date >= today || isPlaying(g) || g.score_at)) }
 }
 
 /** Today and tomorrow by name, because they are what most people look for. */

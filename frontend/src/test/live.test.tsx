@@ -1,18 +1,19 @@
 import { act, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { gameState, isPlaying } from "../components/GamesBar"
-import { showTime } from "../lib/dates"
+import { addDays, showTime } from "../lib/dates"
 import { fake, game, open, PLAYED, side, today } from "./site"
 
 const hoursAgo = (n: number) => new Date(Date.now() - n * 3_600_000).toISOString()
-const AT = hoursAgo(0.1)
+// It is always noon, so that games a few hours away are today as well.
+const NOON = Date.parse(`${today}T12:00:00`), AT = new Date(NOON - 300_000).toISOString()
 const score = (id: string, changes: object = {}) => ({ id, status: "live", status_text: "3rd Qtr", updated_at: AT, home: { score: 64, periods: [30, 34] }, away: { score: 70, periods: [40, 30] }, ...changes })
 const scores = (...games: object[]) => { fake.replies["/api/live"] = { games } }
 const bar = () => within(screen.getByRole("region", { name: "Games by day" }))
 const games = () => bar().queryAllByRole("link").map((l) => l.getAttribute("aria-label")).filter((l) => l)
 const asked = () => fake.asked.filter((a) => a.includes("/api/live")).length
 
-beforeEach(() => { fake.noGames = true })
+beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"], now: NOON }); fake.noGames = true })
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
 
 it("says how far a game is with the time of the score, also when it takes very long", () => {
@@ -53,7 +54,7 @@ it("asks for nothing when no game has begun", async () => {
 })
 
 it("changes by itself, keeps the last score when the server fails, and rests while the page is hidden", async () => {
-  vi.useFakeTimers({ shouldAdvanceTime: true })
+  vi.useFakeTimers({ shouldAdvanceTime: true, now: NOON })
   fake.extraGames = [game(today, { id: "now", start: new Date(Date.now() + 90_000).toISOString() })]
   scores(score("now", { status_text: "1st Qtr" }))
   open("/schedule")
@@ -98,8 +99,16 @@ it("keeps a game that has just ended in the schedule of the team, but not as the
   expect(within(rows[0]).getAllByRole("link")[0].getAttribute("href")).toBe("/games/now")
 })
 
+it("also keeps a game that ended after midnight in the schedule of the team", async () => {
+  vi.setSystemTime(new Date(`${today}T00:30:00`))
+  fake.extraGames = [game(addDays(today, -1), { id: "late", start: hoursAgo(2.6) })]
+  scores(score("late", { status: "final", status_text: "Final" }))
+  open("/teams/1")
+  await waitFor(() => expect(screen.getByRole("region", { name: "Schedule" }).textContent).toContain("Final"))
+})
+
 it("notices the start of a game on a page that was opened days before", async () => {
-  vi.useFakeTimers({ shouldAdvanceTime: true })
+  vi.useFakeTimers({ shouldAdvanceTime: true, now: NOON })
   fake.game = { ...PLAYED, id: "now", status: "scheduled", start: hoursAgo(-49), home: { ...PLAYED.home, score: null, periods: [], stats: null, players: [] }, away: { ...PLAYED.away, score: null, periods: [], stats: null, players: [] } }
   scores(score("now"))
   open("/games/now")
