@@ -37,8 +37,9 @@ Never force-push or commit straight to `main`.
 `README.md` must be true for `main` after every merge: status line, progress checklist,
 commands, options, layout and data notes. Tick an item only when it works.
 
-The main session orchestrates. Run at most two subagents at once, and never two that
-write to the same files.
+The main session orchestrates. Run about two subagents at once, and more only when the extra ones
+do small, light changes. Only one heavy test run at a time, and never two subagents that write to
+the same files.
 
 ## Constraints
 

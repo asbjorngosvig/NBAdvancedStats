@@ -86,9 +86,9 @@ it("filters by name without accents, and shows percentiles on request", async ()
   await waitFor(() => expect(names()).toHaveLength(2))
   await userEvent.click(screen.getByLabelText("Show percentiles"))
   expect(cells(/Ann/)[6]).toBe("20.0100")
-  await userEvent.type(screen.getByLabelText("Filter by name"), "capek")
+  await userEvent.type(screen.getByLabelText("Search player"), "capek")
   expect(names()).toEqual(["Ann Čapek"])
-  await userEvent.type(screen.getByLabelText("Filter by name"), "zzz")
+  await userEvent.type(screen.getByLabelText("Search player"), "zzz")
   expect(screen.getByText(/Nobody matches/)).toBeTruthy()
 })
 
@@ -125,7 +125,7 @@ it("keeps both choices when two are made right after each other", async () => {
 it("filters by the full team name, keeps the filter in the address, and finds nobody for only signs", async () => {
   open("/players?q=team+2")
   await waitFor(() => expect(names()).toEqual(["Bo Berg"]))
-  const filter = screen.getByLabelText("Filter by name")
+  const filter = screen.getByLabelText("Search player")
   await userEvent.clear(filter)
   expect(names()).toHaveLength(2)
   await userEvent.type(filter, "🏀")
@@ -143,9 +143,9 @@ it("hides players who can't win awards, and keeps that in the address", async ()
   await userEvent.click(toggle)
   await waitFor(() => expect(names()).toEqual(["Ann Čapek"]))
   expect(address).toBe("/players?view=impact&awards=1")
-  await userEvent.type(screen.getByLabelText("Filter by name"), "berg")
+  await userEvent.type(screen.getByLabelText("Search player"), "berg")
   expect((await screen.findByText(/Nobody matches/)).textContent).toContain("“Regulars only” and “Award eligible only” may be hiding players.")
-  await userEvent.clear(screen.getByLabelText("Filter by name"))
+  await userEvent.clear(screen.getByLabelText("Search player"))
   await userEvent.click(toggle)
   await waitFor(() => expect(names()).toHaveLength(2))
   expect(address).toBe("/players?view=impact")
@@ -163,7 +163,7 @@ it("empties the name filter when the menu is used", async () => {
   await waitFor(() => expect(names()).toEqual(["Bo Berg"]))
   await userEvent.click(within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", { name: "Players" }))
   await waitFor(() => expect(names()).toHaveLength(2))
-  expect(screen.getByLabelText<HTMLInputElement>("Filter by name").value).toBe("")
+  expect(screen.getByLabelText<HTMLInputElement>("Search player").value).toBe("")
   expect(address).toBe("/players")
 })
 
@@ -186,16 +186,16 @@ it("explains every stat of the tables, and finds one", async () => {
 it("finds nicknames and typing mistakes in the name filter too", async () => {
   open("/players")
   await waitFor(() => expect(names()).toHaveLength(2))
-  await userEvent.type(screen.getByLabelText("Filter by name"), "annie")
+  await userEvent.type(screen.getByLabelText("Search player"), "annie")
   await waitFor(() => expect(names()).toEqual(["Ann Čapek"]))
-  await userEvent.type(screen.getByLabelText("Filter by name"), "zz")
+  await userEvent.type(screen.getByLabelText("Search player"), "zz")
   expect(await screen.findByText(/Nobody matches/)).toBeTruthy()
 })
 
 it("shows a team's players when the filter is the nickname of a team", async () => {
   open("/players")
   await waitFor(() => expect(names()).toHaveLength(2))
-  await userEvent.type(screen.getByLabelText("Filter by name"), "twos")
+  await userEvent.type(screen.getByLabelText("Search player"), "twos")
   await waitFor(() => expect(names()).toEqual(["Bo Berg"]))
 })
 
@@ -223,4 +223,9 @@ it("shows how well players shoot in the overview, next to true shooting", async 
   const first = labels.findIndex((l) => l.startsWith("FG%"))
   expect(labels.slice(first, first + 5)).toEqual(["FG%", "3P%", "FT%", "TS%", "USG%"])
   expect(cells(/Ann/)).toContain("40.0") // threes
+})
+
+it.each([["/players", "Search player"], ["/teams", "Search team"]])("has a field on %s that says %s", async (page, text) => {
+  open(page)
+  expect((await screen.findByLabelText<HTMLInputElement>(text)).placeholder).toBe(text)
 })

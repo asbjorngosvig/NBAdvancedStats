@@ -59,8 +59,8 @@ export function App() {
           <Link to="/glossary" className="underline hover:text-ink">What the stats mean</Link>
           <Link to="/ratings" className="underline hover:text-ink">How the ratings work</Link>
         </p>
-        Unofficial project, not affiliated with or endorsed by the NBA. Statistics come from{" "}
-        <a className="underline" href="https://www.nba.com/stats">NBA.com</a>.
+        <p>Unofficial project, not affiliated with or endorsed by the NBA.</p>
+        <p className="mt-1">Contact: <a className="underline hover:text-ink" href="mailto:asbjorngosvig.dev@gmail.com">asbjorngosvig.dev@gmail.com</a></p>
       </footer>
     </>
   )

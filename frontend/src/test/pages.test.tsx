@@ -366,7 +366,7 @@ it.each(["/teams/1", "/players/11"])("gives the numbers on %s the whole width wh
   open(page)
   await screen.findByRole("region", { name: "Game log" })
   expect(screen.queryByRole("region", { name: "Recent games" })).toBeNull()
-  expect(document.querySelector('[class*="grid-cols-[232px"]')).toBeNull()
+  expect(document.querySelector('[class*="232px"]')).toBeNull()
 })
 
 it("shows more of the schedule with a button, skips days without games, and stops at the last game", async () => {
@@ -382,4 +382,11 @@ it("shows more of the schedule with a button, skips days without games, and stop
   await userEvent.click(button)
   await waitFor(() => expect(day(27)).toBeTruthy())
   await waitFor(() => expect(screen.queryByRole("button", { name: "Show more games" })).toBeNull())
+})
+
+it("has an address to write to at the bottom of the page", async () => {
+  open("/ratings")
+  const footer = within(await screen.findByRole("contentinfo"))
+  expect(footer.getByRole("link", { name: "asbjorngosvig.dev@gmail.com" }).getAttribute("href")).toBe("mailto:asbjorngosvig.dev@gmail.com")
+  expect(footer.queryByText(/Statistics come from/)).toBeNull()
 })
