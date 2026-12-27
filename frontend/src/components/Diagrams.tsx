@@ -46,10 +46,10 @@ function legend(names: string[], width: number): { height: number; body: ReactNo
   )) }
 }
 
-/** The name of an axis, or the short one when there is no room. An axis that is turned around says so. */
+/** The name of an axis, or the short one when there is no room. An axis that is turned around says that low is good. */
 function axisName(c: Column, mode: Mode, room: number, size: number): string {
-  const turned = c.low ? " (low is good, so turned around)" : ""
-  return [nameOf(c, mode) + turned, nameOf(c, mode) + (c.low ? " (low is good)" : ""), c.label + (c.low ? " (low is good)" : "")]
+  const low = c.low ? " (low is good)" : ""
+  return [nameOf(c, mode) + low, c.label + low]
     .find((name) => textWidth(name, size) <= room) ?? c.label
 }
 
@@ -58,7 +58,7 @@ export type Point = { id: number; name: string; short: string; team: string; x: 
  *  `marked` have their names, in teams as well as in players. Teams are shown by their logos. */
 export function scatter({ points, marked, x, y, mode, teams }: { points: Point[]; marked: number[]; x: Column; y: Column; mode: Mode; teams: boolean }): Draw {
   return (width) => {
-    const tight = small(width), height = Math.round(tight ? width * 1.12 : width * 0.62), better = !x.plain && !y.plain
+    const tight = small(width), height = Math.round(tight ? width * 1.12 : width * 0.62)
     const domains = { x: around(points.map((p) => p.x)), y: around(points.map((p) => p.y)) }
     const marks = { x: ticks(...domains.x, tight ? 4 : 8), y: ticks(...domains.y, 6) }
     const texts = { x: tickTexts(marks.x, formatOf(x, mode)), y: tickTexts(marks.y, formatOf(y, mode)) }
@@ -91,7 +91,6 @@ export function scatter({ points, marked, x, y, mode, teams }: { points: Point[]
         <Dashed x1={ax} x2={ax} y1={top} y2={bottom} /><Dashed x1={left} x2={right} y1={ay} y2={ay} />
         <Text x={(left + right) / 2} y={height - 7} size={13} anchor="middle" weight={650} fill={INK}>{xName}</Text>
         <g transform={`translate(12 ${(top + bottom) / 2}) rotate(-90)`}><Text x={0} y={0} size={13} anchor="middle" weight={650} fill={INK}>{yName}</Text></g>
-        {better && <Text x={right} y={13} anchor="end" weight={650}>Best at the top right ↗</Text>}
         {all.map((p) => teams && hasLogo(p.team)
           ? <image key={p.id} href={`/logos/${p.team}.svg`} x={p.px - size / 2} y={p.py - size / 2} width={size} height={size} opacity={marked.length && !chosen.has(p.id) ? 0.28 : 1} />
           : <circle key={p.id} cx={p.px} cy={p.py} r={teams ? r * 0.6 : chosen.has(p.id) ? r : plain} fill={chosen.has(p.id) ? ACCENT : "var(--bar)"} fillOpacity={chosen.has(p.id) ? 1 : 0.55}
@@ -228,7 +227,7 @@ export function course({ courses, stat, size }: { courses: Course[]; stat: LogSt
       }))).sort((a, b) => a.x - b.x),
       body: <>
         {head.body}
-        <Text x={0} y={head.height + 12} size={13} weight={650} fill={INK}>{stat.name}{stat.low ? " (low is good)" : ""}</Text>
+        <Text x={0} y={head.height + 12} size={13} weight={650} fill={INK}>{stat.name}{size > 1 ? `, ${size}-game average` : ""}{stat.low ? " (low is good)" : ""}</Text>
         {marks.map((v, i) => <g key={v}><line x1={left} x2={right} y1={sy(v)} y2={sy(v)} stroke={v === 0 ? "var(--bar)" : LINE} /><Text x={left - 7} y={sy(v) + 4} anchor="end">{texts[i]}</Text></g>)}
         {dayTicks(first, last, tight ? 4 : 8).map(({ at, month }) => (
           <Text key={at} x={sx(at)} y={height - 8} anchor="middle">{showDay(new Date(at).toISOString().slice(0, 10), month ? { month: "short" } : { month: "short", day: "numeric" })}</Text>

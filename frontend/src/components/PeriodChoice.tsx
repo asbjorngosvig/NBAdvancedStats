@@ -1,4 +1,3 @@
-import type { ReactNode } from "react"
 import { useAddress } from "../lib/address"
 import { LAST_10, usePeriod, useSeasons } from "../lib/period"
 
@@ -23,12 +22,11 @@ export function PeriodChoice({ only, alone = false, set }: { only?: string[]; al
   )
 }
 
-/** The choice above the page of a player or team, with a few words about what is not there for it. */
-export function PeriodBar({ only, children }: { only?: string[]; children?: ReactNode }) {
+/** The choice above the page of a player or team. */
+export function PeriodBar({ only }: { only?: string[] }) {
   return (
-    <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+    <div className="mb-3 flex">
       <PeriodChoice only={only} alone />
-      {children && <p className="text-[13px] text-soft">{children}</p>}
     </div>
   )
 }

@@ -276,7 +276,7 @@ Each type starts with an example of the best players or teams, until some are ch
 | Radar | The percentiles of up to three in 3 to 10 stats. Those with too few minutes are placed where their numbers would be among the ranked |
 | Trend | One stat in every game, for up to three, with the average of the last 5, 10 or 20 games. Percentages are made shots through attempts in all of those games. Only for this season |
 
-Where a low number is good, the scatter plot turns the axis around, the radar has it further out, and the bars and the trend say so. The scatter plot
+Where a low number is good, the scatter plot turns the axis around, and the radar has it further out. The scatter plot
 and the lists of the highest and lowest leave out players with too few minutes to be ranked, but the scatter plot can show everyone.
 
 "Download image" gives a PNG that is 1600 pixels wide, in the light or dark colours of the page, with the title, the season and the name of the site. It is

@@ -52,7 +52,7 @@ export function PlayTypes({ kind, id }: { kind: Kind; id: string }) {
   if (!rows.length) return null
   const teams = new Set(rows.map((r) => r.TEAM_ID)).size
   return (
-    <Panel title="Play types on offense" note="Per game">
+    <Panel title="Play types on offense">
       <SmallTable label="Play types" sorted="Poss" low={["Rank"]} head={[["Play", "Type of play"], ["Share%", "Share of all possessions"],
         ["Poss", "Possessions per game"], ["PPP", "Points per possession"], ["Rank", "League rank in points per possession"], ["eFG%", titleOf(kind, "EFG_PCT")]]}
         rows={rows.map((r) => ({ key: `${r.PLAY_TYPE}-${r.TEAM_ID}`, values: [null, r.POSS_PCT, r.POSS, r.PPP, r.RANK, r.EFG_PCT],
@@ -74,7 +74,7 @@ export function ShotZones({ kind, id }: { kind: Kind; id: string }) {
   const total = attempts.reduce((a, b) => a + b, 0)
   if (!data || !total) return null
   return (
-    <Panel title="Shot zones" note={earlier ? value : "This season"}>
+    <Panel title="Shot zones" note={earlier ? value : undefined}>
       <SmallTable label="Shot zones" low={["Rank"]} head={[["Zone", "Area of the court"], ["Share%", "Share of all shots"], ["FGM", "Shots made"], ["FGA", "Shots attempted"], ["FG%", "Field goal percentage"], ["Rank", `League rank in FG%${kind === "players" ? ", among those with enough minutes and shots" : ""}`]]}
         rows={ZONES.map(([zone, name], i) => {
           const pct = data.stats[`${zone}_FG_PCT`]
@@ -92,7 +92,7 @@ export function OnOff({ kind, id }: { kind: Kind; id: string }) {
   const rows = [...(data?.rows ?? [])].sort((a, b) => (b.net_difference ?? -999) - (a.net_difference ?? -999))
   if (!rows.length) return null
   return (
-    <Panel title={kind === "players" ? "Team with and without this player" : "With and without each player"} note="Point differential per 100 possessions">
+    <Panel title={kind === "players" ? "Team with and without this player" : "With and without each player"}>
       <SmallTable tall label="On and off court" sorted="Diff" low={["Rank"]} head={[[kind === "players" ? "Team" : "Player", ""], ["MIN", "Minutes on the court this season"],
         ["On", "Point differential per 100 possessions with the player on the court"], ["Off", "Point differential per 100 possessions with the player off the court"],
         ["Diff", "Difference between on and off"], ["Rank", "League rank among players with at least 10 minutes per team game"]]}

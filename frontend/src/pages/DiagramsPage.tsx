@@ -115,7 +115,7 @@ function Maker({ kind, type, params, set }: { kind: Kind; type: DiagramType; par
       const points = shown.map((r, i) => ({ id: r.id, name: r.name, short: short[i], team: r.team, x: valueOf(r, x, mode)!, y: valueOf(r, y, mode)! }))
       return {
         title: `${nameOf(x, mode)} and ${inside(nameOf(y, mode))}`,
-        subtitle: `${season} · ${teams ? `${shown.length} teams` : everyone ? `All ${shown.length} players` : `${shown.length} players with enough minutes and shots to be ranked`}`,
+        subtitle: season,
         notes: without(chosen.filter((r) => !has(r)), "numbers"),
         draw: scatter({ points, marked: chosen.map((r) => r.id), x, y, mode, teams }),
         table: { head: [[teams ? "Team" : "Player", ""], [x.label, x.title], ...(x.stat === y.stat ? [] : [[y.label, y.title] as [string, string]])], sorted: x.label, low: [x, y].filter((c) => c.low).map((c) => c.label),
@@ -128,8 +128,8 @@ function Maker({ kind, type, params, set }: { kind: Kind; type: DiagramType; par
       const short = shortened(top.map((t) => t.row))
       return {
         title: nameOf(single, mode) + (chosen.length ? "" : `: ${top.length} ${lowest ? "lowest" : "highest"}`),
-        subtitle: `${season} · ${single.title}`,
-        notes: [...(single.low ? ["A low number is good."] : []), ...without(chosen.filter((r) => valueOf(r, single, mode) === null), "number")],
+        subtitle: season,
+        notes: without(chosen.filter((r) => valueOf(r, single, mode) === null), "number"),
         draw: bars({ rows: top.map(({ row, value }, i) => ({ id: row.id, name: row.name, short: short[i], team: row.team, value })), column: single, mode, teams,
           average: league.length > 1 ? mean(league.map((r) => valueOf(r, single, mode)!)) : null, averageName: teams ? "League average" : "Average of regulars" }),
         table: { head: [[teams ? "Team" : "Player", ""], [single.label, single.title]], rows: top.map(({ row, value }) => ({ key: row.id, cells: [name(row), show(value, single, mode)] })) },
@@ -142,9 +142,9 @@ function Maker({ kind, type, params, set }: { kind: Kind; type: DiagramType; par
       const few = chosen.filter((r) => spokes.some((c) => valueOf(r, c, mode) !== null && !isRanked(kind, r, c, mode)))
       const absent = chosen.flatMap((r) => { const no = spokes.filter((c) => valueOf(r, c, mode) === null); return no.length ? [`No ${list(no.map((c) => c.label))} for ${r.name}.`] : [] })
       return {
-        title: list(chosen.map((r) => r.name)), subtitle: `${season} · ${spokes.some((c) => c.scaled) ? `${MODES[mode].label}. ` : ""}Percentiles, where 100 is the best in the league`,
-        notes: ["Further out is always better.", ...(spokes.some((c) => c.low) ? ["* Low is good, so further out means a lower number."] : []),
-          ...(few.length ? [`${list(few.map((r) => r.name))} ${few.length > 1 ? "have" : "has"} too few minutes or shots to be ranked. The shape shows where the numbers would be.`] : []), ...absent],
+        title: list(chosen.map((r) => r.name)), subtitle: season + (spokes.some((c) => c.scaled) ? ` · ${MODES[mode].label}` : ""),
+        notes: [...(spokes.some((c) => c.low) ? ["* Low is good"] : []),
+          ...(few.length ? [`${list(few.map((r) => r.name))} ${few.length > 1 ? "have" : "has"} too few minutes or shots to be ranked.`] : []), ...absent],
         draw: radar({ shapes, columns: spokes, mode }),
         table: { head: [["Stat", ""], ...shortNames(chosen.map((r) => r.name)).flatMap((n): [string, string][] => [[n, `The number of ${n}`], ["Pct", `The percentile of ${n}, where 100 is best`]])],
           rows: spokes.map((c, i) => ({ key: c.stat, cells: [nameOf(c, mode), ...shapes.flatMap((s) => [show(s.values[i], c, mode), format(s.percentiles[i], "whole")])] })) },
@@ -154,8 +154,8 @@ function Maker({ kind, type, params, set }: { kind: Kind; type: DiagramType; par
     if (!courses.some((c) => c.points.some((p) => p.value !== null))) return nothing
     const few = courses.filter((c) => !c.points.some((p) => p.average !== null)), text = (v: number | null) => format(v, log.format) + (v === null ? "" : unit(log.format))
     return {
-      title: list(chosen.map((r) => r.name)), subtitle: `${season} · ${log.name}${games > 1 ? `, average of the last ${games} games` : ""}`,
-      notes: [...(games > 1 ? ["Every dot is one game."] : []), ...(few.length ? [games > 1 ? `${list(few.map((c) => c.name))} ${few.length > 1 ? "have" : "has"} not played ${games} games${log.tried ? " with shots" : ""}, so there is no line.` : `No games for ${list(few.map((c) => c.name))}.`] : [])],
+      title: list(chosen.map((r) => r.name)), subtitle: season,
+      notes: few.length ? [games > 1 ? `${list(few.map((c) => c.name))} ${few.length > 1 ? "have" : "has"} not played ${games} games${log.tried ? " with shots" : ""}, so there is no line.` : `No games for ${list(few.map((c) => c.name))}.`] : [],
       draw: course({ courses: courses.filter((c) => c.points.length || courses.length > 1), stat: log, size: games }),
       table: { head: [["Date", "Your time zone"], ["Game", ""], [teams ? "Team" : "Player", ""], [log.label, log.name], ...(games > 1 ? [[`Last ${games}`, `Average of the last ${games} games`] as [string, string]] : [])], sorted: "Date",
         rows: courses.flatMap((c, n) => c.points.map((p) => ({ key: `${n} ${p.game.GAME_ID}`, values: [p.at, null, null, p.value, p.average],
