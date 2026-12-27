@@ -299,3 +299,13 @@ def test_only_the_seasons_used_last_stay_in_memory():
     assert loaded == ["now", "a", "b", "c", "d", "e"]
     assert ask("b") and loaded[-1] == "e" and ask("a") and loaded[-1] == "a"  # only a was forgotten
     assert ("without a season", ST) in cache.entries
+
+
+def test_conference_and_age_are_known_for_this_season_only(get):
+    with db.connect() as con:
+        db.save_slice(con, "player_base", ["PLAYER_ID", "AGE"], [[101, 22.0], [201, 30.0]], S, ST, {})
+    assert len(get("/players", last_10=True, conference="West")["rows"]) == len(get("/players", last_10=True)["rows"])
+    assert get("/players", last_10=True, conference="East")["rows"] == []
+    assert [r["id"] for r in get("/players", last_10=True, min_age=25)["rows"]] == [201]
+    assert "not known" in get("/players", 422, season=OLD, conference="West")["detail"]
+    assert "not known" in get("/players", 422, season=OLD, max_age=25)["detail"]

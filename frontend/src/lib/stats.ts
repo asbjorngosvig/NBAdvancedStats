@@ -220,8 +220,8 @@ export function titleOf(kind: Kind, stat: string): string {
 }
 
 /** Each group is one request, with only the columns that are needed. */
-export function groupsNeeded(category: Category, mode: Mode): Record<string, string[]> {
+export function groupsNeeded(columns: Column[], mode: Mode): Record<string, string[]> {
   const needed: Record<string, string[]> = {}
-  for (const c of columnsOf(category)) (needed[c.group] ??= []).push(statName(c, mode))
+  for (const c of columns) (needed[c.group] ??= []).push(statName(c, mode))
   return needed
 }

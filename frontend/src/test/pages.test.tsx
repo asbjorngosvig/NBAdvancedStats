@@ -151,6 +151,40 @@ it("shows the leaders, with a link to the full list", async () => {
   expect(within(screen.getByRole("region", { name: "Points" })).getByRole("link", { name: /Full list/ }).getAttribute("href")).toBe("/players?view=overview&sort=PTS&position=G")
 })
 
+it("has the leaders in every stat of a category, and asks only for the open one", async () => {
+  open("/leaders/players")
+  const board = (name: string) => screen.getByRole("region", { name })
+  await waitFor(() => expect(board("Points").textContent).toContain("Bo Berg"))
+  expect(screen.getByRole("tab", { name: "Highlights", selected: true })).toBeTruthy()
+  expect(fake.asked.some((u) => u.includes("PASSES_MADE"))).toBe(false)
+  await userEvent.click(screen.getByRole("button", { name: "Centers" }))
+  await userEvent.click(screen.getByRole("tab", { name: "Playmaking" }))
+  expect(address).toBe("/leaders/players?position=C&view=playmaking")
+  await waitFor(() => expect(board("Passes").textContent).toContain("Bo Berg50.0"))
+  expect(screen.getByRole("heading", { level: 2, name: "Touches, per game" })).toBeTruthy()
+  expect(within(board("TOV")).getByRole("link", { name: /Full list/ }).getAttribute("href")).toBe("/players?view=playmaking&sort=TOV&position=C")
+  await userEvent.click(screen.getByRole("button", { name: "All" }))
+  await waitFor(() => expect(board("TOV").textContent).toMatch(/Bo Berg1\.0.*Ann Čapek3\.0/)) // the fewest lead
+  await userEvent.click(screen.getByRole("tab", { name: "Highlights" }))
+  expect(address).toBe("/leaders/players")
+})
+
+it("keeps the category from players to teams when both have it", async () => {
+  open("/leaders/players?view=defense")
+  const teams = () => within(screen.getByRole("navigation", { name: "Leaders of" })).getByRole("link", { name: "Teams" })
+  await waitFor(() => expect(teams().getAttribute("href")).toBe("/leaders/teams?view=defense"))
+  await userEvent.click(teams())
+  await waitFor(() => expect(screen.getByRole("region", { name: "Rim FG%" }).textContent).toMatch(/Team 1.*60\.0%.*Team 2.*70\.0%/))
+  await userEvent.click(screen.getByRole("tab", { name: "Strength" }))
+  expect(within(screen.getByRole("navigation", { name: "Leaders of" })).getByRole("link", { name: "Players" }).getAttribute("href")).toBe("/leaders/players")
+})
+
+it("shows the highlights when the address has a category that does not exist", async () => {
+  open("/leaders/players?view=nonsense")
+  await waitFor(() => expect(screen.getByRole("region", { name: "Points" })).toBeTruthy())
+  expect(screen.getByRole("tab", { name: "Highlights", selected: true })).toBeTruthy()
+})
+
 it("keeps the numbers chosen among the leaders in the link to the full list", async () => {
   open("/leaders?mode=36")
   const points = await screen.findByRole("region", { name: "Points" })

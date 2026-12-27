@@ -1,5 +1,5 @@
 import type { Kind, Row } from "./api"
-import { CATEGORIES, columnsOf, statName, type Column, type Mode } from "./stats"
+import { CATEGORIES, columnsOf, statName, type Category, type Column, type Mode } from "./stats"
 
 const BOARDS: Record<Kind, [string, string, string][]> = { // category, stat, title
   players: [["overview", "RATING", "Overall rating"], ["overview", "PTS", "Points"], ["overview", "REB", "Rebounds"], ["overview", "AST", "Assists"],
@@ -19,6 +19,11 @@ export function columnFor(kind: Kind, category: string, stat: string): Column {
 }
 export const boardsFor = (kind: Kind): Board[] =>
   BOARDS[kind].map(([category, stat, title]) => ({ title, category, column: columnFor(kind, category, stat) }))
+
+/** A board for every stat of a category. Games played is left out, because dozens of players share the lead. */
+export const sectionsFor = (category: Category): { name: string; boards: Board[] }[] =>
+  category.sections.map(({ name, columns }) => ({ name, boards: columns.filter((c) => c.stat !== "GP").map((column) => ({ title: column.label, category: category.id, column })) }))
+    .filter((s) => s.boards.length)
 
 /** The best in one stat. Only those with a percentile count, so a few lucky shots do not lead a percentage. Equals share a rank. */
 export function leaders(rows: Row[], column: Column, mode: Mode, count: number): { row: Row; rank: number; value: number }[] {

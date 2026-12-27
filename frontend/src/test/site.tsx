@@ -32,7 +32,7 @@ export const PLAYERS = [
   { id: 11, name: "Ann Čapek", team_id: 1, team: "T1", position: "G", PTS_PG: 20, PTS_PER36: 21, TOV_PG: 3, PTS: 917, BPM: 5, RATING: 91.6, OFFENSE_RATING: 95, DEFENSE_RATING: 83.7, GP: 30, FG3_PCT: 0.4, percentiles: { PTS_PG: 100, TOV_PG: 0, BPM: 98, GP: 60, FG3_PCT: 70, RATING: 98, OFFENSE_RATING: 97, DEFENSE_RATING: 90 } },
   { id: 12, name: "Bo Berg", team_id: 2, team: "T2", position: "C", PTS_PG: 30, PTS_PER36: 19, TOV_PG: 1, BPM: null, FG3_PCT: 1, percentiles: { PTS_PG: 50, TOV_PG: 100 } },
 ]
-const EXTRA = [{ id: 12, name: "Bo Berg", team_id: 2, team: "T2", PASSES_MADE: 50, percentiles: { PASSES_MADE: 90 } }] // 11 is not in it
+const EXTRA = [{ id: 12, name: "Bo Berg", team_id: 2, team: "T2", position: "C", PASSES_MADE: 50, percentiles: { PASSES_MADE: 90 } }] // 11 is not in it
 /** What the tests can change about the made-up API. */
 export const fake = {
   asked: [] as string[], down: false, extraGames: [] as Game[], noGames: false, ranks: [1],
@@ -79,7 +79,10 @@ function answer(url: string): unknown {
     case "/api/players": {
       const rows = q.get("group") && q.get("group") !== "calculated" ? EXTRA : PLAYERS
       return { ...season, rows: rows.filter((r) => !q.get("position") || ("position" in r && r.position === q.get("position")))
-        .filter((r) => q.get("award_eligible_only") !== "true" || r.id !== 12) }
+        .filter((r) => q.get("award_eligible_only") !== "true" || r.id !== 12)
+        .filter((r) => !q.get("team_id") || String(r.team_id) === q.get("team_id"))
+        .filter((r) => !q.get("conference") || (r.team_id === 1) === (q.get("conference") === "East"))
+        .filter((r) => { const age = r.id === 11 ? 25 : 31; return age >= Number(q.get("min_age") ?? 0) && age <= Number(q.get("max_age") ?? 99) }) }
     }
     case "/api/teams": if (q.get("group") === "track_defense") return { ...season, rows: [1, 2].map((id) => ({ ...side(id), DEF_RIM_FG_PCT: 0.5 + id / 10, percentiles: { DEF_RIM_FG_PCT: 100 * (2 - id) } })) }
       return { ...season, rows: [{ ...side(1), NETRTG: 4.2, DRTG: 115, W: 9 }, { ...side(2), NETRTG: -3, DRTG: 105, W: 6 }] }
