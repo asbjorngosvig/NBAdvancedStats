@@ -72,7 +72,7 @@ function Injuries({ id }: { id: number }) {
     <Panel title="Injuries" className="mb-4" note={data.updated && `Updated ${showDay(localDay(data.updated, ""), { month: "short", day: "numeric" })}`}>
       {!data.rows.length ? <p className="text-soft">{data.updated ? "No injured players right now." : "No injury report yet."}</p>
       : <SmallTable left label="Injuries" head={[["Player", ""], ["Status", "Chance of playing in the next game"], ["Injury", "What the team says is wrong"]]} rows={data.rows.map((r) => ({
-        key: r.name, cells: [<>{r.id ? <NameLink kind="players" id={r.id}>{r.name}</NameLink> : <strong>{r.name}</strong>} <span className="font-normal text-soft">{r.position}</span></>,
+        key: r.name, cells: [<>{r.id ? <NameLink kind="players" id={r.id} className="[overflow-wrap:anywhere]">{r.name}</NameLink> : <strong>{r.name}</strong>} <span className="font-normal text-soft">{r.position}</span></>,
           <span className={`font-bold ${r.status === "Out" ? "text-bad" : ""}`}>{r.status}</span>, <span className="whitespace-normal">{r.injury ?? "–"}</span>],
       }))} />}
     </Panel>
