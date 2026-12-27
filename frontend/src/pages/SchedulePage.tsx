@@ -6,15 +6,16 @@ import { TeamMark } from "../components/TeamMark"
 import type { Game, Side } from "../lib/api"
 import { addDays, isDay, showDay, visitorDay } from "../lib/dates"
 import { useSchedule } from "../lib/schedule"
+import { teamName } from "../lib/teams"
 
 /** The team's tile and name, with the tile next to the score. Phones only have room for the tile, and where the
  *  whole game is on one line there is only room for the city on wide screens. */
 function Team({ side, bold, home = false }: { side: Side; bold: boolean; home?: boolean }) {
-  const [, city, name] = side.name?.match(/^(.+? )(Trail Blazers|\S+)$/) ?? ["", "", side.name]
+  const [city, name] = teamName(side.name)
   return (
     <div className={`flex min-w-0 items-center gap-2.5 ${home ? "" : "flex-row-reverse"}`}>
       <TeamMark team={side.team} id={side.id} />
-      {side.id ? <NameLink kind="teams" id={side.id} className={`truncate max-md:hidden ${bold ? "font-bold" : "font-medium"}`}><span className="lg:max-[85rem]:hidden">{city}</span>{name}</NameLink>
+      {side.id ? <NameLink kind="teams" id={side.id} className={`truncate max-md:hidden ${bold ? "font-bold" : "font-medium"}`}><span className="lg:max-[85rem]:hidden">{city && `${city} `}</span>{name}</NameLink>
         : <span className="truncate text-soft max-md:hidden">To be decided</span>}
     </div>
   )

@@ -1,3 +1,4 @@
+import { teamName } from "../lib/teams"
 import { fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { expect, it } from "vitest"
@@ -328,4 +329,18 @@ it("still finds the schedule at its old address, on the same day", async () => {
   open(`/games?day=${today}`)
   expect(await screen.findByRole("heading", { level: 1, name: "Schedule" })).toBeTruthy()
   expect(address).toBe(`/schedule?day=${today}`)
+})
+
+it("shows who a team is, how good, and its record at the top of its page", async () => {
+  open("/teams/1")
+  const card = (await screen.findByRole("heading", { level: 1, name: "Team 1" })).closest("header")!
+  expect(card.textContent).toContain("9-6•2nd in the East")
+  expect([...card.querySelectorAll("dl:last-child dt")].map((e) => `${e.textContent} ${e.nextElementSibling!.textContent}`))
+    .toEqual(["Division Atlantic", "Home 5-2", "Road 4-4", "Last ten 6-4", "Streak W 2"])
+  expect(within(card).getByRole("link", { name: "Compare" }).getAttribute("href")).toBe("/compare/teams?ids=1")
+})
+
+it("splits the name of a team in city and nickname", () => {
+  expect(["Portland Trail Blazers", "Golden State Warriors", "Heat", null].map(teamName))
+    .toEqual([["Portland", "Trail Blazers"], ["Golden State", "Warriors"], ["", "Heat"], ["", ""]])
 })

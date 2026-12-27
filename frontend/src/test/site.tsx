@@ -59,7 +59,7 @@ function answer(url: string): unknown {
     case "/api/players/12": return { ...season, ...PLAYERS[1], teams_this_season: ["T2"], qualified: true, draft: { year: 2022, round: 2, pick: 40 }, stats: { GP: stat(17, 20), PTS_PG: stat(30, 99), TOV_PG: stat(1, 100), BPM: stat(5, 60), FG3_PCT: stat(0.35, 40) } }
     case "/api/players/13": return { ...season, ...PLAYERS[1], id: 13, name: "Cy Dahl", teams_this_season: ["T2"], qualified: false, draft: { year: null, round: null, pick: null }, career: { seasons: 1, games: 1, stats: {} }, stats: { MIN_PG: { value: 4, rank: null, of: null, percentile: null, would_be: 0.7 }, FG3_PCT: stat(1, null), BLK_PG: stat(2, null), PTS_PG: { ...stat(33.3, null), would_be: 98.7 } } }
     case "/api/teams/2": return { ...side(2), standing: null, stats: { W: stat(6, 20), NETRTG: stat(-3, 20) } }
-    case "/api/teams/1": return { ...side(1), standing: { conference: "East", conference_rank: 2, record: "9-6", home: "5-2", road: "4-4", last_10: "6-4", streak: "W 2" },
+    case "/api/teams/1": return { ...side(1), standing: { conference: "East", division: "Atlantic", conference_rank: 2, record: "9-6", home: "5-2", road: "4-4", last_10: "6-4", streak: "W 2" },
       stats: { W: stat(9, 80), NETRTG: stat(4.2, 80) } }
     case "/api/players/11/games": case "/api/teams/1/games": return { rows: [
       { GAME_ID: "2", GAME_DATE: "2026-12-23", START_UTC: "2026-12-23T17:00:00Z", MATCHUP: "T1 vs. T2", WL: "W", PTS: 31, MIN: 30, FGM: 10, FGA: 20, PLUS_MINUS: 12 },

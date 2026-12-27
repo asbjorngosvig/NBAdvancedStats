@@ -1,20 +1,19 @@
 import { Fragment } from "react"
-import { Link, useParams } from "react-router"
-import { Failed, Loading, PageHead, Panel, PanelFailed, usePageTitle } from "../components/Page"
+import { useParams } from "react-router"
+import { Failed, Loading, Panel, PanelFailed, usePageTitle } from "../components/Page"
 import { Headline, ProfilePanel } from "../components/Profile"
 import { GameLog, OnOff, PlayTypes, ShotZones, type GameRow } from "../components/Sections"
 import { gameState } from "../components/GamesBar"
 import { NameLink } from "../components/Names"
 import { NextGame, useNextGames } from "../components/NextGame"
 import { SmallTable } from "../components/SmallTable"
+import { TeamCard } from "../components/TeamCard"
 import { TeamMark } from "../components/TeamMark"
 import { useApi, type Game, type Table, type Team } from "../lib/api"
 import { showDay, showTime } from "../lib/dates"
-import { format, ordinal, type Format } from "../lib/format"
+import { format, type Format } from "../lib/format"
 import { titleOf } from "../lib/stats"
-import { RATING } from "../lib/tiers"
-import { OverallRating, Rated } from "../components/Tier"
-import { teamColor } from "../lib/teams"
+import { Rated } from "../components/Tier"
 
 const ROSTER: [string, string, Format][] = [["GP", "GP", "whole"], ["MIN_PG", "MIN", "one"], ["PTS_PG", "PTS", "one"],
   ["REB_PG", "REB", "one"], ["AST_PG", "AST", "one"], ["TS_PCT", "TS%", "share"], ["USG_PCT", "USG%", "percent"], ["BPM", "BPM", "signed"], ["VORP", "VORP", "one"]]
@@ -82,16 +81,9 @@ export function TeamPage() {
   usePageTitle(team?.name)
   if (error) return <Failed error={error} retry={retry} missing="There is no team here." />
   if (!team) return <Loading />
-  const s = team.standing
   return (
     <>
-      <PageHead title={team.name} edge={teamColor(team.team)}
-        feature={<div className="flex items-center gap-4"><Link to={`/compare/teams?ids=${team.id}`} className="control inline-flex items-center">Compare</Link><OverallRating stat={team.stats[RATING]} /></div>}
-        text={s && <p className="flex flex-wrap gap-x-4 gap-y-1">
-          <strong className="text-ink">{s.record}</strong>
-          <span>{ordinal(s.conference_rank)} in the {s.conference}</span>
-          <span>Home {s.home}</span><span>Road {s.road}</span><span>Last ten {s.last_10}</span><span>Streak {s.streak}</span>
-        </p>} />
+      <TeamCard team={team} />
       <Headline stats={team.stats} />
       <NextGame team={team.id} />
       <ProfilePanel kind="teams" stats={team.stats} />
