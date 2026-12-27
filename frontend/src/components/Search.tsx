@@ -61,14 +61,13 @@ export function Search({ big = false, kind, label = "Search for a player or team
       <input ref={input} type="search" role="combobox" aria-label={label} aria-expanded={shown}
         aria-controls={list} aria-activedescendant={shown && results[active] ? `${list}-${active}` : undefined}
         placeholder={onPick ? label : "Search player or team"} value={text} onChange={(e) => { hurried.current = false; setText(e.target.value) }}
-        className={`control w-full ${onPick ? "" : "pr-16!"} placeholder:text-soft ${big ? "h-13! border-line! px-5! text-[17px]" : "h-9!"}`}
+        className={`control w-full placeholder:text-soft ${big ? "h-13! border-line! px-5! text-[17px]" : "h-9!"}`}
         onKeyDown={(e) => {
           if (e.key === "Enter") enter()
           if (e.key === "Escape") { hurried.current = false; setText(""); input.current?.blur() }
           const step = { ArrowDown: 1, ArrowUp: -1 }[e.key]
           if (step && results.length) { e.preventDefault(); setActive((active + step + results.length) % results.length) }
         }} />
-      {!onPick && <kbd aria-hidden className={`pointer-events-none absolute right-3 rounded bg-ground px-1.5 py-0.5 text-[11px] text-soft max-sm:hidden ${big ? "top-4" : "top-2"}`}>Ctrl+K</kbd>}
       {shown && (
         <ul id={list} role="listbox" className="panel absolute inset-x-0 z-40 mt-1 overflow-hidden py-1 shadow-xl">
           {results.map((r, i) => (
