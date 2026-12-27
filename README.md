@@ -231,7 +231,7 @@ to the API and answer every other unknown address with `index.html`.
 | `/players`, `/teams` | Tables divided into categories, with tiers from S+ to F. The address holds the category, sorting and filters, so a view can be shared |
 | `/players/{id}`, `/teams/{id}` | This season and the career of a player. Percentiles, games, shot zones, play types, on/off, and for teams lineups and players |
 | `/leaders/players`, `/leaders/teams` | The five best in twelve stats |
-| `/compare/players?ids=1,2`, `/compare/teams?ids=1,2` | Up to four side by side, with the best number in each row marked. Players with too few minutes also get bars |
+| `/compare/players?ids=1,2`, `/compare/teams?ids=1,2` | Up to four side by side, two of them with the stats between them, and with the best number in each row marked. Players with too few minutes also get bars |
 | `/glossary` | Every stat in plain words |
 | `/ratings` | How the ratings and the tiers work |
 | `/standings`, `/schedule` | Both conferences, and a week of games with the top scorers of finished ones and a button for more |
@@ -249,6 +249,20 @@ places in a tier. The colours of single stats use the same limits on the percent
 Player and team pages show the last five results, and the next game of the team with the day, time and channel, but not
 when an earlier season is chosen. Team pages also have a bar that scrolls to the stats, schedule, roster and game log. The schedule has two weeks and a button for more. The page of a game compares the leaders of both teams in points, assists, rebounds and stocks, and has the last five games between them. Pressing a stat in a box
 score sorts the players of that team by it.
+
+#### Photos of players
+
+Many player pages have a photo. All of them come from Wikimedia Commons and are public domain, CC0, CC BY or CC BY-SA. The page shows
+the photographer and the license, with links to both, and says that the photo is cropped. Players without a good free photo get a panel with their number.
+
+The pictures are `frontend/public/photos/<player id>.webp`, 400 x 440 pixels and at most 60 KB, with the face a little left of the middle in the upper part.
+`frontend/src/lib/photos.json` has the photographer (`by`), `license`, `license_url` and the `page` on Commons of each one.
+
+- **Replace** a photo: put the new picture in place of the old one and change its entry in `photos.json`. Only use the licenses above.
+- **Remove** a photo: delete the picture and its entry.
+
+The tests fail if a picture and its entry don't match, or if the photographer, the page on Commons or an allowed license is missing.
+The photos keep their own licenses, so anyone who uses them elsewhere must follow those. For CC BY-SA photos, the cropped version has the same license as the original.
 
 The bar at the top has a box for every game of a day, with the score or the start and the records. The arrows go
 a day back or forward, and the day opens a calendar. All days and times are in the visitor's own time zone, also in the game logs, and times are shown with AM and PM. The API has
@@ -309,6 +323,7 @@ failed, incomplete or outdated datasets. It exits with code 1 if the data has er
 | `frontend/src/lib/stats.ts` | The categories and columns of the stats tables |
 | `frontend/src/lib/period.ts` | The chosen season, and which stats exist for it |
 | `frontend/src/lib/` | Loading from the API, dates, number formats, tiers, team colours |
+| `frontend/public/photos/`, `frontend/src/lib/photos.json` | Photos of players, and who took them under which license |
 | `frontend/src/components/`, `frontend/src/pages/` | The parts of the site and its pages |
 | `frontend/src/test/` | Website tests. `groups.json` lists the stats the API really offers, and where low is good |
 | `frontend/browser/` | Tests of the finished website in Chrome, with the made-up league in `backend/tests/demo.py` |

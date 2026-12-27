@@ -31,7 +31,7 @@ function Face({ player, team }: { player: Player; team: string | null }) {
   return (
     <span aria-hidden className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full text-[16px] font-extrabold text-ink"
       style={{ background: `linear-gradient(115deg, color-mix(in oklab, ${color} 50%, var(--surface)), color-mix(in oklab, ${color} 24%, var(--surface)))` }}>
-      {photoOf(player.id) ? <img src={`/photos/${player.id}.webp`} alt="" width={400} height={440} loading="lazy" className="size-full object-cover object-top" /> : (first[0] + (rest[0]?.[0] ?? "")).toUpperCase()}
+      {photoOf(player.id) ? <img src={`/photos/${player.id}.webp`} alt="" width={400} height={440} loading="lazy" className="size-full origin-[50%_24%] scale-[1.7] object-cover object-top" /> : (first[0] + (rest[0]?.[0] ?? "")).toUpperCase()}
     </span>
   )
 }
