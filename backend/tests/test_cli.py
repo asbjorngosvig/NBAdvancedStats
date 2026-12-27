@@ -25,7 +25,8 @@ def run(monkeypatch, tmp_path):
     monkeypatch.setattr(update, "NbaSource", Source)
     monkeypatch.setattr(update.periods, "fill", lambda con, source, season, log: Source.quarters.append(season) or 0)
     monkeypatch.setattr(update.injuries, "update", lambda con, source, season, log: Source.injuries.append(season) or 0)
-    monkeypatch.setattr(update.starters, "fill", lambda con, source, season, log: Source.starters.append(season) or 0)
+    monkeypatch.setattr(update.starters, "fill",
+                        lambda con, source, season, log, force: Source.starters.append((season, force)) or 0)
     monkeypatch.setattr(update, "current_season", lambda: "2026-27")
     return lambda *args: update.main(["--db", str(tmp_path / "t.sqlite"), "--season", "2026-27", *args])
 
@@ -126,7 +127,8 @@ def test_starters_can_be_asked_for_alone_and_can_fail(run, monkeypatch):
     Source.finished = False
     run("--season-type", "PlayIn", "--only", "hustle")
     assert Source.starters == []
-    assert run("--season-type", "PlayIn", "--only", "starters") == 0 and Source.starters == ["2026-27"]
+    assert run("--season-type", "PlayIn", "--only", "starters") == 0 and Source.starters == [("2026-27", False)]
+    assert run("--season-type", "PlayIn", "--force") == 0 and Source.starters[-1] == ("2026-27", True)
     monkeypatch.setattr(update.starters, "fill", lambda *args, **kw: 2)
     assert run("--season-type", "PlayIn") == 1
 

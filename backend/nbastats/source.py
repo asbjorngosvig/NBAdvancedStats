@@ -226,17 +226,18 @@ class NbaSource:
         return self._file(INJURY_REPORT.format(at), lambda answer: parse_injury_report(pdf_words(answer.content)))
 
     def starters(self, day: date) -> Table | None:
-        """Everyone who started on a day. None if there is no file."""
-        return self._file(LINEUPS.format(day), lambda answer: parse_lineups(answer.json()))
+        """Everyone who started on a day. None if there is no file, but being refused is an error."""
+        return self._file(LINEUPS.format(day), lambda answer: parse_lineups(answer.json()), missing=(404,))
 
-    def _file(self, address: str, read) -> Table | None:
+    def _file(self, address: str, read, missing=(403, 404)) -> Table | None:
+        """By default 403 is a missing file too, as the store with the injury reports answers that for unknown names."""
         error = None
         for attempt in range(self.attempts):
             time.sleep(self.delay if attempt == 0 else 10 * attempt)
             try:
                 answer = requests.get(address, timeout=self.timeout, headers={
                     "User-Agent": "Mozilla/5.0", "Referer": "https://www.nba.com/"})
-                if answer.status_code in (403, 404):  # the files are in a store that answers 403 for unknown names
+                if answer.status_code in missing:
                     return None
                 answer.raise_for_status()
                 return read(answer)

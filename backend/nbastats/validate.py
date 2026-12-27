@@ -107,7 +107,7 @@ def validate(con, season: str, season_type: str) -> tuple[list[str], list[str]]:
             n = sum(map(len, days.values()))
             warnings.append(f"{periods.TABLE}: {n} finished games have no points per quarter that add up to the score")
 
-        if days := starters.missing(con, season):
+        if days := starters.missing(con, season, given_up=True):
             warnings.append(f"{starters.TABLE}: {sum(map(len, days.values()))} finished games have no starters")
         # Not an error: the page of a team says when its list is from.
         r = con.execute("SELECT * FROM dataset_status WHERE dataset = ? AND season = ? AND season_type = ?",

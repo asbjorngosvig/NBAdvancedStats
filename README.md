@@ -102,7 +102,9 @@ seven days before. `--only injuries` gets nothing else. If a report can't be rea
 It also gets the starters of every finished game and their positions, one file for each day (`--only starters`). The first
 run gets the whole season. The depth chart of a team is made from them: the starters are those who start at least half of their
 last ten games, and the others are placed by position and minutes. A position is the average of the player's starts and
-the one estimated from the box score. Injured players keep their place.
+the one estimated from the box score. Injured players keep their place, but those who
+have not played for the team this season are left out. Without the starters of a game the chart uses the others, and
+`--force` asks for them again.
 
 The job then calculates season stats from the game logs, which takes a few seconds. If that
 fails, the download is kept, the previous calculated stats stay, and the next run tries again.

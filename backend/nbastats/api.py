@@ -921,6 +921,9 @@ def depth_chart(season: CurrentSeason, id: Id):
 def lineups(season: CurrentSeason, id: Id, min_minutes: Annotated[int, Query(ge=0, le=5000)] = 0,
             limit: Annotated[int, Query(ge=1, le=500)] = 50):
     """Five-man lineups, most used first. MIN is the season total, and PLAYERS go from guard to center."""
+    at = defaultdict(list)
+    for (_, player), position in starters.positions(season.con, season.season, id).items():
+        at[player].append(position)
     guesses = {p["PLAYER_ID"]: p["BPM_POSITION"] for p in season.whole.table("calc_player")}
 
     def five(r):
@@ -928,7 +931,7 @@ def lineups(season: CurrentSeason, id: Id, min_minutes: Annotated[int, Query(ge=
         if len(ids) != len(names):
             ids = [None] * len(names)  # not known who is who
         players = [{"id": i, "name": n} for i, n in zip(ids, names, strict=True)]
-        return sorted(players, key=lambda p: guesses.get(p["id"]) or 3)
+        return sorted(players, key=lambda p: depth.place(at[p["id"]], guesses.get(p["id"])))
 
     advanced = {r["GROUP_ID"]: r for r in season.rows("lineups_advanced", "AND TEAM_ID = ?", (id,))}
     rows = [{**r, **{c: v for c, v in advanced.get(r["GROUP_ID"], {}).items() if c not in r},

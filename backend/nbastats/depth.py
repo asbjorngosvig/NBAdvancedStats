@@ -10,6 +10,11 @@ GUESS = 2  # the position guessed from the box score counts as this many starts
 CROWDED = 0.3  # how much worse a position gets for each player who is already there
 
 
+def place(at: list[int], guess: float | None) -> float:
+    """The position from 1 to 5, from those of a player's starts and the one guessed from the box score."""
+    return (sum(at) + GUESS * (guess or 3)) / (len(at) + GUESS)
+
+
 def roles(games: list[dict], starts: dict[tuple, int], guesses: dict[int, float]) -> list[dict]:
     """What everyone does: minutes, starts and position from 1 (point guard) to 5 (center), most minutes first.
     `games` are the rows of the game log for this team, the latest first."""
@@ -17,19 +22,20 @@ def roles(games: list[dict], starts: dict[tuple, int], guesses: dict[int, float]
     for g in games:
         if len(recent := own.setdefault(g["PLAYER_ID"], [])) < GAMES:
             recent.append(g)
-    found = []
+    listed, found = {game for game, _ in starts}, []
     for player, recent in own.items():
         at = [starts[g["GAME_ID"], player] for g in recent if (g["GAME_ID"], player) in starts]
         found.append({"id": player, "games": len(recent), "starts": len(at),
+                      "known": sum(g["GAME_ID"] in listed for g in recent),  # games whose starters we have
                       "minutes": sum(g["MIN"] or 0 for g in recent) / len(recent),
-                      "place": (sum(at) + GUESS * (guesses.get(player) or 3)) / (len(at) + GUESS)})
+                      "place": place(at, guesses.get(player))})
     return sorted(found, key=lambda p: (-p["minutes"], p["id"]))
 
 
 def chart(players: list[dict]) -> list[list[dict]]:
     """Five lists, from point guard to center. The starters are those with the most minutes among the players who start
     at least half of their games, filled up with the others."""
-    order = sorted(players, key=lambda p: 2 * p["starts"] < p["games"])  # keeps the order by minutes
+    order = sorted(players, key=lambda p: not p["starts"] or 2 * p["starts"] < p["known"])  # keeps the order by minutes
     five, bench = order[:5], sorted(order[5:], key=lambda p: -p["minutes"])
     if len(five) < 5:
         return [[p for p in five if min(5, max(1, round(p["place"]))) == n] for n in range(1, 6)]
