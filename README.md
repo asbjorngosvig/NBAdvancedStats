@@ -212,7 +212,7 @@ to the API and answer every other unknown address with `index.html`.
 | `/compare/players?ids=1,2`, `/compare/teams?ids=1,2` | Up to four side by side, with the best number in each row marked. Players with too few minutes also get bars |
 | `/glossary` | Every stat in plain words |
 | `/ratings` | How the ratings and the tiers work |
-| `/standings`, `/schedule` | Both conferences, and a week of games with the top scorers of finished ones |
+| `/standings`, `/schedule` | Both conferences, and a week of games with the top scorers of finished ones and a button for more |
 
 The badge next to a player or team comes from their overall rating: S+ from 97, S from 90, A from 70,
 B from 50, C from 40, D from 30 and F below, so that S is rare and S+ very rare. There is no fixed number of
