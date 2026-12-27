@@ -64,10 +64,10 @@ function answer(url: string): unknown {
       { GAME_ID: "2", GAME_DATE: "2026-12-23", START_UTC: "2026-12-23T17:00:00Z", MATCHUP: "T1 vs. T2", WL: "W", PTS: 31, MIN: 30, FGM: 10, FGA: 20, PLUS_MINUS: 12 },
       { GAME_ID: "1", GAME_DATE: "2026-12-21", START_UTC: null, MATCHUP: "T1 @ T3", WL: "L", PTS: 10, MIN: 30, FGM: 4, FGA: 20, PLUS_MINUS: -8 }] }
     case "/api/players/11/play-types": case "/api/teams/1/play-types": return { rows: [
-      { PLAY_TYPE: "PRBallHandler", TYPE_GROUPING: "offensive", TEAM_ID: 1, PERCENTILE: 0.9, POSS: 5, POSS_PCT: 0.4, PPP: 1.02, EFG_PCT: 0.5 },
+      { PLAY_TYPE: "PRBallHandler", TYPE_GROUPING: "offensive", TEAM_ID: 1, PERCENTILE: 0.9, POSS: 5, POSS_PCT: 0.4, PPP: 1.02, EFG_PCT: 0.5, RANK: 21, OF: 213 },
       { PLAY_TYPE: "Postup", TYPE_GROUPING: "defensive", TEAM_ID: 1, PERCENTILE: 0.1, POSS: 5, POSS_PCT: 0.4, PPP: 0.9, EFG_PCT: 0.5 }] }
     case "/api/players/11/on-off": case "/api/teams/1/on-off": return { rows: [{ team_id: 1, team: "T1", player_id: 11, name: "Ann Čapek",
-      on: { MIN: 500, NET_RATING: 6 }, off: null, net_difference: null }] }
+      on: { MIN: 500, NET_RATING: 6 }, off: null, net_difference: null, rank: null, of: 0 }] }
     case "/api/players/11/stats/shot_zones": case "/api/teams/1/stats/shot_zones": return { stats: {
       RESTRICTED_AREA_FGM: stat(30, 50), RESTRICTED_AREA_FGA: stat(60, 50), RESTRICTED_AREA_FG_PCT: stat(0.5, 50),
       MID_RANGE_FGM: stat(5, 50), MID_RANGE_FGA: stat(20, 50), MID_RANGE_FG_PCT: stat(0.25, 10) } }

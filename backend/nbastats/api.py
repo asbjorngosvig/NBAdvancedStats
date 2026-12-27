@@ -8,7 +8,7 @@ import sqlite3
 import threading
 import unicodedata
 from bisect import bisect_left, bisect_right
-from collections import OrderedDict
+from collections import OrderedDict, defaultdict
 from contextlib import closing
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
@@ -590,8 +590,23 @@ def games(season: CurrentSeason, kind: KindName, id: Id):
 
 @app.get("/api/{kind}/{id}/play-types")
 def play_types(season: CurrentSeason, kind: KindName, id: Id):
-    """Offense and defense by play type. PERCENTILE is NBA.com's own."""
-    return season.answer(rows=season.rows(f"{kind.removesuffix('s')}_play_types", f"AND {KINDS[kind].id} = ?", (id,)))
+    """Offense and defense by play type. PERCENTILE is NBA.com's own, and RANK is the place in points per
+    possession among everyone NBA.com lists for that play, with the fewest first on defense."""
+    table = f"{kind.removesuffix('s')}_play_types"
+
+    def load():
+        points = defaultdict(list)
+        for r in season.table(table):
+            if r["PPP"] is not None:
+                points[r["PLAY_TYPE"], r["TYPE_GROUPING"]].append(r["PPP"])
+        return {play: sorted(values) for play, values in points.items()}
+    points = season.cached("points", table, load)
+
+    def ranks(r: dict) -> dict:
+        found = place("OPP_PPP" if r["TYPE_GROUPING"] == "defensive" else "PPP", r["PPP"],
+                      points.get((r["PLAY_TYPE"], r["TYPE_GROUPING"]), []), True)
+        return {"RANK": found["rank"], "OF": found["of"]}
+    return season.answer(rows=[{**r, **ranks(r)} for r in season.table(table) if r[KINDS[kind].id] == id])
 
 
 @app.get("/api/players/{id}/shot-defense")
@@ -615,9 +630,25 @@ def shot_defense(season: CurrentSeason, id: Id):
 
 @app.get("/api/{kind}/{id}/on-off")
 def on_off(season: CurrentSeason, kind: KindName, id: Id):
-    """Team results with a player on and off the court. MIN is the season total."""
+    """Team results with a player on and off the court. MIN is the season total.
+
+    `rank` is the place of the difference among all who are on the court enough for one team."""
+    def load():
+        rows = on_off_pairs(season.rows("player_on_off"))
+        games = {t["TEAM_ID"]: t["GP"] for t in season.table("calc_team")}
+        counts = [p["net_difference"] is not None and plays_enough(p["on"], games.get(p["team_id"], 0)) for p in rows]
+        values = sorted(p["net_difference"] for p, count in zip(rows, counts, strict=True) if count)
+        places = [place("net_difference", p["net_difference"], values, count)
+                  for p, count in zip(rows, counts, strict=True)]
+        return [{**p, "rank": found["rank"], "of": found["of"]} for p, found in zip(rows, places, strict=True)]
+    key = "team_id" if kind == "teams" else "player_id"
+    return season.answer(rows=[p for p in season.cached("pairs", "player_on_off", load) if p[key] == id])
+
+
+def on_off_pairs(sides: list[dict]) -> list[dict]:
+    """One row per player and team, with both sides together. Most minutes first."""
     pairs: dict[tuple, dict] = {}
-    for r in season.rows("player_on_off", f"AND {'TEAM_ID' if kind == 'teams' else 'VS_PLAYER_ID'} = ?", (id,)):
+    for r in sides:
         pair = pairs.setdefault((r["TEAM_ID"], r["VS_PLAYER_ID"]), {
             "team_id": r["TEAM_ID"], "team": r["TEAM_ABBREVIATION"], "player_id": r["VS_PLAYER_ID"],
             # NBA.com writes "Last, First" here.
@@ -627,8 +658,7 @@ def on_off(season: CurrentSeason, kind: KindName, id: Id):
     for p in rows:
         ratings = [(p[side] or {}).get("NET_RATING") for side in ("on", "off")]
         p["net_difference"] = None if None in ratings else round(ratings[0] - ratings[1], 1)
-    rows.sort(key=lambda p: -((p["on"] or {}).get("MIN") or 0))
-    return season.answer(rows=rows)
+    return sorted(rows, key=lambda p: -((p["on"] or {}).get("MIN") or 0))
 
 
 @app.get("/api/teams/{id}/lineups")

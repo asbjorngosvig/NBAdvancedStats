@@ -569,6 +569,25 @@ def test_on_off(get, con):
     assert get("/players/101/on-off")["rows"] == [first]
 
 
+def test_on_off_ranks_the_difference_in_the_league(get, con):
+    games = {t["id"]: t["GP"] for t in get("/teams", columns="GP")["rows"]}
+
+    def save_sides(players):
+        for status in ("On", "Off"):
+            save(con, "player_on_off", [
+                {"TEAM_ID": team, "TEAM_ABBREVIATION": "T", "VS_PLAYER_ID": p, "VS_PLAYER_NAME": "A", "GP": 5,
+                 "MIN": 10 * games[team] - few, "OFF_RATING": 1.0, "DEF_RATING": 1.0,
+                 "NET_RATING": net if status == "On" else 0.0} for p, team, net, few in players],
+                 const={"COURT_STATUS": status})
+    # 103 is best, but one minute short. 101 played for two teams, which count one by one.
+    save_sides([(101, 1, 4.0, 0), (101, 2, -3.0, 0), (102, 1, 9.0, 0), (103, 2, 20.0, 1), (104, 2, 4.0, 0)])
+
+    def ranks(url):
+        return {(r["player_id"], r["team_id"]): (r["rank"], r["of"]) for r in get(url)["rows"]}
+    assert ranks("/players/101/on-off") == {(101, 1): (2, 4), (101, 2): (4, 4)}
+    assert ranks("/teams/2/on-off") == {(101, 2): (4, 4), (103, 2): (None, 4), (104, 2): (2, 4)}
+
+
 def test_shot_defense_has_the_same_columns_for_every_distance(get, con):
     shared = {"CLOSE_DEF_PERSON_ID": 101, "GP": 5, "FREQ": 1.0}
     save(con, "player_shot_defense", [{**shared, "D_FGM": 7, "D_FGA": 14, "D_FG_PCT": 0.5, "NORMAL_FG_PCT": 0.45,
@@ -585,6 +604,22 @@ def test_play_types(get, con):
          const={"PLAY_TYPE": "Cut", "TYPE_GROUPING": "offensive"})
     assert [(r["PLAY_TYPE"], r["PPP"]) for r in get("/teams/1/play-types")["rows"]] == [("Cut", 1.1)]
     assert get("/players/101/play-types")["rows"] == []
+
+
+def test_play_types_are_ranked_among_the_same_play(get, con):
+    def save_play(play, side, points):
+        save(con, "team_play_types", [{"TEAM_ID": t, "PPP": p} for t, p in points.items()],
+             const={"PLAY_TYPE": play, "TYPE_GROUPING": side})
+    save_play("Cut", "offensive", {1: 1.1, 2: 0.9, 3: 1.1, 4: None})
+    save_play("Cut", "defensive", {1: 1.1, 2: 0.9})
+    save_play("Postup", "offensive", {1: 0.8})
+
+    def ranks(team):
+        rows = get(f"/teams/{team}/play-types")["rows"]
+        return {(r["PLAY_TYPE"], r["TYPE_GROUPING"]): (r["RANK"], r["OF"]) for r in rows}
+    assert ranks(1) == {("Cut", "offensive"): (1, 3), ("Cut", "defensive"): (2, 2), ("Postup", "offensive"): (1, 1)}
+    assert ranks(2) == {("Cut", "offensive"): (3, 3), ("Cut", "defensive"): (1, 2)}
+    assert ranks(4) == {("Cut", "offensive"): (None, 3)}
 
 
 def test_latest_season_is_the_default(get, con):

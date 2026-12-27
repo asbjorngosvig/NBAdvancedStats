@@ -144,7 +144,7 @@ http://localhost:8000/api/docs shows every option and lets you try it out.
 | `/api/compare/players?ids=1,2` | Two to ten players, or `teams`, side by side |
 | `/api/teams/{id}`, `/api/players/{id}` | Details and calculated stats, and for players the career until this season |
 | `/api/players/{id}/stats/{group}` | Another group, such as `shot_zones` or `track_drives`. Also for teams |
-| `/api/players/{id}/games`, `/play-types`, `/on-off` | Game log, play types, on/off. Also for teams |
+| `/api/players/{id}/games`, `/play-types`, `/on-off` | Game log, play types and on/off, the last two with the place in the league. Also for teams |
 | `/api/players/{id}/shot-defense` | How opponents shoot against a player |
 | `/api/teams/{id}/lineups` | Five-man lineups |
 

@@ -292,3 +292,19 @@ it("says on the lines in the standings where the play-in starts and ends", async
   expect(rows.map((r) => r.match(/^\d+(?=T)/)?.[0] ?? r)).toEqual(["5", "6", "Play-in", "7", "10", "Out of the playoffs", "11", "12"])
   expect(screen.queryByText(/top six/)).toBeNull()
 })
+
+it.each(["/players/11", "/teams/1"])("shows the place in the league in the tables of %s", async (path) => {
+  open(path)
+  const places = async (table: string) => within(await screen.findByRole("region", { name: table })).getAllByRole("row").slice(1)
+    .map((r) => within(r).getAllByRole("cell").map((c) => c.textContent).find((t) => /\/\d+$/.test(t!)))
+  expect(await places("Shot zones")).toEqual(["1st/30", undefined, "1st/30", undefined, undefined]) // no shots, no place
+  expect(await places("Play types")).toEqual(["21st/213"])
+  expect(await places("On and off court")).toEqual([undefined])
+})
+
+it("colors wins green and losses red in the game log", async () => {
+  open("/players/11")
+  const log = within(await screen.findByRole("region", { name: "Game log" }))
+  for (const text of ["W", "+12"]) expect(log.getByText(text).className).toContain("text-good")
+  for (const text of ["L", "−8"]) expect(log.getByText(text).className).toContain("text-bad")
+})
