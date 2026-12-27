@@ -96,7 +96,7 @@ it("gives the bars the colour of their tier", async () => {
 
 it.each([["/players/11", /^Points scored/, "102nd"], ["/teams/1", /^Points better than opponents/, "1st"]] as const)("shows the rank next to the percentile on %s", async (path, title, rank) => {
   open(path)
-  await screen.findByRole("heading", { name: "Compared to the league" }, { timeout: 5000 })
+  await screen.findByRole("heading", { name: "Stats" }, { timeout: 5000 })
   const row = (stat: RegExp) => screen.getAllByTitle(stat).find((e) => e.tagName === "LI")!
   const numbers = (stat: RegExp) => [...row(stat).children].slice(3).map((e) => e.textContent)
   expect(numbers(title)).toEqual([`Rank ${rank}`, `${path === "/teams/1" ? 80 : 97} percentile`])
@@ -121,8 +121,8 @@ it("shows a team", async () => {
   await screen.findByRole("heading", { name: "Team 1" })
   expect(screen.getByText("2nd in the East")).toBeTruthy()
   expect((await screen.findByRole("link", { name: "B. Berg" })).parentElement!.textContent).toBe("A. Čapek, B. Berg")
-  expect(await screen.findByRole("region", { name: "Next games" })).toBeTruthy()
-  expect(await screen.findByRole("region", { name: "Players" })).toBeTruthy()
+  expect(await screen.findByRole("region", { name: "Schedule" })).toBeTruthy()
+  expect(await screen.findByRole("region", { name: "Roster" })).toBeTruthy()
 })
 
 it("shows the leaders, with a link to the full list", async () => {

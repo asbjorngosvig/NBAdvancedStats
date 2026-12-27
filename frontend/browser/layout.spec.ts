@@ -98,7 +98,7 @@ test("ranks up to three digits line up beside the percentiles", async ({ page })
     await route.fulfill({ response, json: body })
   })
   await ready(page, "/players/101")
-  const rows = page.locator("section", { has: page.getByRole("heading", { name: "Compared to the league" }) }).locator("section").first().locator("li")
+  const rows = page.locator("section", { has: page.getByRole("heading", { name: "Stats", exact: true }) }).locator("section").first().locator("li")
   await expect(rows.nth(0)).toContainText("303rd")
   for (const width of [360, 375, 768, 1280]) {
     await page.setViewportSize({ width, height: 800 })
@@ -113,7 +113,7 @@ test("small tables fit beside each other and on phones", async ({ page }) => {
   await ready(page, "/teams/1")
   for (const width of [375, 1024]) {
     await page.setViewportSize({ width, height: 800 })
-    for (const name of ["Next games", "Lineups", "On and off court", "Play types", "Shot zones"]) {
+    for (const name of ["Schedule", "Roster", "Lineups", "On and off court", "Play types", "Shot zones"]) {
       const cut = await page.getByRole("region", { name }).evaluate((e) => e.scrollWidth - e.clientWidth)
       expect(cut, `${name} at ${width}`).toBeLessThanOrEqual(0)
     }
