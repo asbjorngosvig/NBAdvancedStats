@@ -109,7 +109,7 @@ function Lineups({ id }: { id: number }) {
       <SmallTable label="Lineups" sorted="MIN" low={["DRTG"]} head={[["Lineup", "Five players on the court together"], ["MIN", "Minutes played together"], ["ORTG", "Points scored per 100 possessions"],
         ["DRTG", "Points allowed per 100 possessions"], ["NET", "Point differential per 100 possessions"]]} rows={data.rows.map((r) => ({
         key: String(r.GROUP_ID), values: [null, ...[r.MIN, r.OFF_RATING, r.DEF_RATING, r.NET_RATING].map(Number)],
-        cells: [<span className="grid grid-cols-5 gap-x-4 py-1 max-lg:grid-cols-3 max-lg:gap-y-0.5 max-sm:grid-cols-2 max-sm:gap-x-2">{r.PLAYERS.map((p) => p.id ? <NameLink key={p.name} kind="players" id={p.id} className="[overflow-wrap:anywhere] [font-weight:500]!">{p.name}</NameLink> : <span key={p.name}>{p.name}</span>)}</span>,
+        cells: [<span className="grid grid-cols-5 gap-x-4 py-1 max-lg:grid-cols-3 max-lg:gap-y-0.5 max-sm:grid-cols-1">{r.PLAYERS.map((p) => p.id ? <NameLink key={p.name} kind="players" id={p.id} className="[overflow-wrap:anywhere] [font-weight:500]!">{p.name}</NameLink> : <span key={p.name}>{p.name}</span>)}</span>,
           format(r.MIN, "whole"), format(r.OFF_RATING, "one"), format(r.DEF_RATING, "one"), <strong className={Number(r.NET_RATING) < 0 ? "text-bad" : "text-good"}>{format(r.NET_RATING, "signed")}</strong>],
       }))} />
     </Panel>
