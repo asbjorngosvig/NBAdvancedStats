@@ -383,3 +383,10 @@ it("shows more of the schedule with a button, skips days without games, and stop
   await waitFor(() => expect(day(27)).toBeTruthy())
   await waitFor(() => expect(screen.queryByRole("button", { name: "Show more games" })).toBeNull())
 })
+
+it("has an address to write to at the bottom of the page", async () => {
+  open("/ratings")
+  const footer = within(await screen.findByRole("contentinfo"))
+  expect(footer.getByRole("link", { name: "asbjorngosvig.dev@gmail.com" }).getAttribute("href")).toBe("mailto:asbjorngosvig.dev@gmail.com")
+  expect(footer.queryByText(/Statistics come from/)).toBeNull()
+})
