@@ -39,7 +39,7 @@ function PlayerBar({ title, note, ...numbers }: {
         <h2>{title}</h2>
         {note && <span className="text-[13px] text-soft">{note}</span>}
       </div>
-      <Numbers columns={HEADLINE.players} className="lg:grid-cols-9" {...numbers} />
+      <Numbers columns={HEADLINE.players} className="lg:grid-cols-9 lg:max-xl:*:px-3" {...numbers} />
     </section>
   )
 }
