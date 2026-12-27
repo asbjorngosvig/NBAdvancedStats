@@ -32,7 +32,8 @@ function Line({ kind, row, value }: { kind: Kind; row: Row; value: string }) {
     <li className={ROW}>
       <TeamMark team={row.team} id={kind === "teams" ? row.id : row.team_id} />
       <NameLink row kind={kind} id={row.id} className="truncate font-semibold">{row.name}</NameLink>
-      <span className="relative ml-auto"><TierBadge rating={row[RATING] as number | null} /></span>
+      {/* Above the link of the row, so that the badge can explain itself. It leads to the same page. */}
+      <Link to={`/${kind}/${row.id}`} aria-hidden tabIndex={-1} className="relative ml-auto"><TierBadge rating={row[RATING] as number | null} /></Link>
       <span className="w-12 text-right font-semibold tabular-nums">{value}</span>
     </li>
   )
