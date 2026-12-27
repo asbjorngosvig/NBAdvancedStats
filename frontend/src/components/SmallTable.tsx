@@ -3,13 +3,13 @@ import { useState, type ReactNode } from "react"
 export type SmallRow = { key: string | number; cells: ReactNode[]; values?: (number | null | undefined)[]; last?: boolean }
 
 /** A plain table: the first column is text, the rest are numbers. Every column has a hover text, which is only empty where the name says it all.
- *  With `pin` the first column stays when a wide table is scrolled sideways.
+ *  With `left` they are text too. With `pin` the first column stays when a wide table is scrolled sideways.
  *
  *  Rows with `values`, one for each cell, can be sorted by pressing the name of a column. A column without any values can't be pressed.
  *  The highest comes first, or the lowest in a column in `low`, and pressing again turns it around. Rows without a number come after the
  *  others, and a row with `last` after them all. `sorted` is the column that the rows are in the order of to begin with. */
-export function SmallTable({ label, head, rows, tall = false, pin = false, sorted, low = [] }: {
-  label: string; head: [name: string, title: string][]; tall?: boolean; pin?: boolean
+export function SmallTable({ label, head, rows, tall = false, pin = false, left = false, sorted, low = [] }: {
+  label: string; head: [name: string, title: string][]; tall?: boolean; pin?: boolean; left?: boolean
   sorted?: string; low?: string[]; rows: SmallRow[]
 }) {
   const [sort, setSort] = useState(sorted ? { by: sorted, up: low.includes(sorted) } : null)
@@ -29,7 +29,7 @@ export function SmallTable({ label, head, rows, tall = false, pin = false, sorte
             {head.map(([name, title], i) => {
               const can = rows.length > 1 && rows.some((r) => r.values?.[i] != null)
               return <th key={i} scope="col" title={can ? undefined : title || undefined} aria-sort={sort?.by === name ? (sort.up ? "ascending" : "descending") : undefined}
-                className={`border-b border-line px-2 py-1.5 caps max-sm:px-[3px] ${i ? "text-right" : `text-left ${pin ? "sticky left-0 z-2 bg-surface" : ""}`}`}>
+                className={`border-b border-line px-2 py-1.5 caps max-sm:px-[3px] ${i ? (left ? "text-left" : "text-right") : `text-left ${pin ? "sticky left-0 z-2 bg-surface" : ""}`}`}>
                 {!can ? name : (
                   <button title={title} onClick={() => press(name)} className={`relative uppercase hover:text-ink ${sort?.by === name ? "text-accent" : ""}`}>
                     {name}{sort?.by === name && <span aria-hidden className={`absolute top-1/2 max-sm:hidden -translate-y-1/2 text-[8px] ${i ? "right-full pr-px" : "left-full pl-px"}`}>{sort.up ? "▲" : "▼"}</span>}
@@ -43,7 +43,7 @@ export function SmallTable({ label, head, rows, tall = false, pin = false, sorte
             <tr key={r.key} className="group/row relative hover:bg-raised">
               {r.cells.map((cell, i) => i === 0
                 ? <th key={i} scope="row" className={`border-b border-row px-2 py-1.5 text-left font-medium whitespace-normal max-sm:px-[3px] ${pin ? "sticky left-0 z-2 bg-surface group-hover/row:bg-raised max-sm:min-w-[104px]" : ""}`}>{cell}</th>
-                : <td key={i} className="border-b border-row px-2 py-1.5 text-right max-sm:px-[3px]">{cell}</td>)}
+                : <td key={i} className={`border-b border-row px-2 py-1.5 max-sm:px-[3px] ${left ? "text-left" : "text-right"}`}>{cell}</td>)}
             </tr>
           ))}
         </tbody>

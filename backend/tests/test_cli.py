@@ -21,8 +21,11 @@ class Source:
 @pytest.fixture
 def run(monkeypatch, tmp_path):
     Source.seasons, Source.quarters, Source.error, Source.finished = [], [], None, True
+    Source.injuries = []
     monkeypatch.setattr(update, "NbaSource", Source)
     monkeypatch.setattr(update.periods, "fill", lambda con, source, season, log: Source.quarters.append(season) or 0)
+    monkeypatch.setattr(update.injuries, "update", lambda con, source, season, log: Source.injuries.append(season) or 0)
+    monkeypatch.setattr(update, "current_season", lambda: "2026-27")
     return lambda *args: update.main(["--db", str(tmp_path / "t.sqlite"), "--season", "2026-27", *args])
 
 
@@ -102,6 +105,20 @@ def test_quarters_follow_the_schedule_and_can_be_asked_for_alone(run, monkeypatc
     assert Source.quarters == ["2026-27", "2026-27"]
     monkeypatch.setattr(update.periods, "fill", lambda *args: 1)
     assert run("--only", "game_periods") == 1
+
+
+def test_injuries_are_only_for_the_current_season(run, monkeypatch):
+    Source.finished = False
+    run("--season-type", "PlayIn", "--only", "hustle")
+    assert Source.injuries == []
+    run("--season-type", "PlayIn", "--only", "injuries")
+    run("--season-type", "PlayIn")
+    assert Source.injuries == ["2026-27"] * 2
+    monkeypatch.setattr(update, "current_season", lambda: "2027-28")
+    assert run("--season-type", "PlayIn") == 0 and len(Source.injuries) == 2
+    monkeypatch.setattr(update, "current_season", lambda: "2026-27")
+    monkeypatch.setattr(update.injuries, "update", lambda *args, **kw: 1)
+    assert run("--season-type", "PlayIn") == 1
 
 
 def test_failed_schedule_gives_exit_code_1(run, monkeypatch):

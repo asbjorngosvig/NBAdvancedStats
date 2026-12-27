@@ -6,8 +6,9 @@ disagreement inside NBA.com's own data.
 import argparse
 import sys
 from contextlib import closing
+from datetime import date
 
-from . import calculate, career, db, periods
+from . import calculate, career, db, injuries, periods
 from .datasets import SCHEDULE, WHOLE_SEASON, build_catalog
 from .update import current_season
 
@@ -105,6 +106,14 @@ def validate(con, season: str, season_type: str) -> tuple[list[str], list[str]]:
         if days := periods.missing(con, season):
             n = sum(map(len, days.values()))
             warnings.append(f"{periods.TABLE}: {n} finished games have no points per quarter that add up to the score")
+
+        # Not an error: the page of a team says when its list is from.
+        r = con.execute("SELECT * FROM dataset_status WHERE dataset = ? AND season = ? AND season_type = ?",
+                        (injuries.DATASET, season, WHOLE_SEASON)).fetchone()
+        if r is None or r["error"]:
+            warnings.append(f"injuries: {r['error'] if r else 'never downloaded'}")
+        elif late := set(injuries.outdated(con, season, date.today())) & set(teams):  # not guests in preseason
+            warnings.append(f"injuries: {len(late)} teams have played since their last injury report")
 
     # Against NBA.com's own season tables
     log = {r["TEAM_ID"]: r for r in rows("""SELECT TEAM_ID, TEAM_NAME, SUM(WL = 'W') W, SUM(WL = 'L') L, SUM(PTS) PTS

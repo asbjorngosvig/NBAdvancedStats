@@ -20,7 +20,7 @@ from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
-from . import awards, calculate, career, db, game, nicknames, periods, rating
+from . import awards, calculate, career, db, game, injuries, nicknames, periods, rating
 from .calc import recent
 from .datasets import SCHEDULE, WHOLE_SEASON, build_catalog
 
@@ -869,6 +869,30 @@ def on_off_pairs(sides: list[dict]) -> list[dict]:
         ratings = [(p[side] or {}).get("NET_RATING") for side in ("on", "off")]
         p["net_difference"] = None if None in ratings else round(ratings[0] - ratings[1], 1)
     return sorted(rows, key=lambda p: -((p["on"] or {}).get("MIN") or 0))
+
+
+UNAVAILABLE = ["Out", "Doubtful", "Questionable", "Probable"]  # and "Available", who can play
+
+
+def same_name(name: str) -> str:
+    """The injury report leaves out accents and some dots, and is not consistent about "Jr."."""
+    return " ".join(w for w in plain(name).split() if w not in ("jr", "sr", "ii", "iii", "iv"))
+
+
+@app.get("/api/teams/{id}/injuries")
+def injured(season: CurrentSeason, id: Id):
+    """Injured and ill players in the team's latest injury report, those who are surely out first.
+    `updated` is the time of the report, or null when there is none."""
+    updated, listed = injuries.of_team(season.con, season.season, id)
+    minutes = {p["PLAYER_ID"]: p["MIN"] for p in season.whole.table("calc_player")}
+    names = {}
+    for p in sorted(season.whole.table("players"), key=lambda p: p["TEAM_ID"] == id):  # the team's own players win
+        names[same_name(full_name(p))] = {"id": p["PERSON_ID"], "name": full_name(p), "position": p["POSITION"]}
+    rows = [{**names.get(same_name(p["PLAYER_NAME"]), {"id": None, "name": p["PLAYER_NAME"], "position": None}),
+             "status": p["STATUS"], "injury": p["REASON"] or None}
+            for p in listed if p["KIND"] == "Injury/Illness" and p["STATUS"] in UNAVAILABLE]
+    rows.sort(key=lambda p: (UNAVAILABLE.index(p["status"]), -(minutes.get(p["id"]) or 0), p["name"]))
+    return season.answer(updated=updated, rows=rows)
 
 
 @app.get("/api/teams/{id}/lineups")
