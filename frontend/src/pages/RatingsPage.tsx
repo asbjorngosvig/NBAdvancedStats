@@ -18,7 +18,7 @@ export const PARTS: { name: string; parts: [number, string, string][] }[] = [
     [20, "Value over the season", "Wins added on defense."],
     [20, "Team with and without", "How much less opponents score with the player on the court."]] },
   { name: "Teams", parts: [
-    [50, "Strength", "Points better than opponents per 100 possessions. Good opponents count for more."],
+    [50, "Strength", "Points better than opponents per 100 possessions. Adjusted for how good they were."],
     [35, "Record", "Share of games won."],
     [15, "Form", "Average margin in the last ten games."]] },
 ]

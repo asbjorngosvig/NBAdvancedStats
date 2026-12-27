@@ -46,11 +46,11 @@ function Upcoming({ id }: { id: number }) {
   const { games: left } = useNextGames(id) // the next game above this says when they cannot be loaded
   const [until, setUntil] = useState<string>()
   if (!left) return null
-  if (!left.length) return <Panel title="Schedule" className="mb-4"><p className="text-soft">No more games are planned right now.</p></Panel>
+  if (!left.length) return <Panel title="Schedule" className="mb-4"><p className="text-soft">No upcoming games.</p></Panel>
   const last = until ?? addDays(left[0].date, 13), games = left.filter((g) => g.date <= last), later = left.find((g) => g.date > last)
   return (
     <Panel title="Schedule" className="mb-4">
-      <SmallTable label="Schedule" head={[["Day", "In your own time zone"], ["Opponent", "Home games are written with vs., away games with at"], ["Record", "Games the opponent has won and lost"], ["Start", "In your own time zone"]]} rows={games.map((g) => {
+      <SmallTable label="Schedule" head={[["Day", "Your time zone"], ["Opponent", "Home games are written with vs., away games with at"], ["Record", "Opponent's record"], ["Start", "Your time zone"]]} rows={games.map((g) => {
         const home = g.home.id === id, other = home ? g.away : g.home
         return { key: g.id, cells: [<GameLink id={g.id}>{showDay(g.date, { weekday: "short", month: "short", day: "numeric" })}</GameLink>,
           <span>{home || g.neutral ? "vs." : "at"}{" "}<TeamMark className="ml-1.5" team={other.team} id={other.id} /></span>,
@@ -73,8 +73,8 @@ function Lineups({ id }: { id: number }) {
   if (!data?.rows.length) return null
   return (
     <Panel title="Most used lineups" note="Per 100 possessions">
-      <SmallTable label="Lineups" sorted="MIN" low={["DRTG"]} head={[["Players", ""], ["MIN", "Minutes the five have played together in the season"], ["ORTG", "Points scored per 100 possessions with these five"],
-        ["DRTG", "Points allowed per 100 possessions with these five"], ["NET", "Points better than opponents per 100 possessions with these five"]]} rows={data.rows.map((r) => ({
+      <SmallTable label="Lineups" sorted="MIN" low={["DRTG"]} head={[["Players", ""], ["MIN", "Minutes played together"], ["ORTG", "Points scored per 100 possessions"],
+        ["DRTG", "Points allowed per 100 possessions"], ["NET", "Point differential per 100 possessions"]]} rows={data.rows.map((r) => ({
         key: String(r.GROUP_ID), values: [null, ...[r.MIN, r.OFF_RATING, r.DEF_RATING, r.NET_RATING].map(Number)],
         cells: [<span className="block max-w-[320px] font-normal whitespace-normal"><LineupNames id={String(r.GROUP_ID)} names={String(r.GROUP_NAME).split(" - ")} /></span>,
           format(r.MIN, "whole"), format(r.OFF_RATING, "one"), format(r.DEF_RATING, "one"), <strong>{format(r.NET_RATING, "signed")}</strong>],

@@ -83,7 +83,7 @@ function GameCard({ game }: { game: GameDetails }) {
 }
 
 const COUNTS = ["PTS", "REB", "AST", "STL", "BLK", "TOV"]
-const SHOTS = [["FG", "FGM", "FGA", "Shots made and taken, twos and threes"], ["3P", "FG3M", "FG3A", "Threes made and taken"], ["FT", "FTM", "FTA", "Free throws made and taken"]]
+const SHOTS = [["FG", "FGM", "FGA", "Field goals made and attempted"], ["3P", "FG3M", "FG3A", "Threes made and attempted"], ["FT", "FTM", "FTA", "Free throws made and attempted"]]
 type Line = Record<string, number | null>
 const made = (s: Line, m: string, a: string) => `${format(s[m], "whole")}-${format(s[a], "whole")}`
 
@@ -102,7 +102,7 @@ function BoxScore({ side, other }: { side: GameSide; other: GameSide }) {
     <Panel title={name} className="mb-4">
       <SmallTable pin sorted="MIN" label={`Box score of ${name}`} head={[["Player", ""], ["MIN", "Minutes on the court"], ...COUNTS.map((c): [string, string] => [c, titleOf("players", c)]),
         ...SHOTS.map(([label, , , title]): [string, string] => [label, title]), ["OREB", titleOf("players", "OREB")], ["DREB", titleOf("players", "DREB")], ["PF", "Personal fouls"],
-        ["TS%", titleOf("players", "TS_PCT")], ["USG%", titleOf("players", "USG_PCT")], ["+/−", "Points the team won or lost by with the player on the court"]]}
+        ["TS%", titleOf("players", "TS_PCT")], ["USG%", titleOf("players", "USG_PCT")], ["+/−", "Plus/minus: team's margin with the player on the court"]]}
         rows={[...side.players.map((p) => ({ key: p.id, values: [null, ...SORTED_BY.map((c) => p.stats[c])], cells: [<NameLink kind="players" id={p.id}>{p.name}</NameLink>, format(p.stats.MIN, "whole"), ...cells(p.stats, p.stats.PLUS_MINUS)] })),
           ...(side.stats ? [{ key: "team", last: true, cells: [<strong className="font-extrabold">Team</strong>, "", ...cells(side.stats, side.score == null || other.score == null ? null : side.score - other.score)] }] : [])]} />
     </Panel>

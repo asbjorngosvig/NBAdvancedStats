@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react"
+import { screen, waitFor, within } from "@testing-library/react"
 import { expect, it } from "vitest"
 import { fake, open } from "./site"
 
@@ -23,4 +23,10 @@ it.each([["no rated players", { "/api/players": { rows: [] } }, /^$/], ["an unra
   expect(await screen.findByRole("heading", { name: "Good to know" })).toBeTruthy()
   await new Promise((r) => setTimeout(r, 100))
   expect(screen.queryByText(/The best right now/)).toBeNull()
+})
+
+it.each(["/players/11", "/teams/1", "/compare/players?ids=11,12", "/teams", "/glossary", "/ratings"])("has the links to the explanations once on %s", async (path) => {
+  open(path)
+  await waitFor(() => expect(screen.queryByRole("status")).toBeNull())
+  for (const name of ["How the ratings work", "What the stats mean"]) expect(screen.getAllByRole("link", { name })).toHaveLength(1)
 })

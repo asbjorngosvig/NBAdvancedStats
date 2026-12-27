@@ -28,11 +28,11 @@ export function GameLog({ rows, kind }: { rows: GameRow[]; kind: Kind }) {
   const n = (r: GameRow, ...columns: string[]) => columns.map((c) => r[c] as number | null)
   return (
     <Panel title="Game log" className="mt-4" note={`${rows.length} ${rows.length === 1 ? "game" : "games"}`}>
-      <SmallTable tall label="Game log" sorted="Date" head={[["Date", "In your own time zone"], ["Game", "Home games are written with vs., away games with @"], ["W/L", "Won or lost"],
+      <SmallTable tall label="Game log" sorted="Date" head={[["Date", "Your time zone"], ["Game", "Home games are written with vs., away games with @"], ["W/L", "Win or loss"],
         ...(kind === "players" ? [["MIN", "Minutes on the court"] as [string, string]] : []),
         ...["PTS", "REB", "AST", "STL", "BLK", "TOV"].map((s): [string, string] => [s, titleOf(kind, s)]),
-        ["FG", "Shots made and taken, twos and threes"], ["3P", "Threes made and taken"], ["FT", "Free throws made and taken"],
-        ["+/−", kind === "players" ? "Points the team won or lost by with the player on the court" : "Points won or lost by"]]}
+        ["FG", "Field goals made and attempted"], ["3P", "Threes made and attempted"], ["FT", "Free throws made and attempted"],
+        ["+/−", kind === "players" ? "Plus/minus: team's margin with the player on the court" : "Final margin"]]}
         rows={rows.map((r) => ({ key: `${r.GAME_ID}`,
           values: [Date.parse(r.START_UTC ?? r.GAME_DATE), null, r.WL ? Number(r.WL === "W") : null, ...(kind === "players" ? n(r, "MIN") : []), ...n(r, "PTS", "REB", "AST", "STL", "BLK", "TOV", "FGM", "FG3M", "FTM", "PLUS_MINUS")], cells: [
           <GameLink id={r.GAME_ID} className="whitespace-nowrap">{showDay(localDay(r.START_UTC, r.GAME_DATE), { month: "short", day: "numeric" })}</GameLink>, <Matchup text={r.MATCHUP} />,
@@ -53,8 +53,8 @@ export function PlayTypes({ kind, id }: { kind: Kind; id: string }) {
   const teams = new Set(rows.map((r) => r.TEAM_ID)).size
   return (
     <Panel title="Play types on offense" note="Per game">
-      <SmallTable label="Play types" sorted="Poss" low={["Rank"]} head={[["Play", "How the possession ended"], ["Share%", "Share of all possessions that ended with this play"],
-        ["Poss", "Possessions per game that ended with this play"], ["PPP", "Points scored per possession with this play"], ["Rank", "Place in the league in points per possession with this play"], ["eFG%", titleOf(kind, "EFG_PCT")]]}
+      <SmallTable label="Play types" sorted="Poss" low={["Rank"]} head={[["Play", "Type of play"], ["Share%", "Share of all possessions"],
+        ["Poss", "Possessions per game"], ["PPP", "Points per possession"], ["Rank", "League rank in points per possession"], ["eFG%", titleOf(kind, "EFG_PCT")]]}
         rows={rows.map((r) => ({ key: `${r.PLAY_TYPE}-${r.TEAM_ID}`, values: [null, r.POSS_PCT, r.POSS, r.PPP, r.RANK, r.EFG_PCT],
           cells: [<>{TITLES[r.PLAY_TYPE] ?? r.PLAY_TYPE}{teams > 1 && <> <TeamMark className="sm:ml-1" team={r.TEAM_ABBREVIATION} id={r.TEAM_ID} /></>}</>,
             format(r.POSS_PCT, "share"), format(r.POSS, "one"), <Rated percentile={r.PERCENTILE == null ? null : r.PERCENTILE * 100}>{format(r.PPP, "two")}</Rated>, <Rank rank={r.RANK} of={r.OF} />, format(r.EFG_PCT, "share")],
@@ -75,7 +75,7 @@ export function ShotZones({ kind, id }: { kind: Kind; id: string }) {
   if (!data || !total) return null
   return (
     <Panel title="Shot zones" note={earlier ? value : "This season"}>
-      <SmallTable label="Shot zones" low={["Rank"]} head={[["Zone", "Where the shot was taken"], ["Share%", "Share of all shots taken from here"], ["FGM", "Shots made from here"], ["FGA", "Shots taken from here"], ["FG%", "Share of shots from here that went in"], ["Rank", `Place in the league in FG% from here${kind === "players" ? ", among those with enough minutes and shots" : ""}`]]}
+      <SmallTable label="Shot zones" low={["Rank"]} head={[["Zone", "Area of the court"], ["Share%", "Share of all shots"], ["FGM", "Shots made"], ["FGA", "Shots attempted"], ["FG%", "Field goal percentage"], ["Rank", `League rank in FG%${kind === "players" ? ", among those with enough minutes and shots" : ""}`]]}
         rows={ZONES.map(([zone, name], i) => {
           const pct = data.stats[`${zone}_FG_PCT`]
           return { key: zone, values: [null, attempts[i] / total, data.stats[`${zone}_FGM`]?.value, attempts[i], attempts[i] ? pct?.value : null, pct?.rank],
@@ -92,10 +92,10 @@ export function OnOff({ kind, id }: { kind: Kind; id: string }) {
   const rows = [...(data?.rows ?? [])].sort((a, b) => (b.net_difference ?? -999) - (a.net_difference ?? -999))
   if (!rows.length) return null
   return (
-    <Panel title={kind === "players" ? "Team with and without this player" : "With and without each player"} note="Net rating: points better than opponents per 100 possessions">
-      <SmallTable tall label="On and off court" sorted="Diff" low={["Rank"]} head={[[kind === "players" ? "Team" : "Player", ""], ["MIN", "Minutes with the player on the court in the season"],
-        ["On", "Points better than opponents per 100 possessions with the player on the court"], ["Off", "Points better than opponents per 100 possessions without the player"],
-        ["Diff", "How much better the team is with the player than without"], ["Rank", "Place in the league in this difference, among those with at least 10 minutes per team game"]]}
+    <Panel title={kind === "players" ? "Team with and without this player" : "With and without each player"} note="Point differential per 100 possessions">
+      <SmallTable tall label="On and off court" sorted="Diff" low={["Rank"]} head={[[kind === "players" ? "Team" : "Player", ""], ["MIN", "Minutes on the court this season"],
+        ["On", "Point differential per 100 possessions with the player on the court"], ["Off", "Point differential per 100 possessions with the player off the court"],
+        ["Diff", "Difference between on and off"], ["Rank", "League rank among players with at least 10 minutes per team game"]]}
         rows={rows.map((r) => ({ key: `${r.player_id}-${r.team_id}`, values: [null, r.on?.MIN, r.on?.NET_RATING, r.off?.NET_RATING, r.net_difference, r.rank], cells: [
           kind === "players" ? <TeamMark team={r.team} id={r.team_id} /> : <NameLink kind="players" id={r.player_id} className="[overflow-wrap:anywhere]">{r.name}</NameLink>,
           format(r.on?.MIN, "whole"), format(r.on?.NET_RATING, "signed"), format(r.off?.NET_RATING, "signed"),

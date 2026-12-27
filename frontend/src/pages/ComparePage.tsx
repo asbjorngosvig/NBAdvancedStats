@@ -6,7 +6,7 @@ import { played } from "../components/Profile"
 import { Search } from "../components/Search"
 import { NameLink } from "../components/Names"
 import { TeamLogo, TeamMark } from "../components/TeamMark"
-import { ReadMore, TierBadge } from "../components/Tier"
+import { TierBadge } from "../components/Tier"
 import { usePeriod, usePeriodLink } from "../lib/period"
 import { useApiEach, type Kind, type Player, type Stats, type Team } from "../lib/api"
 import { format, unit } from "../lib/format"
@@ -80,7 +80,7 @@ export function ComparePage({ kind }: { kind: Kind }) {
           </div>
         )}
       </div>
-      {missing && <p role="status" className="mb-4 text-soft">{period.missing(kind === "teams" && period.earlier ? `Someone in this address did not play in ${period.value}, and is left out.` : "Someone in this address could not be found, and is left out.")}</p>}
+      {missing && <p role="status" className="mb-4 text-soft">{period.missing(kind === "teams" && period.earlier ? `Someone in this address did not play in ${period.value}, and is left out.` : "One of the players or teams could not be found.")}</p>}
       {absent.length > 0 && <p role="status" className="mb-4 text-soft">{period.earlier ? `Did not play in ${period.value}` : "Has not played this season"}: {absent.join(", ")}.</p>}
       {error ? <Failed error={error} retry={retry} missing="" />
       : loading && !chosen.length && ids.length ? <Loading />
@@ -125,7 +125,6 @@ export function ComparePage({ kind }: { kind: Kind }) {
                 </Fragment>
               ))}
             </div>
-            <div className="mt-4 border-t border-line px-4 py-3"><ReadMore /></div>
           </section>
         )}
     </>

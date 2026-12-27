@@ -9,7 +9,7 @@ const SIZES = { small: "h-6 w-7 text-[12px]", big: "h-14 w-14 text-[24px]" }
 /** The badge with the letter, from the overall rating. Its bottom is pointed, like a pennant. */
 export function TierBadge({ rating, size = "small" }: { rating: number | null | undefined; size?: keyof typeof SIZES }) {
   const tier = tierOf(rating)
-  if (!tier) return <span className="text-soft" title="No rating: too few minutes">–</span>
+  if (!tier) return <span className="text-soft" title="Not enough minutes for a rating">–</span>
   return (
     <span title={`${tier.name} tier, overall rating ${Math.round(rating!)} of 100`}
       style={{ background: tier.name === "S+" ? "var(--badge-top)" : tier.color, color: tier.from >= 40 ? "#14121f" : "var(--on-tier-d)", clipPath: "polygon(0 0, 100% 0, 100% 78%, 50% 100%, 0 78%)" }}
@@ -23,7 +23,7 @@ export function TierBadge({ rating, size = "small" }: { rating: number | null | 
 export function OverallRating({ stat }: { stat: Stat | undefined }) {
   if (stat?.value == null) return null
   return (
-    <Link to="/ratings" className="group flex items-center gap-3" title="Several stats combined into one number from 0 to 100, where 50 is average">
+    <Link to="/ratings" className="group flex items-center gap-3" title="See how the ratings work">
       <TierBadge size="big" rating={stat.value} />
       <span className="leading-tight">
         <strong className="block text-[26px] leading-none tabular-nums">{Math.round(stat.value)}</strong>
@@ -53,11 +53,3 @@ export function Rated({ percentile, tier = tierOf(percentile), children }: { per
   if (!tier) return <>{children}</>
   return <span className={tier.from >= 70 ? "font-bold" : "font-medium"} style={{ color: tier.text, fontWeight: tier.name === "S+" ? "var(--weight-top)" : undefined }}>{children}</span>
 }
-
-/** Below the tables: where to read more. */
-export const ReadMore = () => (
-  <p className="flex flex-wrap justify-end gap-x-4 gap-y-1 text-[12.5px] text-soft">
-    <Link to="/glossary" className="underline hover:text-ink">What the stats mean</Link>
-    <Link to="/ratings" className="underline hover:text-ink">How the ratings work</Link>
-  </p>
-)

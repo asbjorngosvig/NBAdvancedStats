@@ -5,7 +5,6 @@ import { usePeriod } from "../lib/period"
 import type { Column } from "../lib/stats"
 import { tierOfStat } from "../lib/tiers"
 import { Panel } from "./Page"
-import { ReadMore } from "./Tier"
 
 const rankOf = (s?: Stat) => (s?.rank ? `${ordinal(s.rank)} of ${s.of}` : "Not ranked")
 
@@ -74,8 +73,8 @@ export function Percentiles({ kind, stats }: { kind: Kind; stats: Stats }) {
         <section key={part.name}>
           <div className={`${ROW} mb-2`}>
             <h3 className="caps col-span-3">{part.name}</h3>
-            <span className="caps text-right" title="Place in the league, 1st is best" aria-hidden>Rank</span>
-            <span className="caps text-right" title="Percentile, 100 is best" aria-hidden>Pctl</span>
+            <span className="caps text-right" title="League rank" aria-hidden>Rank</span>
+            <span className="caps text-right" title="Percentile" aria-hidden>Pctl</span>
           </div>
           <ul className="flex flex-col gap-1.5">
             {part.columns.map((c) => {
@@ -112,7 +111,6 @@ export function ProfilePanel({ kind, stats, note }: { kind: Kind; stats: Stats; 
   return (
     <Panel title="Stats" className="mb-4" note={note ?? "Per game, with the rank in the league and the percentile, where 100 is best."}>
       <Percentiles kind={kind} stats={stats} />
-      <div className="mt-5 border-t border-line pt-3"><ReadMore /></div>
     </Panel>
   )
 }

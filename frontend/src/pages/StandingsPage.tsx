@@ -6,9 +6,9 @@ import { useApi, type StandingRow, type Table } from "../lib/api"
 import { format } from "../lib/format"
 import { teamName } from "../lib/teams"
 
-const HEAD = [["W", "Games won"], ["L", "Games lost"], ["W%", "Share of games won"], ["GB", "Games behind the first in the conference"], ["Home", "Wins and losses at home"],
-  ["Road", "Wins and losses away"], ["Last 10", "Wins and losses in the last ten games"], ["Streak", "Games won (W) or lost (L) in a row"],
-  ["NET", "Points better than opponents per 100 possessions"]]
+const HEAD = [["W", "Games won"], ["L", "Games lost"], ["W%", "Share of games won"], ["GB", "Games behind the conference leader"], ["Home", "Home record"],
+  ["Road", "Road record"], ["Last 10", "Record in the last ten games"], ["Streak", "Current winning or losing streak"],
+  ["NET", "Point differential per 100 possessions"]]
 
 /** What the lines in the table say, by the first place below them. The top six are in the playoffs. */
 const BELOW: Record<number, string> = { 7: "Play-in", 11: "Out of the playoffs" }

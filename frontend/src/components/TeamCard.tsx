@@ -10,7 +10,7 @@ import { OverallRating } from "./Tier"
 function Places({ offense, defense }: { offense: Stat | undefined; defense: Stat | undefined }) {
   if (!offense?.rank || !defense?.rank) return null
   return (
-    <dl className="grid grid-cols-[auto_auto] items-baseline gap-x-3 text-[14px]" title="Place in the league in points scored and allowed per 100 possessions">
+    <dl className="grid grid-cols-[auto_auto] items-baseline gap-x-3 text-[14px]" title="League rank in points scored and allowed per 100 possessions">
       {([["Offense", offense], ["Defense", defense]] as const).map(([name, stat]) => [
         <dt key={name} className="text-soft">{name}</dt>,
         <dd key={`${name} value`} className="text-right font-bold tabular-nums">

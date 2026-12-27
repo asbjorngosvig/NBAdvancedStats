@@ -70,7 +70,7 @@ export function StatsTable({ kind, rows, category, mode, sorting, onSort, number
               <th scope="col" className="sticky left-0 z-10 border-b border-line caps bg-raised px-3 py-1.5 text-left">
                 {kind === "players" ? "Player" : "Team"}
               </th>
-              {tiers && <th scope="col" title="From the overall rating" className="caps border-b border-line px-2 text-center">Tier</th>}
+              {tiers && <th scope="col" title="Based on the overall rating" className="caps border-b border-line px-2 text-center">Tier</th>}
               {table.getFlatHeaders().map((h) => {
                 const c = h.column.columnDef.meta as Column
                 const direction = h.column.getIsSorted()
@@ -117,7 +117,7 @@ export function StatsTable({ kind, rows, category, mode, sorting, onSort, number
             ))}
           </tbody>
         </table>
-        {!rows.length && <p className="px-4 py-16 text-center text-soft">Nobody matches these filters.{hidden.length > 0 && ` ${hidden.map((name) => `“${name}”`).join(" and ")} may be hiding players.`}</p>}
+        {!rows.length && <p className="px-4 py-16 text-center text-soft">No players or teams match these filters.{hidden.length > 0 && ` ${hidden.map((name) => `“${name}”`).join(" and ")} may be hiding players.`}</p>}
       </div>
       {sorted.length > shown && (
         <button className="control mx-auto my-3 block" onClick={() => setShown(sorted.length)}>Show all {sorted.length}</button>
