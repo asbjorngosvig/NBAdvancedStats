@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs"
 import { expect, test } from "./check"
 
 for (const pause of [0, 30, 60, 100, 150, 250]) {
@@ -174,4 +175,68 @@ test("the filters of the players open and fit on a phone", async ({ page }) => {
   await expect(page.getByRole("rowheader").first()).toBeVisible()
   await page.getByRole("button", { name: "Clear filters" }).click()
   await expect(page).toHaveURL(/\/players$/)
+})
+
+for (const [name, address, width] of [["scatter plot", "/diagrams", 1280], ["bars", "/diagrams?type=bars&of=players", 360], ["radar", "/diagrams?type=radar&of=players", 1280], ["trend", "/diagrams?type=line", 360]] as const) {
+  test(`a diagram is downloaded as a large image with everything in it: ${name}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto(address)
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download image" }).click()]) // the first try has to be complete
+    expect(download.suggestedFilename()).toMatch(/^nbadvancedstats-[a-z0-9-]+\.png$/)
+    const image = readFileSync(await download.path())
+    expect(image.subarray(1, 4).toString()).toBe("PNG")
+    const seen = await page.evaluate(async (data) => {
+      const picture = new Image()
+      picture.src = `data:image/png;base64,${data}`
+      await picture.decode()
+      const canvas = document.createElement("canvas"), pen = canvas.getContext("2d")!
+      Object.assign(canvas, { width: picture.width, height: picture.height })
+      pen.drawImage(picture, 0, 0)
+      /** How much of a part is not the background, in percent. */
+      const ink = (x: number, y: number, w: number, h: number) => {
+        const { data: d } = pen.getImageData(x, y, w, h)
+        let n = 0
+        for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] < 600) n++
+        return (100 * n) / (w * h)
+      }
+      return { width: picture.width, height: picture.height, title: ink(56, 56, 300, 50), diagram: ink(56, 180, 1488, picture.height - 280), site: ink(56, picture.height - 56, 240, 36) }
+    }, image.toString("base64"))
+    expect(seen.width).toBeGreaterThanOrEqual(1200)
+    expect(seen.height).toBeGreaterThan(600)
+    expect(seen.title).toBeGreaterThan(5)
+    expect(seen.diagram).toBeGreaterThan(0.5)
+    expect(seen.site).toBeGreaterThan(5)
+  })
+}
+
+test("names in a scatter plot don't cover each other, with the real font", async ({ page }) => {
+  for (const width of [360, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    for (const address of ["/diagrams", "/diagrams?of=players&ids=101,203,305,406,102,204"]) {
+      await page.goto(address)
+      const drawing = page.getByRole("img", { name: /numbers are in the table/ })
+      await expect(drawing).toBeVisible()
+      await page.evaluate(() => document.fonts.ready)
+      const covered = await drawing.locator("text[paint-order=stroke]").evaluateAll((all) => {
+        const boxes = all.map((e) => ({ name: e.textContent, ...(({ left, right, top, bottom }) => ({ left, right, top: top + 3, bottom: bottom - 3 }))(e.getBoundingClientRect()) })) // letters are less tall than their box
+        return boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom).map((b) => `${a.name} and ${b.name}`))
+      })
+      expect(covered, `${address} at ${width}`).toEqual([])
+    }
+  }
+})
+
+test("a diagram can be made with the keyboard, and its address shows the same", async ({ page }) => {
+  await page.goto("/diagrams?type=bars&of=players")
+  await page.getByRole("combobox", { name: "Choose players yourself" }).focus()
+  await page.keyboard.type("bartholomew")
+  await expect(page.getByRole("listbox").getByRole("option").first()).toContainText("Bartholomew")
+  await page.keyboard.press("Enter")
+  await expect(page).toHaveURL(/ids=\d+$/)
+  await page.getByRole("group", { name: /^Diagram\./ }).focus()
+  await page.keyboard.press("ArrowDown")
+  const said = page.getByRole("group", { name: /^Diagram\./ }).getByRole("status")
+  await expect(said).toContainText("Bartholomew")
+  await page.reload()
+  await expect(page.getByRole("img", { name: /numbers are in the table/ })).toContainText("Bartholomew")
 })

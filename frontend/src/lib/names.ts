@@ -27,6 +27,10 @@ export const FULL_NAMES: Record<string, string> = {
   RESTRICTED_AREA_FGA: "Attempts at the rim", RESTRICTED_AREA_FG_PCT: "Field goal percentage at the rim",
   MID_RANGE_FGA: "Mid-range attempts", MID_RANGE_FG_PCT: "Mid-range field goal percentage",
   DEF_RIM_FGA: "Rim attempts defended", DEF_RIM_FG_PCT: "Rim protection",
+  PTS_PAINT: "Points in the paint", PTS_FB: "Fast break points", PTS_2ND_CHANCE: "Second chance points", PCT_UAST_FGM: "Unassisted baskets",
+  DRIVE_PTS: "Points on drives", DRIVE_FG_PCT: "Field goal percentage on drives", CONTESTED_SHOTS: "Shots contested",
+  REB_CHANCES: "Rebound chances", REB_CHANCE_PCT: "Rebound chances grabbed", REB_CONTEST_PCT: "Contested rebounds",
+  CHARGES_DRAWN: "Charges drawn", AVG_SEC_PER_TOUCH: "Seconds per touch", PTS_PER_TOUCH: "Points per touch",
 }
 
 /** Used in the smaller tables, on the pages of players and teams and in the standings. */
