@@ -8,8 +8,8 @@ Every task, however small:
 
 1. Branch from an up-to-date `main`: `feature/<name>`, `fix/<name>` or `chore/<name>`.
 2. Do the work, with tests, update `README.md` (see below), and commit it on the branch.
-3. Run `python check.py` in `backend/` and push the branch. The pre-push hook and GitHub
-   Actions run the same checks. Never bypass them (`--no-verify`, skipped tests, lower
+3. Run the tests for what changed and push the branch. The pre-push hook runs the quick checks
+   (`check.py quick`), and GitHub Actions runs all of them. Never bypass them (`--no-verify`, skipped tests, lower
    thresholds) to get a change through.
 4. Have a QA reviewer follow `.claude/agents/qa.md` on the committed branch. Give it the
    task description, not a sales pitch.

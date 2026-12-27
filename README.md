@@ -263,8 +263,8 @@ types, tests, coverage and build for the website; and the browser tests):
 .venv\Scripts\python check.py
 ```
 
-`check.py backend`, `check.py website` and `check.py browser` run one part. All of it runs before
-every push and on GitHub for every branch. Tests use fake data and cannot reach the network.
+`check.py backend`, `check.py website` and `check.py browser` run one part. All of it runs on
+GitHub for every branch. `check.py quick` runs before every push: the style of all code, and the types, tests and build of the website. Tests use fake data and cannot reach the network.
 
 The browser tests open the finished website in the Chrome that is installed, with a made-up league
 (`backend/tests/demo.py`). They check that every page fits screens from phone to desktop, is
@@ -313,7 +313,7 @@ failed, incomplete or outdated datasets. It exits with code 1 if the data has er
 | `frontend/src/test/` | Website tests. `groups.json` lists the stats the API really offers, and where low is good |
 | `frontend/browser/` | Tests of the finished website in Chrome, with the made-up league in `backend/tests/demo.py` |
 | `data/` | The database, not in git |
-| `.github/`, `.githooks/` | Automatic checks on GitHub and before pushes, and suggested package updates |
+| `.github/`, `.githooks/` | Automatic checks on GitHub, quick ones before pushes, and suggested package updates |
 | `.claude/launch.json` | Lets the Claude app start the API and the website |
 | `CLAUDE.md`, `.claude/agents/` | Workflow rules, the QA reviewer, and the monkey tester who tries to break the website |
 
