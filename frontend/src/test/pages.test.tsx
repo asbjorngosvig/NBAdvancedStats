@@ -175,7 +175,8 @@ it("remembers the theme", async () => {
   open("/standings")
   await userEvent.click(screen.getByRole("button", { name: "Light theme" }))
   expect([document.documentElement.dataset.theme, localStorage.getItem("theme")]).toEqual(["light", "light"])
-  expect(screen.getByRole("button", { name: "Dark theme" }).title).toBe("Dark theme") // the button is only an icon
+  const button = screen.getByRole("button", { name: "Dark theme" }) // an icon and a word
+  expect([button.querySelectorAll("svg").length, button.textContent]).toEqual([1, "Dark theme"])
 })
 
 it("shows the share of games won in the standings", async () => {
