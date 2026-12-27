@@ -6,132 +6,98 @@ import { clearAnswers } from "../lib/api"
 import { addDays, localDay, showDay, visitorDay } from "../lib/dates"
 import { fake, address, today, side, game, open, label, gamesBar } from "./site"
 
-it("unfolds the scores of a day in the bar", async () => {
+const noon = (days: number) => new Date(`${addDays(today, days)}T12:00:00`).toISOString()
+const dayButton = () => gamesBar().getByRole("button", { name: /^Calendar, now/ })
+const shows = (day: string) => expect(dayButton().getAttribute("aria-label")).toMatch(new RegExp(`${label(day).source}$`))
+const boxes = () => gamesBar().queryAllByRole("listitem").map((l) => l.textContent)
+const press = (name: string) => userEvent.click(gamesBar().getByRole("button", { name }))
+
+it("has a box for every game of the day, with the visiting team first and an arrow at the winner", async () => {
+  fake.extraGames = [game(addDays(today, 1), { id: "x", start: noon(1), away: side(3), home: side(4) }),
+    game(addDays(today, 1), { id: "p", start: noon(1), status: "postponed" })]
   open("/players")
-  const bar = gamesBar()
-  const yesterday = await bar.findByRole("button", { name: new RegExp(`${label(addDays(today, -1)).source}, 1 game$`) })
-  expect(bar.queryByRole("group", { name: "Scores" })).toBeNull() // folded until asked for
-  await userEvent.click(yesterday)
-  expect(bar.getByRole("link", { name: /T2 99 Final\/OT 101 T1/ }).getAttribute("href")).toBe(`/games?day=${addDays(today, -1)}`)
-  expect(["T2", "T1"].map((name) => bar.getByRole("link", { name }).getAttribute("href"))).toEqual(["/teams/2", "/teams/1"])
-  await userEvent.click(yesterday)
-  expect(bar.queryByRole("group", { name: "Scores" })).toBeNull()
-  await userEvent.click(bar.getByRole("button", { name: label(today) }))
-  expect(bar.getByText("No games on this day")).toBeTruthy()
-  await userEvent.keyboard("{Escape}")
-  expect(bar.queryByRole("group", { name: "Scores" })).toBeNull()
-  await userEvent.click(yesterday)
+  shows(today)
+  expect(await gamesBar().findByText("No games on this day")).toBeTruthy()
+  await press("Day before")
+  shows(addDays(today, -1))
+  await waitFor(() => expect(boxes()).toEqual(["Final/OTT299T1101"]))
+  const link = gamesBar().getByRole("link", { name: "T2 99 Final/OT 101 T1" })
+  expect(link.getAttribute("href")).toBe(`/games?day=${addDays(today, -1)}`)
+  expect(["T2", "T1"].map((name) => gamesBar().getByRole("link", { name }).getAttribute("href"))).toEqual(["/teams/2", "/teams/1"])
+  expect(["101", "99"].map((score) => gamesBar().getByText(score).className.includes("font-bold"))).toEqual([true, false])
+  await press("Day after")
+  await press("Day after")
+  await waitFor(() => expect(boxes()).toHaveLength(2))
+  expect(boxes()[0]).toMatch(/^0?12[:.]00.*T39-6T49-6$/)
+  expect(boxes()[1]).toMatch(/^Postponed/)
+  expect(address).toBe("/players") // the page itself stays
+})
+
+it("keeps the day when another page opens", async () => {
+  open("/players")
+  await press("Day before")
   await userEvent.click(screen.getByRole("link", { name: "Standings" }))
-  expect(bar.queryByRole("group", { name: "Scores" })).toBeNull()
-})
-
-it("closes the scores on a click elsewhere, and when another page opens", async () => {
-  open("/players")
-  const bar = gamesBar(), scores = () => bar.queryByRole("group", { name: "Scores" })
-  await userEvent.click(bar.getByRole("button", { name: label(today) }))
-  await userEvent.click(bar.getByText("No games on this day"))
-  expect(scores()).toBeTruthy()
-  await userEvent.click(await screen.findByRole("heading", { level: 1 }))
-  expect(scores()).toBeNull()
-  await userEvent.click(bar.getByRole("button", { name: label(today) }))
-  screen.getByRole("link", { name: "Standings" }).focus()
-  await userEvent.keyboard("{Enter}")
   expect(address).toBe("/standings")
-  expect(scores()).toBeNull()
+  shows(addDays(today, -1))
 })
 
-it("can be used with the keyboard", async () => {
+it("also shows a game today that is still played since before midnight", async () => {
+  fake.extraGames = [game(addDays(today, -1), { id: "late", start: null, status: "live", home: side(5) }), game(today, { id: "today", start: null, home: side(6) })]
   open("/players")
-  const bar = gamesBar(), yesterday = addDays(today, -1)
-  const button = await bar.findByRole("button", { name: new RegExp(`${label(yesterday).source}, 1 game$`) })
-  button.focus()
+  await waitFor(() => expect(boxes()).toHaveLength(2))
+  expect(boxes()[0]).toMatch(/^In progress.*T5/)
+  await press("Day before")
+  await waitFor(() => expect(boxes()).toHaveLength(2)) // with the one that has ended
+  await press("Day before")
+  await waitFor(() => expect(boxes()).toHaveLength(0))
+})
+
+it("can be used with the keyboard, and closes the calendar on a click elsewhere", async () => {
+  open("/players")
+  const calendar = () => gamesBar().queryByRole("dialog")
+  dayButton().focus()
   await userEvent.keyboard("{Enter}")
-  await userEvent.tab()
-  expect(document.activeElement?.getAttribute("href")).toBe(`/games?day=${yesterday}`) // the scores come right after the day
+  expect(calendar()!.contains(document.activeElement)).toBe(true)
   await userEvent.keyboard("{Escape}")
-  expect(document.activeElement).toBe(button)
-
-  const month = bar.getByRole("button", { name: /^Calendar/ })
-  month.focus()
+  expect(calendar()).toBeNull()
+  expect(document.activeElement).toBe(dayButton())
   await userEvent.keyboard("{Enter}")
-  await userEvent.tab()
-  await userEvent.keyboard("{Escape}")
-  expect(document.activeElement).toBe(month)
+  within(calendar()!).getByRole("button", { name: "Today" }).focus()
   await userEvent.keyboard("{Enter}")
-  within(bar.getByRole("dialog")).getByRole("button", { name: "Today" }).focus()
-  await userEvent.keyboard("{Enter}")
-  expect(document.activeElement).toBe(bar.getByRole("button", { name: label(today) }))
+  expect(calendar()).toBeNull()
+  expect(document.activeElement).toBe(dayButton())
+  await userEvent.click(dayButton())
+  await userEvent.click(await screen.findByRole("heading", { level: 1 }))
+  expect(calendar()).toBeNull()
 })
 
-it("opens the calendar on the month in view", async () => {
-  open("/players")
-  const bar = gamesBar()
-  for (let i = 0; i < 8; i++) await userEvent.click(bar.getByRole("button", { name: "Later days" }))
-  const month = bar.getByRole("button", { name: /^Calendar, now/ })
-  await userEvent.click(month)
-  expect(within(bar.getByRole("dialog")).getByText(month.getAttribute("aria-label")!.replace("Calendar, now ", ""))).toBeTruthy()
-})
-
-it("marks postponed games as neither played nor coming", async () => {
-  fake.extraGames = [game(today, { id: "p", status: "postponed" }), game(today, { id: "s" })]
-  open("/players")
-  const day = await gamesBar().findByRole("button", { name: new RegExp(`${label(today).source}, 2 games$`) })
-  expect([...day.querySelectorAll<HTMLElement>("[style]")].map((m) => m.style.background)).toEqual(["var(--soft)", "var(--accent)"])
-})
-
-it("moves the bar through the season, and chooses a day in the calendar", async () => {
-  open("/players")
-  const bar = gamesBar()
-  await userEvent.click(bar.getByRole("button", { name: "Later days" }))
-  expect(bar.getByRole("button", { name: label(addDays(today, 8)) })).toBeTruthy()
-  expect(bar.queryByRole("button", { name: label(today) })).toBeNull()
-  await userEvent.click(bar.getByRole("button", { name: "Earlier days" }))
-  expect(bar.getByRole("button", { name: label(today) })).toBeTruthy()
-  await userEvent.click(bar.getByRole("button", { name: "Later days" }))
-
-  await userEvent.click(bar.getByRole("button", { name: /^Calendar/ }))
-  const calendar = within(bar.getByRole("dialog"))
+it("opens the calendar on the month of the day, and goes to the day chosen there", async () => {
+  open("/games?day=2026-11-18")
+  await userEvent.click(dayButton())
+  const calendar = within(gamesBar().getByRole("dialog"))
+  expect(calendar.getByText("November 2026")).toBeTruthy()
   await userEvent.click(calendar.getByRole("button", { name: "Next month" }))
-  await userEvent.click(calendar.getByRole("button", { name: "Previous month" }))
-  await userEvent.click(calendar.getByRole("button", { name: "Today" }))
-  expect(bar.queryByRole("dialog")).toBeNull()
-  expect(await bar.findByText("No games on this day")).toBeTruthy()
-  expect(bar.getByRole("button", { name: label(today) }).getAttribute("aria-pressed")).toBe("true")
-})
-
-it("says in the bar what is played now, or else what is next", async () => {
-  const inHours = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString()
-  const shown = async (name: RegExp) => {
-    cleanup()
-    clearAnswers()
-    open("/players")
-    return (await gamesBar().findByRole("link", { name })).closest("p")!.textContent
-  }
-  fake.extraGames = [game(today, { id: "later", start: inHours(2), home: side(5) }), game(today, { id: "soon", start: inHours(1), home: side(4) })]
-  expect(await shown(/^Next game/)).toContain("T2 at T4")
-  expect(gamesBar().getByRole("link", { name: "T4" }).getAttribute("href")).toBe("/teams/4")
-  fake.extraGames.push(game(today, { id: "now", start: inHours(-1) }))
-  expect(await shown(/^In progress/)).toBe("In progressT2 at T1")
-  fake.extraGames.push(game(today, { id: "also now", start: inHours(-1) }))
-  expect(await shown(/^In progress/)).toBe("In progress2 games")
+  await userEvent.click(calendar.getByRole("button", { name: /^December 3,/ }))
+  expect(address).toBe("/games?day=2026-12-03")
+  shows("2026-12-03")
+  expect(gamesBar().queryByRole("dialog")).toBeNull()
 })
 
 it("shows today on the games page when no day is asked for, also after another day was chosen elsewhere", async () => {
   open("/players")
-  await userEvent.click(gamesBar().getByRole("button", { name: label(addDays(today, -1)) }))
+  await press("Day before")
   await userEvent.click(screen.getByRole("link", { name: "Games" }))
   expect(address).toBe("/games")
-  expect(gamesBar().getByRole("button", { name: label(today) }).getAttribute("aria-pressed")).toBe("true")
+  shows(today)
 })
 
 it("keeps the games page and the bar on the same day", async () => {
   const yesterday = addDays(today, -1)
   open(`/games?day=${yesterday}`)
   await waitFor(() => expect(screen.getAllByRole("article")).toHaveLength(2)) // the whole week
-  expect(screen.getByRole("button", { name: label(yesterday) }).getAttribute("aria-pressed")).toBe("true")
-  await userEvent.click(screen.getByRole("button", { name: label(today) }))
+  shows(yesterday)
+  await press("Day after")
   expect(address).toBe(`/games?day=${today}`)
-  expect(screen.queryByRole("group", { name: "Scores" })).toBeNull() // the page shows them
   await waitFor(() => expect(screen.getAllByRole("article")).toHaveLength(1))
 })
 
@@ -163,8 +129,8 @@ it("shows a game on the visitor's day when the American day is another one", asy
   const heading = await screen.findByRole("heading", { name: new RegExp(`${label(visitorDay(start)).source}.*1 game$`) })
   expect(within(heading.parentElement!).getByRole("link", { name: "Team 7" })).toBeTruthy()
   expect(within(heading.parentElement!).getByText(/^0?12[:.]00/)).toBeTruthy() // without a weekday
-  expect(gamesBar().getByRole("button", { name: new RegExp(`${label(addDays(today, 1)).source}, 1 game$`) })).toBeTruthy()
-  expect(gamesBar().getByRole("button", { name: new RegExp(`${label(today).source}, 0 games$`) })).toBeTruthy()
+  shows(addDays(today, 1))
+  await waitFor(() => expect(boxes()).toEqual([expect.stringContaining("T7")]))
 })
 
 it("says when the chosen day has no games", async () => {
@@ -187,7 +153,6 @@ it("does not go past the season in the calendar", async () => {
 })
 
 const nextGame = async () => (await screen.findByRole("region", { name: "Next game" })).textContent
-const noon = (days: number) => new Date(`${addDays(today, days)}T12:00:00`).toISOString()
 
 it.each(["/players/11", "/teams/1"])("shows the closest game on %s, but not one that was postponed", async (page) => {
   fake.extraGames = [game(addDays(today, 1), { id: "off", start: noon(1), status: "postponed", away: side(8) }),

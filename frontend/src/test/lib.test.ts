@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs"
 import { PARTS } from "../pages/RatingsPage"
 import { describe, expect, it, vi } from "vitest"
 import { clearAnswers, load, type Kind } from "../lib/api"
-import { addDays, addMonths, isDay, monthGrid, showDay, localDay, showStart, visitorDay } from "../lib/dates"
+import { addDays, addMonths, isDay, monthGrid, showDay, localDay, showStart, visitorDay, weekStart } from "../lib/dates"
 import { ownDays } from "../lib/schedule"
 import { game } from "./site"
 import { format, ordinal } from "../lib/format"
@@ -190,4 +190,8 @@ it("changes the address with a function that stays the same", () => {
 
 it.each(["players", "teams"] as const)("features true shooting in the shooting stats of %s", (kind) => {
   expect(CATEGORIES[kind].find((c) => c.id === "shooting")!.sort).toBe("TS_PCT")
+})
+
+it("starts the week on Monday", () => {
+  expect(["2026-12-27", "2026-12-28", "2027-01-01"].map(weekStart)).toEqual(["2026-12-21", "2026-12-28", "2026-12-28"])
 })

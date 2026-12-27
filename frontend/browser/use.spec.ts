@@ -29,38 +29,27 @@ test("search leads to a player, and back keeps the filter of the table", async (
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Bartholomew")
 })
 
-test("the bar shows games with the keyboard, and gives the focus back", async ({ page }) => {
+test("the bar has a box for every game of the day, which can all be reached", async ({ page }) => {
   await page.goto("/standings")
-  const day = page.getByRole("region", { name: "Games by day" }).getByRole("button", { name: /, 3 games/ }).nth(2) // near the middle, so the days stay where they are
-  await day.focus()
-  await page.keyboard.press("Enter")
-  await expect(page.getByRole("group", { name: "Scores" }).getByRole("link", { name: /Final|:|\d-\d|\d\d/ })).toHaveCount(3)
-  await page.keyboard.press("Tab")
-  await page.keyboard.press("Escape")
-  await expect(day).toBeFocused()
+  const bar = page.getByRole("region", { name: "Games by day" }), games = bar.getByRole("listitem")
+  await bar.getByRole("button", { name: "Day before" }).click()
+  await expect(games).toHaveCount(3)
+  await expect(games.first()).toContainText("Final")
+  await page.setViewportSize({ width: 360, height: 800 })
+  await expect(games.last()).not.toBeInViewport()
+  await games.last().getByRole("link").last().focus()
+  await expect(games.last()).toBeInViewport()
 })
 
-test("the days in the bar only move when the chosen one is not in view", async ({ page }) => {
+test("the keyboard goes from the calendar back to the day", async ({ page }) => {
   await page.goto("/standings")
-  const days = page.getByRole("region", { name: "Games by day" }).locator("[data-day]")
-  const first = () => days.first().getAttribute("data-day")
-  const before = await first()
-  await days.nth(2).click()
-  await expect(days.nth(2)).toHaveAttribute("aria-expanded", "true")
-  expect(await first()).toBe(before)
-  await page.goto("/games?day=2027-01-20")
-  await expect(days.nth(3)).toHaveAttribute("data-day", "2027-01-20")
-})
-
-test("the keyboard goes from the calendar to the chosen day", async ({ page }) => {
-  await page.goto("/standings")
-  const bar = page.getByRole("region", { name: "Games by day" })
-  await bar.getByRole("button", { name: /^Calendar/ }).press("Enter")
+  const day = page.getByRole("region", { name: "Games by day" }).getByRole("button", { name: /^Calendar/ })
+  await day.press("Enter")
   await expect(page.getByRole("dialog", { name: "Calendar" }).locator(":focus")).toHaveCount(1)
   for (let i = 0; i < 4; i++) await page.keyboard.press("Tab") // past the arrows, to the third day
   await page.keyboard.press("Enter")
   await expect(page.getByRole("dialog")).toHaveCount(0)
-  await expect(bar.locator("[data-day]:focus")).toHaveCount(1)
+  await expect(day).toBeFocused()
 })
 
 test("late games have the visitor's own day", async ({ page }) => {
@@ -87,7 +76,7 @@ for (const [timezoneId, moves] of [["America/Los_Angeles", false], ["Europe/Cope
       await page.goto(`/games?day=${own}`)
       const day = inZone({ weekday: "long", month: "long", day: "numeric" })
       await expect(page.getByRole("heading", { level: 2 }).first()).toContainText(`${day}`)
-      await expect(page.getByRole("region", { name: "Games by day" }).getByRole("button", { name: new RegExp(`^${day}, [1-9]`) })).toHaveAttribute("aria-pressed", "true")
+      await expect(page.getByRole("region", { name: "Games by day" }).getByRole("list", { name: `Games on ${day}` }).getByRole("listitem")).not.toHaveCount(0)
     })
   })
 }

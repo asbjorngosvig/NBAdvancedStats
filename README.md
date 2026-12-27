@@ -201,8 +201,8 @@ places in a tier. The colours of single stats use the same limits on the percent
 
 Player and team pages show the next game of the team, with the day, time and channel.
 
-The bar at the top shows a week with a mark for every game. A day unfolds its scores, the month opens
-a calendar, and on wide screens the game being played now or next is shown to the right. All days and times are in the visitor's own time zone, also in the game logs. The API has
+The bar at the top has a box for every game of a day, with the score or the start and the records. The arrows go
+a day back or forward, and the day opens a calendar. All days and times are in the visitor's own time zone, also in the game logs. The API has
 American days, so the website asks for a day more at both ends and sorts the games into days itself.
 
 ## Testing

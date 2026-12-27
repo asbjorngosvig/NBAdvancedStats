@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event"
 import { expect, it } from "vitest"
 import { OTHER_STATS } from "../lib/names"
 import { glossary } from "../pages/GlossaryPage"
-import { fake, address, today, open, names, cells, label, gamesBar } from "./site"
+import { fake, address, open, names, cells, gamesBar } from "./site"
 
 it("sorts the player table, with the best first and missing values last", async () => {
   open("/players?sort=PTS")
@@ -96,11 +96,10 @@ it("says so when the stats cannot be loaded, and can try again", async () => {
   fake.down = true
   open("/players")
   const again = await screen.findByRole("button", { name: "Try again" })
-  await userEvent.click(gamesBar().getByRole("button", { name: label(today) }))
   expect(screen.getByText("The schedule is not available right now")).toBeTruthy()
   fake.down = false
   await userEvent.click(gamesBar().getByRole("button", { name: "Try again" }))
-  await waitFor(() => expect(document.activeElement?.getAttribute("data-day")).toBe(today)) // the button is gone
+  expect(document.activeElement?.getAttribute("aria-label")).toMatch(/^Calendar/) // the button is gone
   expect(await gamesBar().findByText("No games on this day")).toBeTruthy()
   await userEvent.click(again)
   await waitFor(() => expect(names()).toHaveLength(2))
