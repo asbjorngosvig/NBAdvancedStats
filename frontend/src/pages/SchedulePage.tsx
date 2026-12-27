@@ -9,7 +9,7 @@ import { addDays, isDay, showDay, visitorDay } from "../lib/dates"
 import { useSchedule } from "../lib/schedule"
 import { teamName } from "../lib/teams"
 
-/** The team's tile and name, with the tile next to the score. Phones only have room for the tile, and where the
+/** The team's mark and name, with the mark next to the score. Phones only have room for the mark, and where the
  *  whole game is on one line there is only room for the city on wide screens. */
 function Team({ side, bold, home = false }: { side: Side; bold: boolean; home?: boolean }) {
   const [city, name] = teamName(side.name)
@@ -28,7 +28,7 @@ function TopScorer({ side }: { side: Side }) {
   if (!top.length) return <span />
   return (
     <span className="flex min-w-0 items-baseline gap-1.5 text-[14px] lg:max-[85rem]:gap-1 lg:max-[96rem]:text-[13px]">
-      <span className="w-8 shrink-0 text-[12px] text-soft">{side.team}</span>
+      <TeamMark team={side.team} className="self-center" />
       <span className="relative z-1 truncate" title={`Most points for ${side.name}: ${top.map((p) => p.name).join(", ")}`}>{top.map((p, i) => <span key={p.id}>{i > 0 && ", "}<NameLink kind="players" id={p.id}>{p.name}</NameLink></span>)}</span>
       <span className="shrink-0"><strong className="tabular-nums">{top[0].points}</strong> pts</span>
     </span>

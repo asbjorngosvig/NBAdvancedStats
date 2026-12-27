@@ -2,6 +2,7 @@ import { Fragment } from "react"
 import { Link } from "react-router"
 import { useApi, type Kind, type Table } from "../lib/api"
 import { usePeriod, usePeriodLink } from "../lib/period"
+import { TeamLogo } from "./TeamMark"
 
 /** The name of a player or team, which always leads to their page and is underlined under the mouse.
  *  The chosen season goes along, unless it is for another `season`. Players are always bold.
@@ -22,7 +23,7 @@ export function TeamNames({ teams, between = ", " }: { teams: string[]; between?
   const { data } = useApi<Table>(usePeriod().path("/teams?columns=W"))
   return teams.map((team, i) => {
     const id = data?.rows.find((t) => t.team === team)?.id
-    return <Fragment key={team}>{i > 0 && between}{id ? <NameLink kind="teams" id={id} className="relative z-1">{team}</NameLink> : team}</Fragment>
+    return <Fragment key={team}>{i > 0 && between}<TeamLogo team={team} className="mr-1 size-4.5 align-[-4px]" />{id ? <NameLink kind="teams" id={id} className="relative z-1">{team}</NameLink> : team}</Fragment>
   })
 }
 

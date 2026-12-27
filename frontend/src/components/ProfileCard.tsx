@@ -1,12 +1,13 @@
 import type { ReactNode } from "react"
 import { Link } from "react-router"
 import { usePeriodLink } from "../lib/period"
-import { teamColor } from "../lib/teams"
+import { hasLogo, teamColor } from "../lib/teams"
+import { TeamLogo } from "./TeamMark"
 
 /** A photo with a free license, and what the license asks to be shown with it. */
 export type Photo = { src: string; by: string; license: string; license_url: string | null; page: string }
 
-/** A photo with the jersey number in the corner, on a slanted panel. Without a photo it has the number or the team's letters on the
+/** A photo with the jersey number in the corner, on a slanted panel. Without a photo it has the number or the team's logo on the
  *  team's colour. */
 function Mark({ team, text, behind, photo }: { team: string | null; text: string; behind?: string; photo?: Photo }) {
   const color = teamColor(team), clipPath = "polygon(0 0, 100% 0, 78% 100%, 0 100%)"
@@ -22,7 +23,7 @@ function Mark({ team, text, behind, photo }: { team: string | null; text: string
       className="relative flex min-h-24 items-center justify-center self-stretch overflow-hidden pr-[14%] before:absolute before:-bottom-[0.2em] before:-left-[0.06em] before:text-[84px] before:leading-none before:font-black before:tracking-tighter before:text-ink before:opacity-10 before:content-[attr(data-behind)] md:before:text-[130px]"
       style={{ clipPath,
         background: `linear-gradient(115deg, color-mix(in oklab, ${color} 62%, var(--surface)), color-mix(in oklab, ${color} 26%, var(--surface)))` }}>
-      <span className={`relative leading-none font-black tracking-tight text-ink tabular-nums ${text.length > 2 ? "text-[32px] md:text-[62px]" : "text-[46px] md:text-[92px]"}`}>{text}</span>
+      {text === team && hasLogo(team) ? <TeamLogo team={team} className="relative size-17 md:size-33" /> : <span className={`relative leading-none font-black tracking-tight text-ink tabular-nums ${text.length > 2 ? "text-[32px] md:text-[62px]" : "text-[46px] md:text-[92px]"}`}>{text}</span>}
     </div>
   )
 }

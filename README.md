@@ -250,6 +250,12 @@ Player and team pages show the last five results, and the next game of the team 
 when an earlier season is chosen. Team pages also have a bar that scrolls to the stats, schedule, roster and game log. The schedule has two weeks and a button for more. The page of a game compares the leaders of both teams in points, assists, rebounds and stocks, and has the last five games between them. Every list with stats of players, games, lineups, plays or shots can be
 sorted by pressing the name of a stat: in tables, box scores, and on player and team pages.
 
+#### Logos of teams
+
+Every abbreviation of a team has a logo in front of it. They are our own drawings of something that fits the name of the team, not the
+logos of the NBA, which are trademarks: `frontend/public/logos/<abbreviation>.svg`. Each has a white edge, so that it can be seen on dark
+backgrounds too. Teams that no longer exist, in earlier seasons, only have their letters. `TeamMark` shows the logo and the letters, and `TeamLogo` only the logo.
+
 #### Photos of players
 
 Many player pages have a photo. All of them come from Wikimedia Commons and are public domain, CC0, CC BY or CC BY-SA. The page shows
@@ -323,6 +329,7 @@ failed, incomplete or outdated datasets. It exits with code 1 if the data has er
 | `frontend/src/lib/stats.ts` | The categories and columns of the stats tables |
 | `frontend/src/lib/period.ts` | The chosen season, and which stats exist for it |
 | `frontend/src/lib/` | Loading from the API, dates, number formats, tiers, team colours |
+| `frontend/public/logos/` | Our own drawings for the teams |
 | `frontend/public/photos/`, `frontend/src/lib/photos.json` | Photos of players, and who took them under which license |
 | `frontend/src/components/`, `frontend/src/pages/` | The parts of the site and its pages |
 | `frontend/src/test/` | Website tests. `groups.json` lists the stats the API really offers, and where low is good |

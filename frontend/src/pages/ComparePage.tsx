@@ -5,7 +5,7 @@ import { PeriodChoice } from "../components/PeriodChoice"
 import { played } from "../components/Profile"
 import { Search } from "../components/Search"
 import { NameLink } from "../components/Names"
-import { TeamMark } from "../components/TeamMark"
+import { TeamLogo, TeamMark } from "../components/TeamMark"
 import { ReadMore, TierBadge } from "../components/Tier"
 import { usePeriod, usePeriodLink } from "../lib/period"
 import { useApiEach, type Kind, type Player, type Stats, type Team } from "../lib/api"
@@ -91,7 +91,7 @@ export function ComparePage({ kind }: { kind: Kind }) {
               <div role="row" className={`sticky top-0 z-10 border-b border-line bg-raised py-2.5 ${layout}`} style={columns}>
                 {inRow(<span key="stat" role="columnheader" className={`caps ${two ? "text-center" : ""}`}>Per game</span>,
                 chosen.map((d, i) => <span key={d.id} role="columnheader" lang="en" className={`leading-tight font-bold wrap-break-word hyphens-auto ${two && i ? "text-left" : "text-right"} ${two ? "sm:text-[16px]" : "max-sm:text-[12px]"}`}>
-                  <NameLink kind={kind} id={d.id}>{kind === "players" ? short[i] : <><span className="max-sm:hidden">{d.name}</span><span className="sm:hidden">{d.team}</span></>}</NameLink>
+                  <NameLink kind={kind} id={d.id}>{kind === "players" ? short[i] : <><TeamLogo team={d.team} className="mr-1.5 size-6 max-sm:size-4.5" /><span className="max-sm:hidden">{d.name}</span><span className="sm:hidden">{d.team}</span></>}</NameLink>
                 </span>))}
               </div>
               {[...PLAYED[kind], ...PROFILE[kind].filter((part) => part.columns.some((c) => period.has(kind, c)))].map((part) => (

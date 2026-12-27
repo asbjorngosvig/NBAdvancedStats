@@ -6,6 +6,8 @@ const COLORS: Record<string, string> = {
   ORL: "#1587d0", PHI: "#2f77c9", PHX: "#e5622b", POR: "#e03a3e", SAC: "#7a50a8", SAS: "#9aa3aa", TOR: "#ce1141",
   UTA: "#7b5ca8", WAS: "#d5394f",
 }
+/** Whether there is a drawing in `public/logos/`, which is so for every team of today. */
+export const hasLogo = (team: string | null | undefined) => !!team && Object.hasOwn(COLORS, team)
 export const teamColor = (team: string | null | undefined) => COLORS[team ?? ""] ?? "var(--bar)"
 
 /** "Portland Trail Blazers" as its city and its nickname. */

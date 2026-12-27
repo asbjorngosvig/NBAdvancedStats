@@ -8,20 +8,20 @@ import { Failed, Loading, Panel, usePageTitle } from "../components/Page"
 import { Section, SectionBar } from "../components/SectionBar"
 import { SmallTable } from "../components/SmallTable"
 import { useApi, type GameDetails, type GameSide } from "../lib/api"
+import { TeamLogo, TeamMark } from "../components/TeamMark"
 import { localDay, showDay, showTime } from "../lib/dates"
 import { format, type Format } from "../lib/format"
 import { titleOf } from "../lib/stats"
 import { teamColor, teamName } from "../lib/teams"
 
-/** One half of the card: the team's letters at the edge and its score towards the middle. Phones have it all below each other. */
+/** One half of the card: the team's logo at the edge and its score towards the middle. Phones have it all below each other. */
 function Half({ side, other, home = false, neutral }: { side: GameSide; other: GameSide; home?: boolean; neutral: boolean }) {
   const [city, name] = teamName(side.name), winner = won(side, other), color = teamColor(side.team)
   const here = side.record.wins + side.record.losses > 0 && !neutral && `${side.record.wins}-${side.record.losses} ${home ? "home" : "away"}`
   return (
     <div className={`flex min-w-0 items-center gap-x-4 gap-y-2 p-4 max-lg:flex-col max-lg:text-center lg:py-7 ${home ? "lg:flex-row-reverse lg:pr-7 lg:text-right" : "lg:pl-7"}`}
       style={{ background: `radial-gradient(120% 130% at ${home ? "100%" : "0%"} 100%, color-mix(in oklab, ${color} 30%, transparent), transparent 62%)` }}>
-      <span aria-hidden className="shrink-0 rounded-lg px-3 py-4 text-[26px] leading-none font-black tracking-tight text-ink max-lg:py-3"
-        style={{ background: `linear-gradient(115deg, color-mix(in oklab, ${color} 62%, var(--surface)), color-mix(in oklab, ${color} 26%, var(--surface)))` }}>{side.team ?? "TBD"}</span>
+      <TeamLogo team={side.team} className="size-20 max-lg:size-16" />
       <div className="min-w-0 max-w-full">
         {side.id ? <NameLink kind="teams" id={side.id} className="block text-[16px] leading-[1.1] wrap-break-word xl:text-[21px]">
           {city && <span className="block">{city} </span>}<span className="block font-extrabold">{name}</span></NameLink>
@@ -50,7 +50,7 @@ function Quarters({ away, home }: { away: GameSide; home: GameSide }) {
         <th scope="col" title="Total" className="caps px-2 pb-1 text-center">T</th></tr></thead>
       <tbody>{[away, home].map((side) => (
         <tr key={side.team}>
-          <th scope="row" className="border-t border-row py-1.5 pr-3 text-left font-semibold">{side.team}</th>
+          <th scope="row" className="border-t border-row py-1.5 pr-3 text-left"><TeamMark team={side.team} /></th>
           {side.periods.map((p, i) => <td key={i} className="border-t border-row px-2 py-1.5 text-center text-soft">{p}</td>)}
           <td className="border-t border-row px-2 py-1.5 text-center font-bold">{side.score}</td>
         </tr>))}</tbody>
@@ -125,8 +125,8 @@ function TeamStats({ away, home }: { away: GameSide; home: GameSide }) {
     <Panel title="Team stats">
       <table aria-label="Team stats" className="w-full table-fixed">
         <thead><tr>
-          <th scope="col" className="w-[30%] pb-2 text-right text-[15px] sm:w-[36%]">{away.team}</th><td />
-          <th scope="col" className="w-[30%] pb-2 text-left text-[15px] sm:w-[36%]">{home.team}</th>
+          <th scope="col" className="w-[30%] pb-2 text-right text-[15px] sm:w-[36%]"><TeamMark team={away.team} /></th><td />
+          <th scope="col" className="w-[30%] pb-2 text-left text-[15px] sm:w-[36%]"><TeamMark team={home.team} /></th>
         </tr></thead>
         <tbody>
           {COMPARED.map(({ stat, name, as, shots, low, plain }) => {
