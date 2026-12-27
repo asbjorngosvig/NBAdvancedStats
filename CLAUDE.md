@@ -13,9 +13,11 @@ Every task, however small:
    thresholds) to get a change through.
 4. Have a QA reviewer follow `.claude/agents/qa.md` on the committed branch. Give it the
    task description, not a sales pitch.
+   QA is for changes that need it, and the main session decides which: normally data,
+   ratings, API, larger features and anything risky. Small changes skip steps 4 and 5.
 5. On `CHANGES REQUESTED`, fix the blockers, commit, and have QA review again.
-6. On `APPROVED` and with CI green for that commit, merge into `main` with
-   `git merge --no-ff`, push `main`, and check that CI is green there too. New commits
+6. On `APPROVED` (or without QA for a small change) and with CI green for that commit,
+   merge into `main` with `git merge --no-ff`, push `main`, and check that CI is green there too. New commits
    after an approval need a new review.
 
 ## Tests
