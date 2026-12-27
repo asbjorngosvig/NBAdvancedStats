@@ -72,7 +72,25 @@ def test_schedule_comes_last(run, monkeypatch):
     monkeypatch.setattr(update, "update", lambda *args: order.append("stats") or 0)
     monkeypatch.setattr(update, "update_schedule", lambda *args: order.append("schedule") or 0)
     assert run("--season-type", "PlayIn", "--season-type", "Playoffs") == 0
-    assert order == ["stats", "stats", "schedule"]
+    assert order == ["stats", "stats", "schedule", "schedule"]  # this season and the last one
+
+
+def test_the_schedule_of_last_season_is_downloaded_once(run, monkeypatch):
+    asked, rows = [], {"n": 20}
+    monkeypatch.setattr(update, "update", lambda *args: 0)
+
+    def fetch(self, endpoint, params, season, season_type):
+        asked.append(season)
+        if season == "2025-26" and not rows["n"]:
+            raise SourceError("timeout")
+        return Table(["GAME_ID"], [[f"{season} {i}"] for i in range(20)])
+    monkeypatch.setattr(Source, "fetch", fetch)
+    rows["n"] = 0
+    assert run("--only", "schedule") == 1
+    rows["n"] = 20
+    assert run("--only", "schedule") == 0  # asked for again after a failure
+    assert run("--only", "schedule") == 0
+    assert asked == ["2026-27", "2025-26", "2026-27", "2025-26", "2026-27"]
 
 
 def test_quarters_follow_the_schedule_and_can_be_asked_for_alone(run, monkeypatch):

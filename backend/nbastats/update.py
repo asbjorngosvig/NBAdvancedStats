@@ -104,6 +104,16 @@ def update_schedule(con, source, season, log=print, allow_fewer=False) -> int:
         return 1
 
 
+def update_previous_schedule(con, source, season, log=print) -> int:
+    """Last season's games, for the recent games between two teams. They never change, so once is enough."""
+    year = int(season[:4])
+    previous = f"{year - 1}-{year % 100:02d}"
+    if con.execute("""SELECT 1 FROM dataset_status WHERE dataset = ? AND season = ? AND season_type = ?
+                      AND updated_at IS NOT NULL""", (SCHEDULE.key, previous, WHOLE_SEASON)).fetchone():
+        return 0
+    return update_schedule(con, source, previous, log)
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--season", default=current_season())
@@ -127,6 +137,7 @@ def main(argv=None) -> int:
     # Last, so that every game in the game logs is also final in the schedule.
     if not a.only or a.only in SCHEDULE.key:
         failed += update_schedule(con, source, a.season, lambda m: print(m, flush=True), a.allow_fewer)
+        failed += update_previous_schedule(con, source, a.season, lambda m: print(m, flush=True))
     if not a.only or a.only in periods.TABLE:
         failed += periods.fill(con, source, a.season, lambda m: print(m, flush=True))
     if not a.only:

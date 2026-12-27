@@ -17,7 +17,8 @@ export function facts(p: Player): [name: string, value: string][] {
   const size = [p.height && `${p.height.replace("-", "′")}″`, p.weight && `${p.weight} lb`].filter(Boolean).join(", ")
   const all: [string, string | null | undefined | false][] = [
     ["Size", size], ["Age", p.age && `${p.age} years`],
-    ["From", p.college && p.college !== "None" ? p.college : p.country],
+    ["Country", p.country],
+    ["Pre-NBA", p.college?.trim() !== "None" && p.college?.trim()], // a college, a club or a school, also for the undrafted
     ["Draft", pick && round ? `${ordinal(pick)} pick in ${year}` : year ? `Drafted ${year}` : "Undrafted"],
     [p.last_10 ? "Last 10" : p.season, games ? `${games} ${games === 1 ? "game" : "games"}, ${format(p.stats.MIN_PG?.value, "one")} min per game` : "No games this season"],
   ] as [string, string][]

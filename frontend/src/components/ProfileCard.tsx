@@ -49,7 +49,7 @@ export function ProfileCard({ team, mark, behind, name: [first, last], about, no
           {note && <p className="mt-1 text-[14px] text-soft">{note}</p>}
         </div>
         {/* In the empty space beside the first name, and on small screens beside the facts. */}
-        <Link to={link(compare)} className="col-start-2 row-start-1 mt-5 inline-flex h-9 self-start justify-self-end items-center rounded-full bg-accent px-6 font-bold text-on-accent hover:brightness-110 max-md:row-start-3 max-md:my-3.5 max-lg:mr-4">Compare</Link>
+        <Link to={link(compare)} className="col-start-2 row-start-1 mt-5 inline-flex h-9 self-start justify-self-end items-center rounded-full bg-accent px-6 font-bold text-on-accent hover:brightness-110 max-md:row-start-3 max-md:my-3.5 max-md:px-4 max-lg:mr-4">Compare</Link>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3 empty:hidden max-md:col-span-full max-md:border-t max-md:border-line max-md:px-4 max-md:py-3 md:self-start md:pt-4 md:pr-4 md:pb-5">
           {rating}
         </div>

@@ -169,8 +169,10 @@ describe("loading", () => {
 it("adds the weekday to a start that is on another day for the visitor", () => {
   const late = "2026-12-28T00:00:00Z" // Sunday evening in New York
   expect(localDay(late, "2026-12-27", "Europe/Copenhagen")).toBe("2026-12-28")
-  expect(showStart(late, "2026-12-27", "Europe/Copenhagen")).toMatch(/^Mon 0?1[:.]00/)
-  expect(showStart(late, "2026-12-27", "America/New_York")).toMatch(/^0?7[:.]00|^19[:.]00/)
+  expect(showStart(late, "2026-12-27", "Europe/Copenhagen")).toMatch(/^Mon 1:00\sAM$/)
+  expect(showStart(late, "2026-12-27", "America/New_York")).toMatch(/^7:00\sPM$/)
+  expect(showStart("2026-12-27T11:05:00Z", "2026-12-27", "Europe/Copenhagen")).toMatch(/^12:05\sPM$/)
+  expect(showStart("2026-12-26T23:30:00Z", "2026-12-27", "Europe/Copenhagen")).toMatch(/^12:30\sAM$/)
   expect(localDay(null, "2026-12-27")).toBe("2026-12-27")
   expect(showStart(null, "2026-12-27")).toBe("Time TBD")
 })

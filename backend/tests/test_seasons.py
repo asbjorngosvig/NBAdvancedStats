@@ -223,6 +223,23 @@ def test_earlier_season(get):
     get("/players", 404, season="1999-00")
 
 
+def test_schedules_of_other_seasons_do_not_make_seasons(get):
+    """The schedule of last season is kept for the games between two teams, also when nothing else of it is."""
+    before = get("/status")["seasons"]
+    con = db.connect()
+    for season in ("2024-25", OLD, "2027-28"):
+        row = [f"s{season}", f"{season[:4]}-11-01", "final"]
+        db.save_slice(con, "schedule", ["GAME_ID", "GAME_DATE", "STATUS"], [row],
+                      season, "All", {})
+        db.set_status(con, "schedule", season, "All", row_count=1)
+    con.commit()
+    assert get("/status")["seasons"] == before
+    assert get("/players")["season"] == get("/teams", last_10=True)["season"] == S
+    assert get("/teams/1/games", season=OLD)["rows"] == []
+    get("/teams", 404, season="2024-25")
+    assert history.newest_season(con) == S
+
+
 def test_teams_have_the_same_rating_when_their_season_is_over(get, path):
     """Nothing is missing for it, so it must not matter that the game logs are gone."""
     before = {r["id"]: r["RATING"] for r in get("/teams", columns="RATING")["rows"]}

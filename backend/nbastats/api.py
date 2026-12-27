@@ -574,12 +574,22 @@ def record_at(con: sqlite3.Connection, game: dict, side: str) -> dict:
     return {"wins": row[0] or 0, "losses": row[1] or 0}
 
 
+def meetings(con: sqlite3.Connection, game: dict, limit=5) -> list[dict]:
+    """The latest finished games between the two teams, in all seasons there are and without this one."""
+    pair = (game["HOME_TEAM_ID"], game["AWAY_TEAM_ID"])
+    return [{"season": g["SEASON"], **scheduled_game(dict(g), {})} for g in con.execute(
+        f"""SELECT * FROM {SCHEDULE.table} WHERE STATUS = 'final' AND GAME_ID <> ?
+            AND GAME_TYPE NOT IN ('Preseason', 'All-Star')
+            AND ((HOME_TEAM_ID = ? AND AWAY_TEAM_ID = ?) OR (AWAY_TEAM_ID = ? AND HOME_TEAM_ID = ?))
+            ORDER BY GAME_DATE DESC, GAME_ID DESC LIMIT ?""", (game["GAME_ID"], *pair, *pair, limit))]
+
+
 @app.get("/api/games/{id}")
 def game_page(database: OpenDatabase, id: Annotated[str, Path(pattern=r"^[A-Za-z0-9]{1,20}$")]):
     """One game: the points of every period, and the stats of both teams and everyone who played.
 
     `periods` is empty until it is downloaded, and so are the stats of games that are not in the game logs,
-    such as preseason games. Players are sorted by minutes.
+    such as preseason games. Players are sorted by minutes. `meetings` are the latest other games between the teams.
     """
     con = database.con
     found = (con.execute(f"SELECT * FROM {SCHEDULE.table} WHERE GAME_ID = ?", (id,)).fetchone()
@@ -609,7 +619,7 @@ def game_page(database: OpenDatabase, id: Annotated[str, Path(pattern=r"^[A-Za-z
             "stats": game.team_stats(own, against) if own and against else None,
             "players": [{"id": p["PLAYER_ID"], "name": p["PLAYER_NAME"], "stats": game.player_stats(p, own)}
                         for p in squad]}
-    return JSONResponse({"season": g["SEASON"], **result})
+    return JSONResponse({"season": g["SEASON"], **result, "meetings": meetings(con, g)})
 
 
 # --- Teams and players ---

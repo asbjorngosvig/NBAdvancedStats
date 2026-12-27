@@ -24,7 +24,9 @@ const playedSide = (id: number, score: number, periods: number[], who: [id: numb
   players: who.map(([player, name, PTS, PLUS_MINUS]) => ({ id: player, name, stats: { ...LINE, PTS, PLUS_MINUS, USG_PCT: 25.5 } })) })
 /** The page of the finished game in GAMES. */
 export const PLAYED: GameDetails = { ...GAMES[0], season: "2026-27",
-  away: playedSide(2, 99, [20, 20, 25, 25, 9], [[12, "Bo Berg", 24, -2]], { TOV: 12, FG_PCT: 0.45 }), home: playedSide(1, 101, [30, 20, 20, 20, 11], [[11, "Ann Čapek", 31, 6]], { TOV: 9 }) }
+  away: playedSide(2, 99, [20, 20, 25, 25, 9], [[12, "Bo Berg", 24, -2]], { TOV: 12, FG_PCT: 0.45 }), home: playedSide(1, 101, [30, 20, 20, 20, 11], [[11, "Ann Čapek", 31, 6]], { TOV: 9 }),
+  meetings: [{ ...game("2026-11-02", { status: "final", home: side(2, 90), away: side(1, 110) }), season: "2026-27" },
+    { ...game("2026-05-01", { status: "final", type: "Playoffs", home: side(1, 88), away: side(2, 80) }), season: "2025-26" }] }
 export const stat = (value: number, percentile: number | null) => ({ value, rank: percentile == null ? null : 1, of: 30, percentile })
 export const PLAYERS = [
   { id: 11, name: "Ann Čapek", team_id: 1, team: "T1", position: "G", PTS_PG: 20, PTS_PER36: 21, TOV_PG: 3, PTS: 917, BPM: 5, RATING: 91.6, OFFENSE_RATING: 95, DEFENSE_RATING: 83.7, GP: 30, FG3_PCT: 0.4, percentiles: { PTS_PG: 100, TOV_PG: 0, BPM: 98, GP: 60, FG3_PCT: 70, RATING: 98, OFFENSE_RATING: 97, DEFENSE_RATING: 90 } },
