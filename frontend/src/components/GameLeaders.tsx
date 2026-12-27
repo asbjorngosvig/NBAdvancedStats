@@ -1,11 +1,9 @@
 import type { GameDetails, GameSide } from "../lib/api"
 import { format } from "../lib/format"
-import PHOTOS from "../lib/photos.json"
 import { STOCKS, titleOf } from "../lib/stats"
 import { teamColor } from "../lib/teams"
 import { NameLink } from "./Names"
 import { Panel } from "./Page"
-import type { Photo } from "./ProfileCard"
 import { TeamMark } from "./TeamMark"
 
 type Player = GameSide["players"][number]
@@ -23,15 +21,13 @@ function leaders({ players }: GameSide, stat: string): Player[] {
   return most ? players.filter((p) => p.stats[stat] === most) : []
 }
 
-const photoOf = (id: number) => (PHOTOS as Record<string, Omit<Photo, "src">>)[id]
-
-/** The player's photo, or the initials on the team's colour. */
+/** The player's initials on the team's colour. */
 function Face({ player, team }: { player: Player; team: string | null }) {
   const color = teamColor(team), [first, ...rest] = player.name.split(" ")
   return (
-    <span aria-hidden className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full text-[16px] font-extrabold text-ink"
+    <span aria-hidden className="flex size-12 shrink-0 items-center justify-center rounded-full text-[16px] font-extrabold text-ink"
       style={{ background: `linear-gradient(115deg, color-mix(in oklab, ${color} 50%, var(--surface)), color-mix(in oklab, ${color} 24%, var(--surface)))` }}>
-      {photoOf(player.id) ? <img src={`/photos/${player.id}.webp`} alt="" width={400} height={440} loading="lazy" className="size-full origin-[50%_24%] scale-[1.7] object-cover object-top" /> : (first[0] + (rest[0]?.[0] ?? "")).toUpperCase()}
+      {(first[0] + (rest[0]?.[0] ?? "")).toUpperCase()}
     </span>
   )
 }
@@ -57,8 +53,6 @@ function Leader({ side, other, stat, more, home = false }: { side: GameSide; oth
 
 /** The best of both teams beside each other, with the visiting team to the left. */
 export function GameLeaders({ away, home }: Pick<GameDetails, "away" | "home">) {
-  const shown = new Set([away, home].flatMap((side) => LED.flatMap(({ stat }) => leaders(side, stat)[0]?.id ?? [])))
-  const credits = [...shown].flatMap((id) => photoOf(id) ? [{ id, ...photoOf(id) }] : [])
   return (
     <Panel title="Game leaders" className="mb-4">
       <ul aria-label="Game leaders" className="grid gap-x-8 sm:grid-cols-2">
@@ -73,9 +67,6 @@ export function GameLeaders({ away, home }: Pick<GameDetails, "away" | "home">) 
           </li>
         ))}
       </ul>
-      {credits.length > 0 && <p className="text-right text-[11.5px] text-soft">Photos, cropped: {credits.map(({ id, by, page, license, license_url }, i) => (
-        <span key={id}>{i > 0 && "; "}<a href={page} className="underline hover:text-ink">{by}</a>, {license_url ? <a href={license_url} className="underline hover:text-ink">{license}</a> : license}</span>
-      ))}</p>}
     </Panel>
   )
 }

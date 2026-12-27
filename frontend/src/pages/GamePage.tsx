@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react"
+import { type ReactNode } from "react"
 import { Link, useParams } from "react-router"
 import { GameLeaders } from "../components/GameLeaders"
 import { gameState, won } from "../components/GamesBar"
@@ -87,18 +87,8 @@ const SHOTS = [["FG", "FGM", "FGA", "Shots made and taken, twos and threes"], ["
 type Line = Record<string, number | null>
 const made = (s: Line, m: string, a: string) => `${format(s[m], "whole")}-${format(s[a], "whole")}`
 
-/** What a column is sorted by, where its name in the API is another. Shots go by those made. */
-const SORTED_BY: Record<string, string> = { FG: "FGM", "3P": "FG3M", FT: "FTM", "TS%": "TS_PCT", "USG%": "USG_PCT", "+/−": "PLUS_MINUS" }
-
-/** The highest first, or the lowest with `up`. Players without a number are always last, and equal ones stay in order of minutes. */
-const inOrder = (players: GameSide["players"], by: string, up: boolean) => {
-  const value = (p: GameSide["players"][number]) => p.stats[SORTED_BY[by] ?? by]
-  return players.toSorted((a, b) => {
-    const x = value(a), y = value(b)
-    if (x == null || y == null) return Number(x == null) - Number(y == null)
-    return up ? x - y : y - x
-  })
-}
+/** What the columns of the box score are sorted by. Shots go by those made. */
+const SORTED_BY = ["MIN", ...COUNTS, ...SHOTS.map(([, m]) => m), "OREB", "DREB", "PF", "TS_PCT", "USG_PCT", "PLUS_MINUS"]
 
 function BoxScore({ side, other }: { side: GameSide; other: GameSide }) {
   const cells = (s: Line, plusMinus: number | null): ReactNode[] => [
@@ -108,15 +98,13 @@ function BoxScore({ side, other }: { side: GameSide; other: GameSide }) {
     <span className={(plusMinus ?? 0) > 0 ? "text-good" : (plusMinus ?? 0) < 0 ? "text-bad" : ""}>{format(plusMinus, "signed").replace(".0", "")}</span>,
   ]
   const name = side.name ?? side.team ?? ""
-  const [{ by, up }, setSort] = useState({ by: "MIN", up: false })
-  const press = (column: string) => setSort({ by: column, up: column === by && !up })
   return (
     <Panel title={name} className="mb-4">
-      <SmallTable pin sort={{ by, up, press }} label={`Box score of ${name}`} head={[["Player", ""], ["MIN", "Minutes on the court"], ...COUNTS.map((c): [string, string] => [c, titleOf("players", c)]),
+      <SmallTable pin sorted="MIN" label={`Box score of ${name}`} head={[["Player", ""], ["MIN", "Minutes on the court"], ...COUNTS.map((c): [string, string] => [c, titleOf("players", c)]),
         ...SHOTS.map(([label, , , title]): [string, string] => [label, title]), ["OREB", titleOf("players", "OREB")], ["DREB", titleOf("players", "DREB")], ["PF", "Personal fouls"],
         ["TS%", titleOf("players", "TS_PCT")], ["USG%", titleOf("players", "USG_PCT")], ["+/−", "Points the team won or lost by with the player on the court"]]}
-        rows={[...inOrder(side.players, by, up).map((p) => ({ key: p.id, cells: [<NameLink kind="players" id={p.id}>{p.name}</NameLink>, format(p.stats.MIN, "whole"), ...cells(p.stats, p.stats.PLUS_MINUS)] })),
-          ...(side.stats ? [{ key: "team", cells: [<strong className="font-extrabold">Team</strong>, "", ...cells(side.stats, side.score == null || other.score == null ? null : side.score - other.score)] }] : [])]} />
+        rows={[...side.players.map((p) => ({ key: p.id, values: [null, ...SORTED_BY.map((c) => p.stats[c])], cells: [<NameLink kind="players" id={p.id}>{p.name}</NameLink>, format(p.stats.MIN, "whole"), ...cells(p.stats, p.stats.PLUS_MINUS)] })),
+          ...(side.stats ? [{ key: "team", last: true, cells: [<strong className="font-extrabold">Team</strong>, "", ...cells(side.stats, side.score == null || other.score == null ? null : side.score - other.score)] }] : [])]} />
     </Panel>
   )
 }
