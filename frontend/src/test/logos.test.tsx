@@ -4,7 +4,7 @@ import { MemoryRouter } from "react-router"
 import { expect, it } from "vitest"
 import { TeamMark } from "../components/TeamMark"
 import { hasLogo } from "../lib/teams"
-import { side, fake, game, open, today } from "./site"
+import { side, fake, game, open, PLAYERS, today } from "./site"
 
 const TEAMS = "ATL BKN BOS CHA CHI CLE DAL DEN DET GSW HOU IND LAC LAL MEM MIA MIL MIN NOP NYK OKC ORL PHI PHX POR SAC SAS TOR UTA WAS".split(" ")
 const FOLDER = "public/logos/"
@@ -32,4 +32,19 @@ it("has the logos in the bar with the games", async () => {
   await waitFor(() => expect(screen.getAllByText("LAL").length).toBeGreaterThan(0))
   const srcs = [...document.querySelectorAll('img[src^="/logos/"]')].map((i) => i.getAttribute("src"))
   expect(srcs).toEqual(["/logos/BOS.svg", "/logos/LAL.svg"])
+})
+
+it.each([["/", "li"], ["/players", "tr"], ["/leaders", "li"]])("only has the letters of the team beside players on %s", async (path, row) => {
+  fake.replies = { "/api/players": { season: "2026-27", rows: PLAYERS.map((p) => ({ ...p, team: "BOS" })) } }
+  open(path)
+  const rows = (await screen.findAllByRole("link", { name: "Ann Čapek" })).map((a) => a.closest(row)).filter((r) => r !== null)
+  expect(rows.length).toBeGreaterThan(0)
+  for (const r of rows) expect([r.textContent?.includes("BOS"), r.querySelectorAll("img").length]).toEqual([true, 0])
+})
+
+it("keeps the logos in lists of teams", async () => {
+  fake.replies = { "/api/teams": { season: "2026-27", rows: [{ id: 1, name: "Boston Celtics", team: "BOS", W: 20, percentiles: {} }] } }
+  open("/teams")
+  const name = await screen.findAllByRole("link", { name: "Boston Celtics" })
+  expect(name.at(-1)!.closest("tr")!.querySelector("img")!.getAttribute("src")).toBe("/logos/BOS.svg")
 })

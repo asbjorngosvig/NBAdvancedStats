@@ -28,7 +28,7 @@ function TopScorer({ side }: { side: Side }) {
   if (!top.length) return <span />
   return (
     <span className="flex min-w-0 items-baseline gap-1.5 text-[14px] lg:max-[85rem]:gap-1 lg:max-[96rem]:text-[13px]">
-      <TeamMark team={side.team} className="self-center" />
+      <TeamMark letters team={side.team} className="self-center" />
       <span className="relative z-1 truncate" title={`Most points for ${side.name}: ${top.map((p) => p.name).join(", ")}`}>{top.map((p, i) => <span key={p.id}>{i > 0 && ", "}<NameLink kind="players" id={p.id}>{p.name}</NameLink></span>)}</span>
       <span className="shrink-0"><strong className="tabular-nums">{top[0].points}</strong> pts</span>
     </span>
