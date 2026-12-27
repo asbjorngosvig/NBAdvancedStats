@@ -135,7 +135,7 @@ it("shows a game on the visitor's day when the American day is another one", asy
 
 it("says when the chosen day has no games", async () => {
   open(`/games?day=${today}`)
-  expect((await screen.findByText(/^No games on/)).textContent).toContain(showDay(today, { weekday: "long", month: "long", day: "numeric" }))
+  expect((await within(screen.getByRole("main")).findByText(/^No games on/)).textContent).toContain(showDay(today, { weekday: "long", month: "long", day: "numeric" }))
   expect(screen.getAllByRole("article")).toHaveLength(1)
 })
 

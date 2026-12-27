@@ -95,7 +95,7 @@ it("filters by name without accents, and shows percentiles on request", async ()
 it("says so when the stats cannot be loaded, and can try again", async () => {
   fake.down = true
   open("/players")
-  const again = await screen.findByRole("button", { name: "Try again" })
+  const again = await within(screen.getByRole("main")).findByRole("button", { name: "Try again" })
   expect(screen.getByText("The schedule is not available right now")).toBeTruthy()
   fake.down = false
   await userEvent.click(gamesBar().getByRole("button", { name: "Try again" }))
