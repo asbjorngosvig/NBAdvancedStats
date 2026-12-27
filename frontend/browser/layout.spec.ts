@@ -9,6 +9,29 @@ const ready = async (page: Page, path: string) => {
   await expect(page.getByText("Loading…")).toHaveCount(0)
 }
 
+/** Text that is hard to read. The one exception, chosen by the owner of the site: the best numbers in light mode have the
+ *  bright orange of the Z badge, which cannot reach the usual contrast of 4.5 on white. They are bold and need 3. */
+const unreadable = async (page: Page) => {
+  const { violations } = await new AxeBuilder({ page }).withRules("color-contrast").analyze()
+  const light = await page.evaluate(() => document.documentElement.dataset.theme === "light")
+  return violations.flatMap((v) => v.nodes)
+    .filter((n) => !(light && n.html.includes("color: var(--text-z)") && n.any[0]?.data?.contrastRatio >= 3))
+    .map((n) => `${n.target} ${n.any[0]?.message ?? ""}`)
+}
+
+test("only the best numbers in light mode may have less contrast, and not less than 3", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("theme", "light"))
+  await ready(page, "/players")
+  const best = page.locator('td span[style*="--text-z"]').first()
+  await expect(best).toBeVisible()
+  expect(await unreadable(page)).toEqual([])
+  await best.evaluate((e) => e.style.setProperty("--text-z", "#f28500")) // 2.6
+  expect(await unreadable(page)).toHaveLength(1)
+  await best.evaluate((e) => e.style.removeProperty("--text-z"))
+  await page.locator('td span[style*="--text-a"]').first().evaluate((e) => { e.style.color = "#e87400" }) // the same orange
+  expect(await unreadable(page)).toHaveLength(1)
+})
+
 for (const path of PAGES) {
   test(`${path} fits every screen and is accessible`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "dark" })
@@ -21,10 +44,10 @@ for (const path of PAGES) {
     for (const theme of ["dark", "light"]) {
       await page.evaluate((t) => localStorage.setItem("theme", t), theme)
       await ready(page, path)
-      const all = new AxeBuilder({ page })
-      // Only the colours differ in light mode. A day in the bar shows "Tue 22" and is called
-      // "Tuesday, December 22, 3 games", which says more.
-      const { violations } = await (theme === "dark" ? all.disableRules("label-content-name-mismatch") : all.withRules("color-contrast")).analyze()
+      expect.soft((await unreadable(page)).slice(0, 3), theme).toEqual([])
+      if (theme === "light") continue // only the colours differ
+      // A day in the bar shows "Tue 22" and is called "Tuesday, December 22, 3 games", which says more.
+      const { violations } = await new AxeBuilder({ page }).disableRules(["label-content-name-mismatch", "color-contrast"]).analyze()
       expect.soft(violations.map((v) => `${v.id}: ${v.help} ${v.nodes.slice(0, 3)
         .map((n) => `${n.target} ${n.any[0]?.message ?? ""}`).join(" | ")}`), theme).toEqual([])
     }
@@ -43,8 +66,7 @@ test("a game being played is readable in both themes", async ({ page }) => {
     await page.evaluate((t) => localStorage.setItem("theme", t), theme)
     await ready(page, "/schedule")
     await expect(page.getByText("In progress").first()).toBeVisible()
-    const { violations } = await new AxeBuilder({ page }).withRules("color-contrast").analyze()
-    expect.soft(violations.flatMap((v) => v.nodes.slice(0, 3).map((n) => `${n.target} ${n.any[0]?.message ?? ""}`)), theme).toEqual([])
+    expect.soft((await unreadable(page)).slice(0, 3), theme).toEqual([])
   }
 })
 
