@@ -48,13 +48,19 @@ const begun = (g: Game, now: number) => {
   return (g.status === "scheduled" || g.status === "live") && since >= 0 && since < LONGEST
 }
 
-/** Shows the page again when the next of these games starts, if that is within a day. */
+/** Shows the page again when the next of these games starts. */
 function useStarts(games: Game[]) {
   const [, show] = useState(0)
   const next = Math.min(...games.filter((g) => g.status === "scheduled" && g.start).map((g) => Date.parse(g.start!)).filter((t) => t > Date.now()))
   useEffect(() => {
-    if (next - Date.now() > 24 * 3_600_000) return
-    const wait = setTimeout(() => show(next), next - Date.now() + 500)
+    if (next === Infinity) return
+    let wait: ReturnType<typeof setTimeout>
+    const look = () => {
+      const left = next - Date.now()
+      if (left <= 0) show(next)
+      else wait = setTimeout(look, Math.min(left + 500, 3_600_000)) // a timer can't be weeks long, and stops while a computer sleeps
+    }
+    look()
     return () => clearTimeout(wait)
   }, [next])
 }

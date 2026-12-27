@@ -197,9 +197,11 @@ def parse(payload: dict, result_set: str | None = None) -> Table:
 def scoreboard_time(text: str, now: datetime) -> datetime:
     """When a scoreboard was made. It is written as UTC, but is the time in New York."""
     written = datetime.fromisoformat(text[:19])
-    made = written.replace(tzinfo=ZoneInfo("America/New_York")).astimezone(UTC)
-    # In case they correct it one day.
-    return made if made <= now + timedelta(minutes=10) else min(written.replace(tzinfo=UTC), now)
+    for fold in (1, 0):  # one hour comes twice when summer time ends
+        made = written.replace(tzinfo=ZoneInfo("America/New_York"), fold=fold).astimezone(UTC)
+        if made <= now + timedelta(minutes=10):
+            return made
+    return min(written.replace(tzinfo=UTC), now)  # in case they correct it one day
 
 
 def parse_live(payload: dict, now: datetime) -> Table:

@@ -2,7 +2,7 @@ import { act, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { gameState, isPlaying } from "../components/GamesBar"
 import { showTime } from "../lib/dates"
-import { fake, game, open, PLAYED, today } from "./site"
+import { fake, game, open, PLAYED, side, today } from "./site"
 
 const hoursAgo = (n: number) => new Date(Date.now() - n * 3_600_000).toISOString()
 const AT = hoursAgo(0.1)
@@ -32,6 +32,9 @@ it("shows the score of a game being played in the bar, on the schedule and for t
   const line = within(await screen.findByRole("article"))
   expect(line.getByRole("link", { name: `T2 70 ${state} 64 T1` })).toBeTruthy()
   expect(line.getByText("64").className).toBe(line.getByText("70").className) // nobody has won yet
+  const inBar = (n: string) => bar().getByText(n)
+  expect(inBar("70").className).toBe(inBar("64").className)
+  expect(inBar("70").childElementCount).toBe(0) // no arrow
   expect(asked()).toBe(1) // for the whole page
 })
 
@@ -83,6 +86,27 @@ it("has the score and the quarters on the page of the game", async () => {
   expect(quarters).toEqual([["40", "30", "70"], ["30", "34", "64"]])
   expect(screen.queryByText("(won)")).toBeNull()
   expect(screen.getByText("The stats will be here after the game.")).toBeTruthy()
+})
+
+it("keeps a game that has just ended in the schedule of the team, but not as the next game", async () => {
+  fake.extraGames = [game(today, { id: "now", start: hoursAgo(2.6) }), game(today, { id: "next", start: new Date(Date.now() + 40 * 3_600_000).toISOString(), away: side(7) })]
+  scores(score("now", { status: "final", status_text: "Final" }))
+  open("/teams/1")
+  await waitFor(() => expect(screen.getByRole("region", { name: "Next game" }).textContent).toContain("Team 7"))
+  const rows = within(within(screen.getByRole("region", { name: "Schedule" })).getByRole("table")).getAllByRole("row").slice(1)
+  expect(rows[0].textContent).toContain("Final")
+  expect(within(rows[0]).getAllByRole("link")[0].getAttribute("href")).toBe("/games/now")
+})
+
+it("notices the start of a game on a page that was opened days before", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  fake.game = { ...PLAYED, id: "now", status: "scheduled", start: hoursAgo(-49), home: { ...PLAYED.home, score: null, periods: [], stats: null, players: [] }, away: { ...PLAYED.away, score: null, periods: [], stats: null, players: [] } }
+  scores(score("now"))
+  open("/games/now")
+  await screen.findByRole("heading", { level: 1 })
+  expect(asked()).toBe(0)
+  await act(() => vi.advanceTimersByTimeAsync(49 * 3_600_000 + 2000))
+  expect((await screen.findAllByText(/^3rd Qtr at/)).length).toBeGreaterThan(0)
 })
 
 it("shows the score for the next game of a team", async () => {

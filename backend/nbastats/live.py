@@ -2,10 +2,10 @@
 
 NBA.com makes a new version of its scoreboard about every ten minutes, so every score comes with its time.
 """
+import math
 import sqlite3
 import threading
 import time
-from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 
 from . import periods
@@ -27,52 +27,49 @@ def started(con: sqlite3.Connection, now: datetime) -> dict[str, str]:
             WHERE STATUS IN ('scheduled', 'live') AND START_UTC BETWEEN ? AND ?""", (first, last))}
 
 
-@dataclass
-class Day:
-    ask_at: float = 0.0
-    failures: int = 0
-    games: dict[str, dict] = field(default_factory=dict)
-
-
 class Scores:
     def __init__(self, source=None, clock=time.monotonic):
         # A visitor is waiting, so there is only one short try.
         self.source, self.clock = source or NbaSource(delay=0, timeout=8, attempts=1), clock
-        self.lock, self.days = threading.Lock(), {}
+        self.lock, self.ask_at, self.failures = threading.Lock(), -math.inf, 0
+        self.asked: dict[str, float] = {}  # when each day was asked for
+        self.known: dict[str, dict[str, dict]] = {}  # day -> game -> score
 
     def games(self, wanted: dict[str, str]) -> list[dict]:
         """What is known about the games in started(). Those without a score are left out."""
-        for day in sorted(set(wanted.values())):
-            self._refresh(day, [g for g, d in wanted.items() if d == day])
-        known = [self.days[day].games.get(g) for g, day in wanted.items() if day in self.days]
+        self._refresh(wanted)
+        known = [self.known.get(day, {}).get(g) for g, day in wanted.items()]
         return [g for g in known if g and g["STATUS"] != "scheduled"]
 
-    def _due(self, day: str, wanted: list[str]) -> bool:
-        known = self.days.get(day)
-        if not known:
-            return True
-        over = all(known.games.get(g, {}).get("STATUS") == "final" for g in wanted)
-        return not over and self.clock() >= known.ask_at
+    def _due(self, wanted: dict[str, str]) -> str | None:
+        """The day to ask for now. When games of two days are on, they take turns."""
+        if self.clock() < self.ask_at:
+            return None
+        days = {day for g, day in wanted.items() if self.known.get(day, {}).get(g, {}).get("STATUS") != "final"}
+        return min(days, key=lambda day: (self.asked.get(day, -math.inf), day), default=None)
 
-    def _refresh(self, day: str, wanted: list[str]):
+    def _refresh(self, wanted: dict[str, str]):
         """One visitor asks, and the others get what is known until then."""
-        if not self._due(day, wanted) or not self.lock.acquire(blocking=False):
+        if not self._due(wanted) or not self.lock.acquire(blocking=False):
             return
         try:
-            if not self._due(day, wanted):
+            day = self._due(wanted)
+            if not day:
                 return
-            for old in [d for d in self.days if date.fromisoformat(d) < date.fromisoformat(day) - timedelta(days=2)]:
-                del self.days[old]
-            known = self.days.get(day) or Day()
+            before = self.known.get(day, {})
             try:
                 table = self.source.scoreboard(date.fromisoformat(day))
                 games = {g["GAME_ID"]: g for g in (dict(zip(table.columns, r, strict=True)) for r in table.rows)}
                 newer = {i: g for i, g in games.items()
-                         if i not in known.games or g["UPDATED_AT"] >= known.games[i]["UPDATED_AT"]}
-                self.days[day] = Day(self.clock() + WAIT, 0, known.games | newer)
+                         if i not in before or g["UPDATED_AT"] >= before[i]["UPDATED_AT"]}
+                recent = {d: known for d, known in self.known.items() if d in wanted.values()}
+                self.known, self.failures = recent | {day: before | newer}, 0
+                wait = WAIT
             except SourceError as error:
                 print(f"Scores of {day}: {error}", flush=True)
-                wait = min(WAIT * 2 ** known.failures, LONGEST_WAIT)
-                self.days[day] = Day(self.clock() + wait, min(known.failures + 1, 10), known.games)
+                wait = min(WAIT * 2 ** self.failures, LONGEST_WAIT)
+                self.failures = min(self.failures + 1, 10)
+            self.asked = {d: at for d, at in self.asked.items() if d in wanted.values()} | {day: self.clock()}
+            self.ask_at = self.clock() + wait
         finally:
             self.lock.release()

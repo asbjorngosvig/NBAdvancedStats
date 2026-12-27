@@ -64,6 +64,8 @@ def test_scoreboard_is_read_with_the_time_in_new_york():
 @pytest.mark.parametrize("made, now, expected", [
     ("2027-06-10T21:00:00Z", datetime(2027, 6, 11, 1, 5, tzinfo=UTC), "2027-06-11T01:00:00Z"),  # summer time
     ("2026-12-27T21:20:00Z", datetime(2026, 12, 27, 21, 22, tzinfo=UTC), "2026-12-27T21:20:00Z"),  # really UTC
+    ("2026-11-01T01:30:00Z", datetime(2026, 11, 1, 5, 35, tzinfo=UTC), "2026-11-01T05:30:00Z"),  # first 1:30 AM
+    ("2026-11-01T01:30:00Z", datetime(2026, 11, 1, 6, 35, tzinfo=UTC), "2026-11-01T06:30:00Z"),  # and the second
 ])
 def test_scoreboard_time_in_summer_and_if_it_is_corrected(made, now, expected):
     assert parse_live(answer(played(), made=made), now).rows[0][-1] == expected
@@ -117,10 +119,17 @@ def test_nothing_is_asked_without_games_or_when_all_are_over(clock):
     assert len(source.asked) == 2
 
 
-def test_games_of_two_days(clock):
-    source = Source(row("a"))
-    assert len(live.Scores(source, clock).games({"a": "2026-12-27", "b": "2026-12-28"})) == 1
-    assert source.asked == [date(2026, 12, 27), date(2026, 12, 28)]
+def test_games_of_two_days_take_turns(clock):
+    """Also when one of them never gets a score, such as a postponed game."""
+    source, first, second = Source(row("a")), date(2026, 12, 27), date(2026, 12, 28)
+    scores, wanted = live.Scores(source, clock), {"never": "2026-12-27", "a": "2026-12-28"}
+    seen = []
+    for _ in range(4):
+        scores.games(wanted)
+        seen.append([g["GAME_ID"] for g in scores.games(wanted)])
+        clock.now += live.WAIT
+    assert source.asked == [first, second, first, second]  # one a minute for everybody together
+    assert seen == [[], ["a"], ["a"], ["a"]]
 
 
 def test_a_failure_keeps_the_last_score_and_waits_longer_every_time(clock):
@@ -142,7 +151,7 @@ def test_a_failure_keeps_the_last_score_and_waits_longer_every_time(clock):
     assert scores.games(wanted)[0]["HOME_SCORE"] == 70
     clock.now += live.WAIT
     scores.games(wanted)
-    assert scores.days["2026-12-27"].failures == 0
+    assert scores.failures == 0
 
 
 def test_nothing_is_known_when_the_first_request_fails(clock):

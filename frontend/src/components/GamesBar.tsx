@@ -32,7 +32,7 @@ function GameBox({ game }: { game: Game }) {
     <span className="flex items-center gap-2 tabular-nums">
       <TeamMark now team={side.team} id={side.id} />
       {side.score == null ? <span className="ml-auto text-[13px] text-soft">{side.wins == null ? "" : `${side.wins}-${side.losses}`}</span>
-        : <span className={`relative ml-auto text-[15px] leading-none ${won(side, other) ? "font-bold" : playing ? "" : "text-soft"}`}>{side.score}
+        : <span className={`relative ml-auto text-[15px] leading-none ${playing ? "" : won(side, other) ? "font-bold" : "text-soft"}`}>{side.score}
           {!playing && won(side, other) && <span aria-hidden className="absolute top-1/2 -right-3 -translate-y-1/2 border-y-[5px] border-r-[6px] border-y-transparent border-r-accent" />}
         </span>}
     </span>
