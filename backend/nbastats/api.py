@@ -20,7 +20,7 @@ from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
-from . import awards, calculate, career, db, game, injuries, nicknames, periods, rating
+from . import awards, calculate, career, db, depth, game, injuries, nicknames, periods, rating, starters
 from .calc import recent
 from .datasets import SCHEDULE, WHOLE_SEASON, build_catalog
 
@@ -888,6 +888,11 @@ def same_name(name: str) -> str:
 def injured(season: CurrentSeason, id: Id):
     """Injured and ill players in the team's latest injury report, those who are surely out first.
     `updated` is the time of the report, or null when there is none."""
+    updated, rows = hurt(season, id)
+    return season.answer(updated=updated, rows=rows)
+
+
+def hurt(season: Season, id: int) -> tuple[str | None, list[dict]]:
     updated, listed = injuries.of_team(season.con, season.season, id)
     minutes = {p["PLAYER_ID"]: p["MIN"] for p in season.whole.table("calc_player")}
     names = {}
@@ -897,16 +902,45 @@ def injured(season: CurrentSeason, id: Id):
              "status": p["STATUS"], "injury": p["REASON"] or None}
             for p in listed if p["KIND"] == "Injury/Illness" and p["STATUS"] in UNAVAILABLE]
     rows.sort(key=lambda p: (UNAVAILABLE.index(p["status"]), -(minutes.get(p["id"]) or 0), p["name"]))
-    return season.answer(updated=updated, rows=rows)
+    return updated, rows
+
+
+@app.get("/api/teams/{id}/depth")
+def depth_chart(season: CurrentSeason, id: Id):
+    """The players of a team at each position, the starter first. `starts` and `minutes` are from the last ten games
+    that the player played for the team, and `status` is from the injury report."""
+    listed = {p["PERSON_ID"]: p for p in season.whole.rows("players", "AND TEAM_ID = ?", (id,))}
+    played = [g for g in season.whole.rows("player_games", "AND TEAM_ID = ? ORDER BY GAME_DATE DESC, GAME_ID DESC",
+                                           (id,)) if g["PLAYER_ID"] in listed]
+    guesses = {p["PLAYER_ID"]: p["BPM_POSITION"] for p in season.whole.table("calc_player")}
+    status = {p["id"]: p["status"] for p in hurt(season, id)[1]}
+    places = depth.chart(depth.roles(played, starters.positions(season.con, season.season, id), guesses))
+    return season.answer(rows=[] if not played else [
+        {"position": position, "players": [
+            {"id": p["id"], "name": full_name(listed[p["id"]]), "games": p["games"], "starts": p["starts"],
+             "minutes": round(p["minutes"], 1), "status": status.get(p["id"])} for p in players]}
+        for position, players in zip(starters.POSITIONS, places, strict=True)])
 
 
 @app.get("/api/teams/{id}/lineups")
 def lineups(season: CurrentSeason, id: Id, min_minutes: Annotated[int, Query(ge=0, le=5000)] = 0,
             limit: Annotated[int, Query(ge=1, le=500)] = 50):
-    """Five-man lineups, most used first. MIN is the season total."""
+    """Five-man lineups, most used first. MIN is the season total, and PLAYERS go from guard to center."""
+    at = defaultdict(list)
+    for (_, player), position in starters.positions(season.con, season.season, id).items():
+        at[player].append(position)
+    guesses = {p["PLAYER_ID"]: p["BPM_POSITION"] for p in season.whole.table("calc_player")}
+
+    def five(r):
+        ids, names = [int(p) for p in r["GROUP_ID"].split("-") if p], r["GROUP_NAME"].split(" - ")
+        if len(ids) != len(names):
+            ids = [None] * len(names)  # not known who is who
+        players = [{"id": i, "name": n} for i, n in zip(ids, names, strict=True)]
+        return sorted(players, key=lambda p: depth.place(at[p["id"]], guesses.get(p["id"])))
+
     advanced = {r["GROUP_ID"]: r for r in season.rows("lineups_advanced", "AND TEAM_ID = ?", (id,))}
     rows = [{**r, **{c: v for c, v in advanced.get(r["GROUP_ID"], {}).items() if c not in r},
-             "PLAYER_IDS": [int(p) for p in r["GROUP_ID"].split("-") if p]}
+             "PLAYERS": five(r)}
             for r in season.rows("lineups_base", "AND TEAM_ID = ?", (id,)) if (r["MIN"] or 0) >= min_minutes]
     rows.sort(key=lambda r: r["MIN"] or 0, reverse=True)
     return season.answer(total=len(rows), rows=rows[:limit])

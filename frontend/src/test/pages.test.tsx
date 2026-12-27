@@ -129,7 +129,7 @@ it("shows a team", async () => {
   open("/teams/1")
   await screen.findByRole("heading", { name: "Team 1" })
   expect(screen.getByText("2nd in the East")).toBeTruthy()
-  expect((await screen.findByRole("link", { name: "B. Berg" })).parentElement!.textContent).toBe("A. Čapek, B. Berg")
+  expect((await screen.findByRole("link", { name: "B. Berg" })).parentElement!.textContent).toBe("A. ČapekB. Berg")
   expect(await screen.findByRole("region", { name: "Schedule" })).toBeTruthy()
   expect(await screen.findByRole("region", { name: "Roster" })).toBeTruthy()
 })

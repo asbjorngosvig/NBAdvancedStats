@@ -116,7 +116,9 @@ function answer(url: string): unknown {
       MID_RANGE_FGM: stat(5, 50), MID_RANGE_FGA: stat(20, 50), MID_RANGE_FG_PCT: stat(0.25, 10) } }
     case "/api/teams/1/injuries": return { updated: "2026-12-23T17:30:00Z", rows: [{ id: 11, name: "Ann Čapek", position: "G", status: "Out", injury: "Left Knee Surgery" },
       { id: null, name: "New Man", position: null, status: "Questionable", injury: null }] }
-    case "/api/teams/1/lineups": return { rows: [{ GROUP_ID: "-11-12-", GROUP_NAME: "A. Čapek - B. Berg", MIN: 44, OFF_RATING: 110, DEF_RATING: 100, NET_RATING: 10 }] }
+    case "/api/teams/1/depth": return { rows: [{ position: "PG", players: [{ id: 11, name: "Ann Čapek", starts: 9, games: 10, status: "Out" }, { id: 12, name: "Bo Berg", starts: 1, games: 10, status: null }] },
+      { position: "SG", players: [{ id: 13, name: "Cy Dahl", starts: 8, games: 10, status: null }] }] }
+    case "/api/teams/1/lineups": return { rows: [{ GROUP_ID: "-11-12-", PLAYERS: [{ id: 11, name: "A. Čapek" }, { id: 12, name: "B. Berg" }], MIN: 44, OFF_RATING: 110, DEF_RATING: 100, NET_RATING: 10 }] }
   }
   return undefined
 }

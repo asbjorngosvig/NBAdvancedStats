@@ -42,7 +42,7 @@ export function SmallTable({ label, head, rows, tall = false, pin = false, left 
           {ordered.map((r) => (
             <tr key={r.key} className="group/row relative hover:bg-raised">
               {r.cells.map((cell, i) => i === 0
-                ? <th key={i} scope="row" className={`border-b border-row px-2 py-1.5 text-left font-medium whitespace-normal max-sm:px-[3px] ${pin ? "sticky left-0 z-2 bg-surface group-hover/row:bg-raised max-sm:min-w-[104px]" : ""}`}>{cell}</th>
+                ? <th key={i} scope="row" className={`border-b border-row px-2 py-1.5 text-left font-medium whitespace-normal max-sm:px-[3px] ${pin ? `sticky left-0 z-2 bg-surface group-hover/row:bg-raised ${left ? "" : "max-sm:min-w-[104px]"}` : ""}`}>{cell}</th>
                 : <td key={i} className={`border-b border-row px-2 py-1.5 max-sm:px-[3px] ${left ? "text-left" : "text-right"}`}>{cell}</td>)}
             </tr>
           ))}
