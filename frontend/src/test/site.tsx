@@ -114,6 +114,8 @@ function answer(url: string): unknown {
     case "/api/players/11/stats/shot_zones": case "/api/teams/1/stats/shot_zones": return { stats: {
       RESTRICTED_AREA_FGM: stat(30, 50), RESTRICTED_AREA_FGA: stat(60, 50), RESTRICTED_AREA_FG_PCT: stat(0.5, 50),
       MID_RANGE_FGM: stat(5, 50), MID_RANGE_FGA: stat(20, 50), MID_RANGE_FG_PCT: stat(0.25, 10) } }
+    case "/api/teams/1/injuries": return { updated: "2026-12-23T17:30:00Z", rows: [{ id: 11, name: "Ann Čapek", position: "G", status: "Out", injury: "Left Knee Surgery" },
+      { id: null, name: "New Man", position: null, status: "Questionable", injury: null }] }
     case "/api/teams/1/lineups": return { rows: [{ GROUP_ID: "-11-12-", GROUP_NAME: "A. Čapek - B. Berg", MIN: 44, OFF_RATING: 110, DEF_RATING: 100, NET_RATING: 10 }] }
   }
   return undefined

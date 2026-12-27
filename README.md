@@ -95,6 +95,10 @@ refreshed, so the job is safe to run often and continues where it stopped.
 | `--only shot_zones` | Only datasets whose name contains this text |
 | `--db path\to\file.sqlite` | Use another database file |
 
+The job also reads the NBA's public injury report, a PDF that comes every 15 minutes. It has the teams that play today or
+tomorrow, so each team keeps its last list until there is a newer one. A team in a game that is not on the report itself has nobody injured. The first run also reads the last report of each of the
+seven days before. `--only injuries` gets nothing else. If a report can't be read, the old lists stay and say from which day they are.
+
 The job then calculates season stats from the game logs, which takes a few seconds. If that
 fails, the download is kept, the previous calculated stats stay, and the next run tries again.
 To calculate without downloading:
@@ -153,6 +157,7 @@ http://localhost:8000/api/docs shows every option and lets you try it out.
 | `/api/players/{id}/stats/{group}` | Another group, such as `shot_zones` or `track_drives`. Also for teams |
 | `/api/players/{id}/games`, `/play-types`, `/on-off` | Game log, play types and on/off, the last two with the place in the league. Also for teams |
 | `/api/players/{id}/shot-defense` | How opponents shoot against a player |
+| `/api/teams/{id}/injuries` | Injured players, their status and injury, and when the list is from |
 | `/api/teams/{id}/lineups` | Five-man lineups |
 
 To put another database in place, such as a backup, first stop the API and all jobs. Then delete
@@ -229,7 +234,7 @@ to the API and answer every other unknown address with `index.html`.
 |---|---|
 | `/` | Search, the five best players in overall, offensive and defensive rating, points, assists and rebounds, the best teams, and the top of the standings |
 | `/players`, `/teams` | Tables divided into categories, with tiers from S+ to F. The address holds the category, sorting and filters, so a view can be shared. Players can be filtered by position, conference, team and age |
-| `/players/{id}`, `/teams/{id}` | This season and the career of a player. Percentiles, games, shot zones, play types, on/off, and for teams lineups and players |
+| `/players/{id}`, `/teams/{id}` | This season and the career of a player. Percentiles, games, shot zones, play types, on/off, and for teams lineups, players and injuries |
 | `/leaders/players`, `/leaders/teams` | The five best in twelve stats, and in every stat of a category |
 | `/compare/players?ids=1,2`, `/compare/teams?ids=1,2` | Up to four side by side, two of them with the stats between them, and with the best number in each row marked. Players with too few minutes also get bars |
 | `/glossary` | Every stat in plain words |
@@ -247,7 +252,7 @@ places in a tier. The colours of single stats use the same limits on the percent
 3%, S the top 10% and so on.
 
 Player and team pages show the last five results, and the next game of the team with the day, time and channel, but not
-when an earlier season is chosen. Team pages also have a bar that scrolls to the stats, schedule, roster and game log. The schedule has two weeks and a button for more. The page of a game compares the leaders of both teams in points, assists, rebounds and stocks, and has the last five games between them. Every list with stats of players, games, lineups, plays or shots can be
+when an earlier season is chosen. Team pages also have a bar that scrolls to the stats, schedule, injuries, roster and game log. The schedule has two weeks and a button for more. The page of a game compares the leaders of both teams in points, assists, rebounds and stocks, and has the last five games between them. Every list with stats of players, games, lineups, plays or shots can be
 sorted by pressing the name of a stat: in tables, box scores, and on player and team pages.
 
 #### Logos of teams

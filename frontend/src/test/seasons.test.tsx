@@ -110,12 +110,12 @@ it("shows a team for the last ten games and for an earlier season", async () => 
   expect(screen.getByText("8-2")).toBeTruthy()
   const recent = await screen.findByRole("region", { name: "Recent games" })
   expect(within(recent).getAllByRole("link").map((l) => l.getAttribute("href"))).toContain("/games/2") // a game has its own season
-  expect(bar()).toEqual(["Stats", "Schedule", "Roster", "Game log"])
+  expect(bar()).toEqual(["Stats", "Schedule", "Injuries", "Roster", "Game log"])
   expect(screen.queryByRole("region", { name: "Lineups" })).toBeNull()
   await userEvent.selectOptions(await choice(), "2025-26")
   await waitFor(() => expect(bar()).toEqual(["Stats", "Roster"]))
   expect(await screen.findByRole("link", { name: "Old Timer" })).toBeTruthy()
-  for (const name of ["Schedule", "Next game", "Recent games", "Game log"]) expect(screen.queryByRole("region", { name })).toBeNull()
+  for (const name of ["Schedule", "Injuries", "Next game", "Recent games", "Game log"]) expect(screen.queryByRole("region", { name })).toBeNull()
   expect(asked().filter((u) => !/last_10=true|season=2025-26/.test(u))).toEqual([])
 })
 

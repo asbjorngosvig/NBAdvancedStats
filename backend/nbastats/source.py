@@ -1,13 +1,16 @@
 """NBA.com access through nba_api. The rest of the app only sees Table objects,
 so another provider can replace this module."""
 import inspect
+import io
 import re
 import time
 from contextlib import suppress
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 
+import requests
 from nba_api.stats import endpoints
+from pypdf import PdfReader
 
 
 @dataclass
@@ -81,6 +84,80 @@ def parse_scoreboard(payload: dict) -> Table:
     return Table(["GAME_ID", "TEAM_ID", "PERIOD", "PTS"], rows)
 
 
+INJURY_REPORT = "https://ak-static.cms.nba.com/referee/injury/Injury-Report_{:%Y-%m-%d_%I_%M%p}.pdf"
+INJURY_COLUMNS = {"Date": "date", "Time": "time", "Matchup": "matchup", "Team": "team", "Player": "player",
+                  "Current": "status", "Reason": "reason"}
+
+
+def pdf_words(content: bytes) -> list[list[tuple[float, float, str]]]:
+    """The words of every page in reading order, with their distance from the left and the bottom."""
+    pages = []
+    for page in PdfReader(io.BytesIO(content)).pages:
+        words = []
+
+        def visit(text, matrix, position, font, size, words=words):
+            if text.strip():
+                words.append((position[4] * matrix[0] + matrix[4], position[5] * matrix[3] + matrix[5], text.strip()))
+        page.extract_text(visitor_text=visit)
+        pages.append(words)
+    return pages
+
+
+def joined(words: list[str]) -> str:
+    """'Gilgeous- Alexander' and 'ACL/ MCL' are one word that was divided."""
+    return re.sub(r"(?<=\w)([-/]) (?=\w)", r"\1", " ".join(words))
+
+
+def parse_injury_report(pages: list[list[tuple[float, float, str]]]) -> Table:
+    """One row per player. A team that has not sent in its list yet has one row without a player, and with a reason.
+    A game where a team is missing, because nobody on it is injured, has at least one row, also without any teams.
+    A cell has several words and lines, and a list can go on on the next page."""
+    head_y = next((y for x, y, word in pages[0] if word == "Matchup"), None) if pages else None
+    head = [(x, word) for x, y, word in pages[0] if y == head_y] if head_y is not None else []
+    starts = {}
+    for i, (x, word) in enumerate(head):  # "Game Date" and "Game Time" begin at "Game"
+        if word in INJURY_COLUMNS:
+            starts[INJURY_COLUMNS[word]] = head[i - 1][0] if word in ("Date", "Time") else x
+    if len(starts) != len(INJURY_COLUMNS):
+        raise SourceError("the injury report does not have the usual columns")
+    rows, day, team, player = [], None, None, None
+    matchup, games = None, []
+    before, before_y = None, 0.0
+    for number, page in enumerate(pages):
+        outside = {y for _, y, word in page if word in ("Report:", "Page")} | ({head_y} if number == 0 else set())
+        for x, y, word in page:
+            if y in outside:
+                continue
+            column = max((c for c in starts if starts[c] <= x + 3), key=starts.get, default="date")
+            if column == "date":
+                day = datetime.strptime(word, "%m/%d/%Y").date().isoformat()
+            elif column == "matchup":
+                matchup = word
+                games.append((day, matchup))
+            elif column == "team":
+                if before != "team" or abs(y - before_y) > 18:  # farther than to the next line of the same cell
+                    team, player = {"game": (day, matchup), "name": [], "note": [], "players": []}, None
+                    rows.append(team)
+                team["name"].append(word)
+            elif column in ("player", "status", "reason"):
+                if column == "player" and before != "player":
+                    player = {"player": [], "status": [], "reason": []}
+                    team["players"].append(player)
+                (player[column] if player else team["note"]).append(word)
+            before, before_y = column, y
+    found = []
+    for t in rows:
+        about = [*t["game"], joined(t["name"])]
+        for p in t["players"]:
+            last, _, first = joined(p["player"]).partition(", ")
+            kind, _, reason = joined(p["reason"]).partition(" - ")
+            found.append([*about, f"{first} {last}".strip(), joined(p["status"]), kind, reason])
+        if not t["players"]:
+            found.append([*about, None, None, None, joined(t["note"]) or None])
+    found += [[*game, None, None, None, None, None] for game in games if game not in [t["game"] for t in rows]]
+    return Table(["GAME_DATE", "MATCHUP", "TEAM_NAME", "PLAYER_NAME", "STATUS", "KIND", "REASON"], found)
+
+
 def parse(payload: dict, result_set: str | None = None) -> Table:
     if "scoreboard" in payload:
         return parse_scoreboard(payload)
@@ -130,5 +207,21 @@ class NbaSource:
                 self._cache = (key, payload)
                 return table
             except Exception as e:  # network errors, HTML error pages, malformed JSON
+                error = e
+        raise SourceError(f"{type(error).__name__}: {error}")
+
+    def injury_report(self, at: datetime) -> Table | None:
+        """The report of a time in New York, which is a quarter of an hour. None if there isn't one."""
+        error = None
+        for attempt in range(self.attempts):
+            time.sleep(self.delay if attempt == 0 else 10 * attempt)
+            try:
+                answer = requests.get(INJURY_REPORT.format(at), timeout=self.timeout,
+                                      headers={"User-Agent": "Mozilla/5.0"})
+                if answer.status_code in (403, 404):  # the files are in a store that answers 403 for unknown names
+                    return None
+                answer.raise_for_status()
+                return parse_injury_report(pdf_words(answer.content))
+            except Exception as e:  # network errors, or a file that is not a report
                 error = e
         raise SourceError(f"{type(error).__name__}: {error}")
