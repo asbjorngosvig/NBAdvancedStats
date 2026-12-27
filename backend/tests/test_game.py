@@ -42,7 +42,7 @@ def test_player_stats():
 
 
 def test_usage_is_never_more_than_everything():
-    assert game.player_stats(box(MIN=1, PLUS_MINUS=0, FGA=4), OWN)["USG_PCT"] == 100  # 4 plays, the team had 2.4 in a minute
+    assert game.player_stats(box(MIN=1, PLUS_MINUS=0, FGA=4), OWN)["USG_PCT"] == 100  # the team had 2.4 plays
 
 
 def test_nobody_gets_a_number_that_does_not_exist():
