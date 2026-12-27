@@ -157,7 +157,7 @@ http://localhost:8000/api/docs shows every option and lets you try it out.
 | `/api/schedule` | Upcoming and played games, by date, team or status, with the top scorers of finished games |
 | `/api/games/{id}` | One game: points per quarter, records, team stats and everyone who played |
 | `/api/standings` | Both conferences |
-| `/api/search?q=jokic` | Teams and players by name, accents optional |
+| `/api/search?q=jokic` | Teams and players by name, accents optional, the highest rated first |
 | `/api/teams`, `/api/players` | Everyone with their stats. Can be sorted and filtered, for tables and leaderboards, with `percentiles=true` for the percentile of every stat, `award_eligible_only=true` for players on pace for season awards, and `conference`, `min_age` and `max_age` for this season |
 | `/api/compare/players?ids=1,2` | Two to ten players, or `teams`, side by side |
 | `/api/teams/{id}`, `/api/players/{id}` | Details and calculated stats, and for players the career until this season and `seasons`, those with stats. A player who did not play in the season has empty `stats` |
