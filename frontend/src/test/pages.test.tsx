@@ -366,7 +366,7 @@ it.each(["/teams/1", "/players/11"])("gives the numbers on %s the whole width wh
   open(page)
   await screen.findByRole("region", { name: "Game log" })
   expect(screen.queryByRole("region", { name: "Recent games" })).toBeNull()
-  expect(document.querySelector('[class*="grid-cols-[232px"]')).toBeNull()
+  expect(document.querySelector('[class*="232px"]')).toBeNull()
 })
 
 it("shows more of the schedule with a button, skips days without games, and stops at the last game", async () => {
