@@ -60,7 +60,6 @@ export function LeadersPage({ kind }: { kind: Kind }) {
   return (
     <>
       <PageHead title="Leaders"
-        text={kind === "players" ? "Players need 10 minutes per team game, and enough made shots to lead a percentage." : "The five best teams in twelve stats."}
         tabs={<nav aria-label="Leaders of" className="flex gap-6">
           <Link to="/leaders/players" className="tab" aria-current={kind === "players" ? "page" : undefined}>Players</Link>
           <Link to="/leaders/teams" className="tab" aria-current={kind === "teams" ? "page" : undefined}>Teams</Link>

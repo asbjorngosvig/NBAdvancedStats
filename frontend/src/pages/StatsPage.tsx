@@ -5,10 +5,9 @@ import { Failed, Loading, PageHead, usePageTitle } from "../components/Page"
 import { join, StatsTable } from "../components/StatsTable"
 import { NameLink } from "../components/Names"
 import { TeamMark } from "../components/TeamMark"
-import { TierLegend } from "../components/Tier"
-import { useApi, useApiAll, type Kind, type Season, type Table } from "../lib/api"
+import { ReadMore } from "../components/Tier"
+import { useApi, useApiAll, type Kind, type Table } from "../lib/api"
 import { useAddress } from "../lib/address"
-import { showMoment } from "../lib/dates"
 import { RATING } from "../lib/tiers"
 import { format, unit } from "../lib/format"
 import { CATEGORIES, columnsOf, formatOf, groupsNeeded, MODES, MODES_FOR, statName, type Mode } from "../lib/stats"
@@ -46,8 +45,6 @@ export function StatsPage({ kind }: { kind: Kind }) {
       return `/${kind}?group=${group}&columns=${names.join(",")}&${filters}`
     }))
   const teams = useApi<Table>(isPlayers ? "/teams?columns=W" : null)
-  const status = useApi<{ seasons: Season[] }>("/status")
-  const season = status.data?.seasons.find((s) => s.season === data?.[0].season && s.season_type === data[0].season_type)
 
   const all = useMemo(() => (data ? join(data[0].rows, data.slice(1).map((t) => t.rows)) : []), [data])
   const exact = useMemo(() => {
@@ -78,7 +75,6 @@ export function StatsPage({ kind }: { kind: Kind }) {
   return (
     <>
       <PageHead title={isPlayers ? "Player stats" : "Team stats"}
-        text={season && `${season.season} ${season.season_type.toLowerCase()} ${season.games ? `after ${season.games} games` : "is being refreshed"}. Updated ${showMoment(season.updated_at)}.`}
         feature={first && (
           <div title={sorted.title} className="relative text-right">
             <span className="caps block">{sorted.plain ? (sorting[0].desc ? "Highest" : "Lowest") : sorting[0].desc === !sorted.low ? "Best in" : "Last in"} {sorted.label}</span>
@@ -125,7 +121,7 @@ export function StatsPage({ kind }: { kind: Kind }) {
               hidden={isPlayers ? [...(everyone ? [] : ["Regulars only"]), ...(awards ? ["Award eligible only"] : [])] : []}
               onSort={([s]) => set({ sort: s.id, order: s.desc ? "desc" : "asc" })} />
           </div>}
-        <div className="border-t border-line px-4 py-3"><TierLegend of="numbers" /></div>
+        <div className="border-t border-line px-4 py-3"><ReadMore /></div>
       </div>
     </>
   )

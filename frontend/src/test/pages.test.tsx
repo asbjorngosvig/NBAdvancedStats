@@ -2,7 +2,7 @@ import { teamName } from "../lib/teams"
 import { fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { expect, it } from "vitest"
-import { addDays } from "../lib/dates"
+import { addDays, showDay } from "../lib/dates"
 import { fake, address, game, open, cells, side, today } from "./site"
 
 it("shows the best in several parts of the game on the front page, and the standings", async () => {
@@ -350,4 +350,19 @@ it("shows the last games of a team in short, with the winner's points first", as
   const lines = within(await screen.findByRole("region", { name: "Recent games" })).getAllByRole("listitem")
   expect(lines.map((l) => [...l.children].map((c) => c.textContent).join(" "))).toEqual(["vs T2 W 31-19", "@ T3 L 18-10"])
   await waitFor(() => expect(within(lines[0]).getByRole("link", { name: "T2" }).getAttribute("href")).toBe("/teams/2"))
+})
+
+it("shows more of the schedule with a button, skips days without games, and stops at the last game", async () => {
+  fake.extraGames = [game(addDays(today, 20), { id: "a" }), game(addDays(today, 27), { id: "b" })]
+  open(`/schedule?day=${today}`)
+  const day = (n: number) => screen.queryByRole("heading", { level: 2, name: new RegExp(showDay(addDays(today, n), { weekday: "long", month: "long", day: "numeric" })) })
+  const button = await screen.findByRole("button", { name: "Show more games" })
+  await waitFor(() => expect(day(2)).toBeTruthy())
+  expect([day(20), day(27)]).toEqual([null, null])
+  await userEvent.click(button)
+  await waitFor(() => expect(day(20)).toBeTruthy())
+  expect([!!day(2), day(27)]).toEqual([true, null]) // what was there stays
+  await userEvent.click(button)
+  await waitFor(() => expect(day(27)).toBeTruthy())
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Show more games" })).toBeNull())
 })

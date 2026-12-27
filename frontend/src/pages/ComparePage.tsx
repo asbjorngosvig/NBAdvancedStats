@@ -4,7 +4,7 @@ import { Failed, Loading, PageHead, usePageTitle } from "../components/Page"
 import { Search } from "../components/Search"
 import { NameLink } from "../components/Names"
 import { TeamMark } from "../components/TeamMark"
-import { TierBadge, TierLegend } from "../components/Tier"
+import { ReadMore, TierBadge } from "../components/Tier"
 import { useApiEach, type Kind, type Player, type Stats, type Team } from "../lib/api"
 import { format, unit } from "../lib/format"
 import { perGame, PLAYED, PROFILE } from "../lib/profile"
@@ -48,7 +48,7 @@ export function ComparePage({ kind }: { kind: Kind }) {
 
   return (
     <>
-      <PageHead title="Compare" text={<>Put up to {MOST} {one}s side by side.<span className="max-sm:hidden"> Bars show the percentile in the league.</span></>}
+      <PageHead title="Compare"
         tabs={<nav aria-label="Compare" className="flex gap-6">
           <Link to="/compare/players" className="tab" aria-current={kind === "players" ? "page" : undefined}>Players</Link>
           <Link to="/compare/teams" className="tab" aria-current={kind === "teams" ? "page" : undefined}>Teams</Link>
@@ -115,7 +115,7 @@ export function ComparePage({ kind }: { kind: Kind }) {
                 </Fragment>
               ))}
             </div>
-            <div className="mt-4 border-t border-line px-4 py-3"><TierLegend /></div>
+            <div className="mt-4 border-t border-line px-4 py-3"><ReadMore /></div>
           </section>
         )}
     </>

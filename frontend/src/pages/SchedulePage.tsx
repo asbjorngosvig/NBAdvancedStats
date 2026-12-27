@@ -1,6 +1,7 @@
+import { useState } from "react"
 import { Navigate, useLocation, useSearchParams } from "react-router"
 import { gameState, won } from "../components/GamesBar"
-import { Failed, Loading, Page } from "../components/Page"
+import { Failed, isMissing, Loading, Page } from "../components/Page"
 import { NameLink } from "../components/Names"
 import { TeamMark } from "../components/TeamMark"
 import type { Game, Side } from "../lib/api"
@@ -60,25 +61,49 @@ function GameLine({ game }: { game: Game }) {
 /** The page used to be called Games. */
 export const OldGamesAddress = () => <Navigate replace to={`/schedule${useLocation().search}`} />
 
-export function SchedulePage() {
-  const [params] = useSearchParams()
-  const inAddress = params.get("day")
-  const day = isDay(inAddress) ? inAddress : visitorDay()
-  const { games: week, error, retry } = useSchedule(day, addDays(day, 6))
-  const days = Map.groupBy(week ?? [], (g) => g.date)
+/** The games of seven days, by day. Only the first week says so when there are none. */
+function Week({ start, first }: { start: string; first: boolean }) {
+  const { games: week, error, retry } = useSchedule(start, addDays(start, 6))
+  if (error) return <Failed error={error} retry={retry} missing="The schedule is not available yet." />
+  if (!week) return <Loading />
+  const days = Map.groupBy(week, (g) => g.date)
   return (
-    <Page title="Schedule" text="A week of games from the day chosen above, in your own time zone.">
-      {error ? <Failed error={error} retry={retry} missing="The schedule is not available yet." /> : !week ? <Loading /> : <>
-        {!days.size ? <p className="py-12 text-center text-soft">No games this week.</p>
-          : !days.has(day) && <p className="mb-6 text-soft">No games on {showDay(day, { weekday: "long", month: "long", day: "numeric" })}.</p>}
-        {[...days].map(([d, games]) => (
-          <section key={d} className="mb-7">
-            <h2 className="mb-2.5">{d === visitorDay() ? "Today, " : ""}{showDay(d, { weekday: "long", month: "long", day: "numeric" })}
-              <span className="ml-2 font-normal text-soft">{games.length} {games.length === 1 ? "game" : "games"}</span></h2>
-            <div className="panel overflow-hidden">{games.map((g) => <GameLine key={g.id} game={g} />)}</div>
-          </section>
-        ))}
-      </>}
-    </Page>
+    <>
+      {first && (!days.size ? <p className="py-12 text-center text-soft">No games this week.</p>
+        : !days.has(start) && <p className="mb-6 text-soft">No games on {showDay(start, { weekday: "long", month: "long", day: "numeric" })}.</p>)}
+      {[...days].map(([d, games]) => (
+        <section key={d} className="mb-7">
+          <h2 className="mb-2.5">{d === visitorDay() ? "Today, " : ""}{showDay(d, { weekday: "long", month: "long", day: "numeric" })}
+            <span className="ml-2 font-normal text-soft">{games.length} {games.length === 1 ? "game" : "games"}</span></h2>
+          <div className="panel overflow-hidden">{games.map((g) => <GameLine key={g.id} game={g} />)}</div>
+        </section>
+      ))}
+    </>
   )
+}
+
+/** A week of games, and a button for the next one, which starts on the next day with a game. So breaks are skipped. */
+function Weeks({ day }: { day: string }) {
+  const [starts, setStarts] = useState([day])
+  const [wanted, setWanted] = useState(1)
+  const after = addDays(starts[starts.length - 1], 7)
+  const { games: later, error, retry } = useSchedule(after, addDays(after, 300), "limit=60") // more than there are in two days
+  const more = later ? later.length > 0 : error ? !isMissing(error) : starts.length > 1 // stays while the next ones are loaded
+  // A click while the next games are being loaded counts when they arrive.
+  if (later?.length && starts.length < wanted) setStarts([...starts, later[0].date])
+  return (
+    <>
+      {starts.map((start) => <Week key={start} start={start} first={start === day} />)}
+      {more && (
+        <button className="mx-auto mb-4 flex h-10 items-center rounded-full bg-accent px-6 font-bold text-on-accent hover:brightness-110"
+          onClick={() => { setWanted(starts.length + 1); if (error) retry() }}>Show more games</button>
+      )}
+    </>
+  )
+}
+
+export function SchedulePage() {
+  const inAddress = useSearchParams()[0].get("day")
+  const day = isDay(inAddress) ? inAddress : visitorDay()
+  return <Page title="Schedule"><Weeks key={day} day={day} /></Page>
 }

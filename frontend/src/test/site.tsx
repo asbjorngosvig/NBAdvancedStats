@@ -39,7 +39,6 @@ function answer(url: string): unknown {
         .sort((a, b) => (a.start ?? a.date).localeCompare(b.start ?? b.date))
       return { season: "2026-27", total: rows.length, rows }
     }
-    case "/api/status": return { seasons: [{ ...season, games: 452, updated_at: "2026-12-25T17:00:00Z" }] }
     case "/api/players": {
       const rows = q.get("group") && q.get("group") !== "calculated" ? EXTRA : PLAYERS
       return { ...season, rows: rows.filter((r) => !q.get("position") || ("position" in r && r.position === q.get("position")))

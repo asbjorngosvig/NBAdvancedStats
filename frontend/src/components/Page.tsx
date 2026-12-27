@@ -35,7 +35,7 @@ export function Page({ title, text, children }: { title: string; text?: ReactNod
 export const Loading = () => <p className="py-16 text-center text-soft" role="status">Loading…</p>
 
 /** The address leads nowhere, so trying again is useless. */
-const isMissing = (error: Error) => error instanceof ApiError && [404, 422].includes(error.status)
+export const isMissing = (error: Error) => error instanceof ApiError && [404, 422].includes(error.status)
 
 export function Failed({ error, retry, missing }: { error: Error; retry: () => void; missing: string }) {
   if (isMissing(error)) return <p className="py-16 text-center text-soft">{missing}</p>

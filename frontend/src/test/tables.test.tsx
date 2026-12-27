@@ -207,13 +207,13 @@ it("sorts the player overview by the overall rating, next to offense and defense
   expect(cells(/Ann/).slice(1, 4)).toEqual(["92", "95", "84"])
 })
 
-it("colours the numbers by how good they are, with the same colours in the legend", async () => {
+it("colours the numbers by how good they are, and says where to read more", async () => {
   open("/players?sort=PTS")
   await waitFor(() => expect(names()).toHaveLength(2))
   const color = (player: RegExp, stat: RegExp) => within(screen.getByRole("row", { name: player })).getByTitle(stat).querySelector("span")!.style.color
   expect([color(/Ann/, /^PTS /), color(/Bo Berg/, /^PTS /), color(/Ann/, /^TOV /)]).toEqual(["var(--text-top)", "var(--text-b)", "var(--text-f)"])
-  const legend = within(screen.getByRole("list", { name: "Colours of the stats" })).getAllByRole("listitem").slice(0, 7)
-  expect(legend.map((l) => (l.firstElementChild as HTMLElement).style.background)).toEqual(["top", ..."sabcdf"].map((t) => `var(--text-${t})`))
+  expect(screen.getAllByRole("link", { name: "How the ratings work" })[0].getAttribute("href")).toBe("/ratings")
+  expect(document.body.textContent).not.toContain("top 3%")
 })
 
 it("shows how well players shoot in the overview, next to true shooting", async () => {
