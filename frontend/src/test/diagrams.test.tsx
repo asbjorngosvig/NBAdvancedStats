@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeAll, beforeEach, expect, it, vi } from "vitest"
 import { bars, course, PictureSvg, radar, scatter, type Drawn } from "../components/Diagrams"
@@ -105,11 +105,10 @@ it("puts the good end of a scatter plot up and to the right, also when a low num
   const e = svg(drawn)
   expect([...e.querySelectorAll("image")].map((i) => i.getAttribute("href"))).toEqual(["/logos/BOS.svg", "/logos/NYK.svg"])
   expect(e.querySelectorAll("circle")).toHaveLength(1) // Seattle has no logo
-  expect(words(e)).toEqual(expect.arrayContaining(["Average 115.0", "Average 110.0", "Team BOS", "Defensive rating (low is good, so turned around)", "Best at the top right ↗"]))
+  expect(words(e)).toEqual(expect.arrayContaining(["Average 115.0", "Average 110.0", "Team BOS", "Defensive rating (low is good)"]))
   const marked = svg(scatter({ points, marked: [2], x: ORTG, y: stat("teams", "PACE"), mode: "game", teams: true })(340))
   expect(words(marked)).toContain("NYK")
   expect(words(marked)).not.toContain("BOS")
-  expect(words(marked)).not.toContain("Best at the top right ↗") // a fast pace is neither good nor bad
 })
 
 it("draws bars from zero, to the left for negative numbers", () => {
@@ -166,7 +165,7 @@ it("opens with offense against defense for all teams", async () => {
   fake.replies["/api/teams"] = { season: "2026-27", rows: [["BOS", 118, 107], ["NYK", 114, 111]].map(([team, ORTG, DRTG], i) => ({ id: i + 1, name: `City ${team}`, team, team_id: i + 1, ORTG, DRTG })) }
   open("/diagrams")
   await title("Offensive rating and defensive rating")
-  expect(screen.getByText("2026-27 · 2 teams")).toBeTruthy()
+  expect(screen.getByText("2026-27")).toBeTruthy()
   expect(words(drawing())).toEqual(expect.arrayContaining(["City BOS", "City NYK"]))
   expect(await numbers()).toEqual([["City BOS", "118.0", "107.0"], ["City NYK", "114.0", "111.0"]])
   expect(screen.getAllByRole("link", { name: "Diagrams" })[0].getAttribute("href")).toBe("/diagrams")
@@ -181,7 +180,7 @@ it("leaves out players with few minutes, unless they are asked for or chosen", a
   expect(words(drawing())).not.toContain("Bo Berg")
   await userEvent.click(screen.getByRole("checkbox", { name: "Regulars only" }))
   expect(address).toBe("/diagrams?of=players&ids=11&all=1")
-  expect(await screen.findByText("2026-27 · All 4 players")).toBeTruthy()
+  expect(within(screen.getByRole("region", { name: "The numbers in the diagram" })).getAllByRole("row")).toHaveLength(1 + 4)
   await userEvent.click(screen.getByRole("checkbox", { name: "Regulars only" }))
   await userEvent.type(screen.getByRole("combobox", { name: "Add the name of a player" }), "berg")
   await userEvent.click(await screen.findByRole("option", { name: /Bo Berg/ }))
@@ -196,7 +195,6 @@ it("shows the best in a stat as bars, with the lowest first when low is good", a
   expect(await numbers()).toEqual([["Ann Čapek", "30.0"], ["Bo Berg", "20.0"], ["Cy Young", "10.0"]])
   await userEvent.selectOptions(screen.getByRole("combobox", { name: "Stat" }), "TOV")
   await title("Turnovers per game: 3 lowest")
-  expect(screen.getByText("A low number is good.")).toBeTruthy()
   expect(words(drawing()).filter((t) => /^\d/.test(t!))).toEqual(["1.0", "2.0", "3.0"])
   await userEvent.selectOptions(screen.getByRole("combobox", { name: "Order" }), "highest")
   await title("Turnovers per game: 3 highest")
@@ -244,11 +242,12 @@ it("follows a stat through the season with the average of some games", async () 
   open("/diagrams?type=line&of=players&ids=11")
   await title("Ann Čapek")
   expect(screen.getByText(/^Ann Čapek has not played 5 games/)).toBeTruthy()
+  expect(words(drawing())).toContain("Points per game, 5-game average")
   await userEvent.selectOptions(screen.getByRole("combobox", { name: "Average of" }), "1")
-  expect(await screen.findByText("2026-27 · Points per game")).toBeTruthy()
+  await waitFor(() => expect(words(drawing())).toContain("Points per game"))
   expect(await numbers()).toEqual([["Dec 23", "T1 vs. T2", "Ann Čapek", "31.0"], ["Dec 21", "T1 @ T3", "Ann Čapek", "10.0"]])
   await userEvent.selectOptions(screen.getByRole("combobox", { name: "Stat" }), "FG_PCT")
-  expect(await screen.findByText("2026-27 · Field goal percentage")).toBeTruthy()
+  await waitFor(() => expect(words(drawing())).toContain("Field goal percentage"))
   expect(address).toBe("/diagrams?type=line&of=players&ids=11&games=1&stat=FG_PCT")
 })
 
@@ -305,7 +304,7 @@ it("downloads what is shown, and says when that fails", async () => {
   open("/diagrams?type=bars&of=players")
   await title("Points per game: 3 highest")
   await userEvent.click(screen.getByRole("button", { name: "Download image" }))
-  expect(vi.mocked(downloadPicture).mock.calls[0][0]).toMatchObject({ title: "Points per game: 3 highest", subtitle: "2026-27 · Points scored" })
+  expect(vi.mocked(downloadPicture).mock.calls[0][0]).toMatchObject({ title: "Points per game: 3 highest", subtitle: "2026-27" })
   vi.mocked(downloadPicture).mockRejectedValueOnce(new Error("no"))
   await userEvent.click(screen.getByRole("button", { name: "Download image" }))
   expect((await screen.findByRole("alert")).textContent).toContain("The image could not be made")

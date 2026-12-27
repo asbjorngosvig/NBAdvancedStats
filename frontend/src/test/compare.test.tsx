@@ -128,7 +128,7 @@ it("shows where a player with too few minutes would be, only in the comparison",
   expect(cell("MPG").title).toBe("Cy Dahl: not ranked") // more minutes is not better
   cleanup()
   open("/players/13")
-  await screen.findByText(/^No rating or percentiles yet/)
+  await screen.findByText("Too few minutes to be ranked")
   expect(document.querySelector(".grow-bar")).toBeNull()
   expect(document.body.textContent).not.toContain("98")
 })

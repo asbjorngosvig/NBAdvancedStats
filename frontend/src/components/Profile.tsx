@@ -109,7 +109,7 @@ export function Percentiles({ kind, stats }: { kind: Kind; stats: Stats }) {
 
 export function ProfilePanel({ kind, stats, note }: { kind: Kind; stats: Stats; note?: string }) {
   return (
-    <Panel title="Stats" className="mb-4" note={note ?? "Per game, with the rank in the league and the percentile, where 100 is best."}>
+    <Panel title="Stats" className="mb-4" note={note}>
       <Percentiles kind={kind} stats={stats} />
     </Panel>
   )

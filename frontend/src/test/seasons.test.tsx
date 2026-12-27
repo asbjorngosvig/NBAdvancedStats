@@ -73,7 +73,6 @@ it("shows the last ten games of a player, without the parts that are about the w
   expect(screen.getByRole("region", { name: "Career" })).toBeTruthy()
   expect(await screen.findByRole("region", { name: "Game log" })).toBeTruthy()
   expect(screen.getByRole("region", { name: "Recent games" }).textContent).toContain("120-111") // of the last ten, the latest five
-  expect(screen.getByText("Shot zones, play types and on/off are only for the whole season.")).toBeTruthy()
   expect(screen.queryByRole("region", { name: "Shot zones" })).toBeNull()
   expect(asked().filter((u) => !u.includes("last_10=true"))).toEqual([])
   expect(await options()).toEqual(["This season", "Last 10 games", "2025-26"]) // not in 2003-04

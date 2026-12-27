@@ -29,8 +29,7 @@ export default function PlayerPage() {
   const has = !!player && played(player.stats)
   return (
     <>
-      <PeriodBar only={player?.seasons}>{has && (period.last10 ? "Shot zones, play types and on/off are only for the whole season."
-        : !period.complete && "Games, shot zones, play types and on/off are only for this season.")}</PeriodBar>
+      <PeriodBar only={player?.seasons} />
       {error ? <Failed error={error} retry={retry} missing={period.missing(period.value ? "This player could not be found." : "This player has not played this season.")} />
       : !player ? <Loading /> : <>
         <PlayerCard player={player} />
@@ -39,10 +38,7 @@ export default function PlayerPage() {
           <div><PlayerBars player={player} /></div>
           {!period.earlier && player.team_id && <NextGame team={player.team_id} />}
         </RecentGames>
-        {has && <ProfilePanel kind="players" stats={player.stats} note={player.qualified ? undefined
-          : period.last10 ? "No percentiles. They need at least 100 minutes in ten games."
-          : period.complete ? "No rating or percentiles yet. They need at least 10 minutes per team game."
-          : "No percentiles. They need at least 10 minutes per team game."} />}
+        {has && <ProfilePanel kind="players" stats={player.stats} note={player.qualified ? undefined : "Too few minutes to be ranked"} />}
         {games.error && <div className="mb-4"><PanelFailed title="Games" error={games.error} retry={games.retry} /></div>}
         {!!games.data?.rows.length && <GameChart rows={games.data.rows} averageName={period.last10 ? "Average" : "Season average"} />}
         {has && period.complete && <div className="gap-4 lg:columns-2 [&>*]:break-inside-avoid [&>*+*]:mt-4">

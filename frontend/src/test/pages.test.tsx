@@ -298,7 +298,7 @@ it("puts a player called exactly this before a team that only starts with it", a
 
 it("says why a player has no rating, and that some have not played", async () => {
   open("/players/13")
-  expect(await screen.findByText(/^No rating or percentiles yet/)).toBeTruthy()
+  expect(await screen.findByText("Too few minutes to be ranked")).toBeTruthy()
   expect(screen.getByText("No games this season")).toBeTruthy()
 })
 

@@ -23,12 +23,12 @@ const ROSTER: [string, string, Format][] = [["GP", "GP", "whole"], ["MIN_PG", "M
   ["REB_PG", "REB", "one"], ["AST_PG", "AST", "one"], ["TS_PCT", "TS%", "share"], ["USG_PCT", "USG%", "percent"], ["BPM", "BPM", "signed"], ["VORP", "VORP", "one"]]
 
 function Roster({ id }: { id: number }) {
-  const { path, last10 } = usePeriod()
+  const { path } = usePeriod()
   const { data, error, retry } = useApi<Table>(path(`/players?team_id=${id}&columns=${ROSTER.map(([c]) => c)}&sort=MIN_PG&percentiles=true`))
   if (error) return <PanelFailed title="Roster" error={error} retry={retry} />
   if (!data?.rows.length) return null
   return (
-    <Panel title="Roster" className="mb-4" note={last10 && "The last ten games of each player"}>
+    <Panel title="Roster" className="mb-4">
       <SmallTable pin label="Roster" sorted="MIN" head={[["Player", ""], ...ROSTER.map(([c, label]): [string, string] => [label, titleOf("players", c === "MIN_PG" ? c : c.replace("_PG", ""))])]} rows={data.rows.map((r) => ({
         key: r.id, values: [null, ...ROSTER.map(([c]) => r[c] as number | null)],
         cells: [<><NameLink kind="players" id={r.id}>{r.name}</NameLink> <span className="font-normal text-soft">{r.position}</span></>,
@@ -88,7 +88,7 @@ function Depth({ id }: { id: number }) {
   if (!data) return null
   const deepest = Math.max(1, ...data.rows.map((r) => r.players.length))
   return (
-    <Panel title="Depth" className="mb-4" note="Based on starts and minutes in recent games">
+    <Panel title="Depth" className="mb-4">
       {!data.rows.length ? <p className="text-soft">No games played yet.</p>
       : <SmallTable left pin label="Depth" head={[["Pos", "Position"], ...["Starter", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th"].slice(0, deepest).map((name, i): [string, string] => [name, i ? `${name} choice at the position` : "First choice at the position"])]}
         rows={data.rows.map((r) => ({ key: r.position, cells: [<span className="text-soft">{r.position}</span>, ...Array.from({ length: Math.min(deepest, 8) }, (_, i) => {
@@ -124,8 +124,7 @@ export function TeamPage() {
   usePageTitle(team && period.title(team.name))
   return (
     <>
-      <PeriodBar>{team && (period.last10 ? "Lineups, on/off, play types and shot zones are only for the whole season."
-        : !period.complete && "Games, lineups, on/off, play types and shot zones are only for this season.")}</PeriodBar>
+      <PeriodBar />
       {error ? <Failed error={error} retry={retry} missing={period.missing(period.earlier ? `This team did not play in ${period.value}.` : "There is no team here.")} />
       : !team ? <Loading /> : <>
         <TeamCard team={team} />
