@@ -10,7 +10,7 @@ export function AgeChoice({ youngest, oldest, set }: { youngest: string; oldest:
     </select>
   )
   return (
-    <div role="group" aria-label="Age" className="control flex items-center gap-1 px-2!" title="How old the players are now">
+    <div role="group" aria-label="Age" className="control flex items-center gap-1 px-2!" title="Age today">
       <span className="text-soft">Age</span>
       {menu("Youngest", youngest, "Any", (v) => set({ youngest: v }), (age) => !oldest || age <= oldest)}
       <span className="text-soft">to</span>

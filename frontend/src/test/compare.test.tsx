@@ -81,7 +81,7 @@ it("ignores nonsense, repeats, unknown players and too many in a comparison", as
   cleanup()
   fake.asked = []
   open("/compare/players?ids=11,12,96,97,98") // the last is one too many, and the two before it do not exist
-  expect(await screen.findByText("Someone in this address could not be found, and is left out.")).toBeTruthy()
+  expect(await screen.findByText("One of the players or teams could not be found.")).toBeTruthy()
   expect(fake.asked.some((u) => u.endsWith("/98"))).toBe(false)
   expect(compared("PTS")).toEqual(["20.0", "30.0 best"])
   await userEvent.click(screen.getByRole("button", { name: "Remove Ann Čapek" }))

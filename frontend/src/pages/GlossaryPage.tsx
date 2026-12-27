@@ -1,5 +1,4 @@
 import { useState } from "react"
-import { Link } from "react-router"
 import { Page } from "../components/Page"
 import type { Kind } from "../lib/api"
 import { FULL_NAMES, OTHER_STATS } from "../lib/names"
@@ -30,7 +29,7 @@ export function GlossaryPage() {
   }))
   const others = OTHER_STATS.filter((s) => describes(text, s.label, s.name, s.title))
   return (
-    <Page title="What the stats mean" text={<>Every stat on the site in plain words. How several of them become one rating is explained <Link to="/ratings" className="underline hover:text-ink">here</Link>.</>}>
+    <Page title="What the stats mean">
       <input className="control mb-4 w-full max-w-[340px] placeholder:text-soft" type="search" value={text} onChange={(e) => setText(e.target.value)}
         placeholder="Find a stat, such as VORP or steals" aria-label="Find a stat" />
       {!others.length && parts.every((p) => !p.categories.length) && <p className="py-10 text-center text-soft">No stat matches “{text}”.</p>}
@@ -43,7 +42,7 @@ export function GlossaryPage() {
                 <h3 className="caps pt-5 pb-1">{c.name}</h3>
                 <dl>
                   {c.stats.map((s) => (
-                    <Entry key={s.stat} label={s.label} name={FULL_NAMES[s.stat]} title={`${s.title}${s.low ? ". Low is good" : ""}`} />
+                    <Entry key={s.stat} label={s.label} name={FULL_NAMES[s.stat]} title={`${s.title}${s.low ? ". Lower is better" : ""}`} />
                   ))}
                 </dl>
               </section>

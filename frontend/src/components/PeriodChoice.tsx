@@ -13,7 +13,7 @@ export function PeriodChoice({ only, alone = false, set }: { only?: string[]; al
   const known = !value || value === LAST_10 || earlier.includes(value) || value === now?.season
   return (
     <select className={`control ${alone ? "border-line! bg-surface! font-semibold hover:border-bar!" : ""}`} aria-label="Season" value={value === now?.season ? "" : value}
-      title="Which games the stats are from. The last 10 are those that each team, and each player, played last."
+      title="Last 10 means each player's or team's own last 10 games"
       onChange={(e) => (set ?? change)({ season: e.target.value || null }, true)}>
       <option value="">This season</option>
       {(now?.last_10 || value === LAST_10) && <option value={LAST_10}>Last 10 games</option>}

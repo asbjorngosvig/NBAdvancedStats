@@ -77,8 +77,8 @@ it("ignores nonsense in the address", async () => {
 it("joins groups of stats, and keeps players who are missing from one", async () => {
   open("/players?view=playmaking&sort=PASSES_MADE")
   await waitFor(() => expect(names()).toEqual(["Bo Berg", "Ann Čapek"]))
-  const passes = screen.getAllByTitle(/Passes made to teammates/).filter((c) => c.tagName === "TD").map((c) => c.title)
-  expect(passes).toEqual(["Passes 50.0, 90th percentile\nPasses made to teammates", "Passes –\nPasses made to teammates"])
+  const passes = screen.getAllByTitle(/Passes made/).filter((c) => c.tagName === "TD").map((c) => c.title)
+  expect(passes).toEqual(["Passes 50.0, 90th percentile\nPasses made", "Passes –\nPasses made"])
 })
 
 it("filters by name without accents, and shows percentiles on request", async () => {
@@ -89,7 +89,7 @@ it("filters by name without accents, and shows percentiles on request", async ()
   await userEvent.type(screen.getByLabelText("Search player"), "capek")
   expect(names()).toEqual(["Ann Čapek"])
   await userEvent.type(screen.getByLabelText("Search player"), "zzz")
-  expect(screen.getByText(/Nobody matches/)).toBeTruthy()
+  expect(screen.getByText(/No players or teams match/)).toBeTruthy()
 })
 
 it("says so when the stats cannot be loaded, and can try again", async () => {
@@ -129,10 +129,10 @@ it("filters by the full team name, keeps the filter in the address, and finds no
   await userEvent.clear(filter)
   expect(names()).toHaveLength(2)
   await userEvent.type(filter, "🏀")
-  expect(screen.getByText(/Nobody matches/).textContent).toContain("Regulars only")
+  expect(screen.getByText(/No players or teams match/).textContent).toContain("Regulars only")
   await waitFor(() => expect(address).toBe(`/players?q=${encodeURIComponent("🏀")}`))
   await userEvent.click(screen.getByLabelText("Regulars only"))
-  expect(screen.getByText(/Nobody matches/).textContent).not.toContain("Regulars only") // it is already off
+  expect(screen.getByText(/No players or teams match/).textContent).not.toContain("Regulars only") // it is already off
 })
 
 it("hides players who can't win awards, and keeps that in the address", async () => {
@@ -144,7 +144,7 @@ it("hides players who can't win awards, and keeps that in the address", async ()
   await waitFor(() => expect(names()).toEqual(["Ann Čapek"]))
   expect(address).toBe("/players?view=impact&awards=1")
   await userEvent.type(screen.getByLabelText("Search player"), "berg")
-  expect((await screen.findByText(/Nobody matches/)).textContent).toContain("“Regulars only” and “Award eligible only” may be hiding players.")
+  expect((await screen.findByText(/No players or teams match/)).textContent).toContain("“Regulars only” and “Award eligible only” may be hiding players.")
   await userEvent.clear(screen.getByLabelText("Search player"))
   await userEvent.click(toggle)
   await waitFor(() => expect(names()).toHaveLength(2))
@@ -189,7 +189,7 @@ it("finds nicknames and typing mistakes in the name filter too", async () => {
   await userEvent.type(screen.getByLabelText("Search player"), "annie")
   await waitFor(() => expect(names()).toEqual(["Ann Čapek"]))
   await userEvent.type(screen.getByLabelText("Search player"), "zz")
-  expect(await screen.findByText(/Nobody matches/)).toBeTruthy()
+  expect(await screen.findByText(/No players or teams match/)).toBeTruthy()
 })
 
 it("shows a team's players when the filter is the nickname of a team", async () => {
@@ -207,12 +207,13 @@ it("sorts the player overview by the overall rating, next to offense and defense
   expect(cells(/Ann/).slice(1, 4)).toEqual(["92", "95", "84"])
 })
 
-it("colours the numbers by how good they are, and says where to read more", async () => {
+it("colours the numbers by how good they are, and says once where to read more", async () => {
   open("/players?sort=PTS")
   await waitFor(() => expect(names()).toHaveLength(2))
   const color = (player: RegExp, stat: RegExp) => within(screen.getByRole("row", { name: player })).getByTitle(stat).querySelector("span")!.style.color
   expect([color(/Ann/, /^PTS /), color(/Bo Berg/, /^PTS /), color(/Ann/, /^TOV /)]).toEqual(["var(--text-top)", "var(--text-b)", "var(--text-f)"])
-  expect(screen.getAllByRole("link", { name: "How the ratings work" })[0].getAttribute("href")).toBe("/ratings")
+  for (const [name, href] of [["How the ratings work", "/ratings"], ["What the stats mean", "/glossary"]])
+    expect(screen.getAllByRole("link", { name }).map((l) => l.getAttribute("href"))).toEqual([href])
   expect(document.body.textContent).not.toContain("top 3%")
 })
 
@@ -239,7 +240,7 @@ it("filters by conference and age, keeps both in the address, and clears them", 
   await userEvent.click(conference("East"))
   await waitFor(() => expect(names()).toEqual(["Ann Čapek"]))
   await userEvent.selectOptions(screen.getByRole("combobox", { name: "Youngest" }), "26")
-  await screen.findByText(/Nobody matches these filters/)
+  await screen.findByText(/No players or teams match these filters/)
   expect(address).toBe("/players?conference=East&youngest=26")
   await userEvent.click(screen.getByRole("tab", { name: "Scoring" }))
   expect(address).toBe("/players?conference=East&youngest=26&view=scoring")

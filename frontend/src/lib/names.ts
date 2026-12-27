@@ -31,14 +31,14 @@ export const FULL_NAMES: Record<string, string> = {
 
 /** Used in the smaller tables, on the pages of players and teams and in the standings. */
 export const OTHER_STATS: { label: string; name?: string; title: string }[] = [
-  { label: "On", name: "On court", title: "The team's net rating while the player is on the court" },
-  { label: "Off", name: "Off court", title: "The team's net rating while the player is off the court" },
-  { label: "Diff", name: "On/off difference", title: "How much better or worse the team is with the player on the court" },
-  { label: "+/−", name: "Plus/minus", title: "Points won or lost by while on the court" },
+  { label: "On", name: "On court", title: "Team's net rating with the player on the court" },
+  { label: "Off", name: "Off court", title: "Team's net rating with the player off the court" },
+  { label: "Diff", name: "On/off difference", title: "Difference between on and off" },
+  { label: "+/−", name: "Plus/minus", title: "Team's margin while the player is on the court" },
   { label: STOCKS.label, name: "Steals plus blocks", title: STOCKS.title },
-  { label: "PPP", name: "Points per possession", title: "Points scored per possession with a kind of play" },
-  { label: "Poss", name: "Possessions", title: "Possessions per game that ended with a kind of play" },
-  { label: "Share%", title: "Share of all shots or possessions that were of this kind" },
-  { label: "GB", name: "Games behind", title: "Wins the team is behind the first of its conference" },
-  { label: "L10", name: "Last 10 games", title: "Won and lost among the last ten games" },
+  { label: "PPP", name: "Points per possession", title: "Points per possession on a type of play" },
+  { label: "Poss", name: "Possessions", title: "Possessions per game on a type of play" },
+  { label: "Share%", title: "Share of all shots or possessions" },
+  { label: "GB", name: "Games behind", title: "Games behind the conference leader" },
+  { label: "L10", name: "Last 10 games", title: "Record in the last ten games" },
 ]
