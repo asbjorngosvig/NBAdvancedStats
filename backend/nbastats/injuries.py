@@ -2,7 +2,8 @@
 
 Part of the update job. A report only has the teams that play today or tomorrow, and a team is missing until it has
 sent in its list. So every team keeps its last list until there is a newer one, and the last report of each of the
-days since the job last ran is read too.
+days since the job last ran is read too. A team
+where nobody is injured is not in the report, except in the name of its game.
 """
 from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
@@ -51,23 +52,37 @@ def newest(source, now: datetime) -> tuple[datetime, Table]:
 
 def store(con, season: str, at: datetime, table: Table) -> int:
     """Replace the lists of the teams in a report, unless they are from a newer one. Returns the number of teams."""
-    ids = {r["NAME"]: r["ID"] for r in con.execute(f"""
-        SELECT HOME_TEAM_NAME NAME, HOME_TEAM_ID ID FROM {SCHEDULE.table} WHERE SEASON = ?
-        UNION SELECT AWAY_TEAM_NAME, AWAY_TEAM_ID FROM {SCHEDULE.table} WHERE SEASON = ?""", (season, season))}
+    ids = {name: r["ID"] for r in con.execute(f"""
+        SELECT HOME_TEAM_NAME NAME, HOME_TEAM_ABBREVIATION SHORT, HOME_TEAM_ID ID FROM {SCHEDULE.table} WHERE SEASON = ?
+        UNION SELECT AWAY_TEAM_NAME, AWAY_TEAM_ABBREVIATION, AWAY_TEAM_ID FROM {SCHEDULE.table} WHERE SEASON = ?""",
+        (season, season)) for name in (r["NAME"], r["SHORT"])}
+
+    def number(name):
+        if name not in ids:
+            raise SourceError(f"the injury report has an unknown team: {name}")
+        return ids[name]
+
     known = {r["TEAM_ID"]: r["REPORTED_AT"] for r in con.execute(
         f"SELECT TEAM_ID, REPORTED_AT FROM {REPORTS} WHERE SEASON = ?", (season,))} if has_table(con, REPORTS) else {}
     teams: dict[int, dict[str, list]] = {}
-    for day, name, *player in table.rows:
-        if name not in ids:
-            raise SourceError(f"the injury report has an unknown team: {name}")
-        teams.setdefault(ids[name], {}).setdefault(day, []).append(player)
+    games: dict[tuple, set] = {}
+    for day, matchup, name, *player in table.rows:
+        mentioned = games.setdefault((day, matchup), set())
+        if name:
+            mentioned.add(number(name))
+        if name and player[0]:
+            teams.setdefault(number(name), {}).setdefault(day, []).append(player)
+        # And without a player the team has not sent in its list.
+    for (day, matchup), mentioned in games.items():
+        for team in {number(short) for short in matchup.split("@")} - mentioned:
+            teams.setdefault(team, {})[day] = []  # nobody is injured, and then the report leaves the team out
     slices = []
     for team, days in teams.items():
         if known.get(team, "") >= utc(at):
             continue
         day = max(days)  # a team that plays today and tomorrow can have a list for both
         const = {"TEAM_ID": team}
-        slices += [(DATASET, table.columns[2:], [p for p in days[day] if p[0]], const),
+        slices += [(DATASET, table.columns[3:], days[day], const),
                    (REPORTS, ["GAME_DATE", "REPORTED_AT"], [[day, utc(at)]], const)]
     if slices:
         db.save_slices(con, slices, season, WHOLE_SEASON)
@@ -81,14 +96,14 @@ def update(con, source, season: str, now: datetime | None = None, log=print) -> 
         late, today = wanted(con, season, now)
         if not late and not today:
             return 0
-        for at in late:
+        if today:  # first, so that it does not depend on the old ones
+            at, table = newest(source, now)
+            log(f"injuries at {at:%Y-%m-%d %H:%M} in New York: {store(con, season, at, table)} teams")
+        for at in reversed(late):
             if table := source.injury_report(at):
                 log(f"injuries on {at:%Y-%m-%d}: {store(con, season, at, table)} teams")
             else:
                 log(f"injuries on {at:%Y-%m-%d}: no report")
-        if today:
-            at, table = newest(source, now)
-            log(f"injuries at {at:%Y-%m-%d %H:%M} in New York: {store(con, season, at, table)} teams")
         n = con.execute(f"SELECT COUNT(*) FROM {DATASET} WHERE SEASON = ?",
                         (season,)).fetchone()[0] if has_table(con, DATASET) else 0
         db.set_status(con, DATASET, season, WHOLE_SEASON, row_count=n)

@@ -96,7 +96,7 @@ refreshed, so the job is safe to run often and continues where it stopped.
 | `--db path\to\file.sqlite` | Use another database file |
 
 The job also reads the NBA's public injury report, a PDF that comes every 15 minutes. It has the teams that play today or
-tomorrow, so each team keeps its last list until there is a newer one. The first run also reads the last report of each of the
+tomorrow, so each team keeps its last list until there is a newer one. A team in a game that is not on the report itself has nobody injured. The first run also reads the last report of each of the
 seven days before. `--only injuries` gets nothing else. If a report can't be read, the old lists stay and say from which day they are.
 
 The job then calculates season stats from the game logs, which takes a few seconds. If that

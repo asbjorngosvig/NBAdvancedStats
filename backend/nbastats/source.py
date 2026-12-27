@@ -109,8 +109,9 @@ def joined(words: list[str]) -> str:
 
 
 def parse_injury_report(pages: list[list[tuple[float, float, str]]]) -> Table:
-    """One row per player. A team without anyone on its list has one row without a player, and a team that has not
-    sent in its list yet has none. A cell has several words and lines, and a list can go on on the next page."""
+    """One row per player. A team that has not sent in its list yet has one row without a player, and with a reason.
+    A game where a team is missing, because nobody on it is injured, has at least one row, also without any teams.
+    A cell has several words and lines, and a list can go on on the next page."""
     head_y = next((y for x, y, word in pages[0] if word == "Matchup"), None) if pages else None
     head = [(x, word) for x, y, word in pages[0] if y == head_y] if head_y is not None else []
     starts = {}
@@ -120,6 +121,7 @@ def parse_injury_report(pages: list[list[tuple[float, float, str]]]) -> Table:
     if len(starts) != len(INJURY_COLUMNS):
         raise SourceError("the injury report does not have the usual columns")
     rows, day, team, player = [], None, None, None
+    matchup, games = None, []
     before, before_y = None, 0.0
     for number, page in enumerate(pages):
         outside = {y for _, y, word in page if word in ("Report:", "Page")} | ({head_y} if number == 0 else set())
@@ -129,9 +131,12 @@ def parse_injury_report(pages: list[list[tuple[float, float, str]]]) -> Table:
             column = max((c for c in starts if starts[c] <= x + 3), key=starts.get, default="date")
             if column == "date":
                 day = datetime.strptime(word, "%m/%d/%Y").date().isoformat()
+            elif column == "matchup":
+                matchup = word
+                games.append((day, matchup))
             elif column == "team":
                 if before != "team" or abs(y - before_y) > 18:  # farther than to the next line of the same cell
-                    team, player = {"day": day, "name": [], "note": [], "players": []}, None
+                    team, player = {"game": (day, matchup), "name": [], "note": [], "players": []}, None
                     rows.append(team)
                 team["name"].append(word)
             elif column in ("player", "status", "reason"):
@@ -142,14 +147,15 @@ def parse_injury_report(pages: list[list[tuple[float, float, str]]]) -> Table:
             before, before_y = column, y
     found = []
     for t in rows:
-        about = [t["day"], joined(t["name"])]
+        about = [*t["game"], joined(t["name"])]
         for p in t["players"]:
             last, _, first = joined(p["player"]).partition(", ")
             kind, _, reason = joined(p["reason"]).partition(" - ")
             found.append([*about, f"{first} {last}".strip(), joined(p["status"]), kind, reason])
-        if not t["players"] and not t["note"]:
-            found.append([*about, None, None, None, None])
-    return Table(["GAME_DATE", "TEAM_NAME", "PLAYER_NAME", "STATUS", "KIND", "REASON"], found)
+        if not t["players"]:
+            found.append([*about, None, None, None, joined(t["note"]) or None])
+    found += [[*game, None, None, None, None, None] for game in games if game not in [t["game"] for t in rows]]
+    return Table(["GAME_DATE", "MATCHUP", "TEAM_NAME", "PLAYER_NAME", "STATUS", "KIND", "REASON"], found)
 
 
 def parse(payload: dict, result_set: str | None = None) -> Table:

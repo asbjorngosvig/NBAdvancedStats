@@ -7,7 +7,7 @@ from nbastats import api, db, injuries
 from nbastats.source import NbaSource, SourceError, Table, parse_injury_report, pdf_words
 
 S = "2026-27"
-COLUMNS = ["GAME_DATE", "TEAM_NAME", "PLAYER_NAME", "STATUS", "KIND", "REASON"]
+COLUMNS = ["GAME_DATE", "MATCHUP", "TEAM_NAME", "PLAYER_NAME", "STATUS", "KIND", "REASON"]
 TITLE = [(289, 533, "Injury"), (356, 533, "Report:"), (438, 533, "12/27/26"), (399, 50, "Page"), (420, 50, "1")]
 HEAD = [(x, 480, w) for x, w in ((23, "Game"), (53, "Date"), (120, "Game"), (149, "Time"), (200, "Matchup"),
                                  (264, "Team"), (425, "Player"), (457, "Name"), (586, "Current"), (624, "Status"),
@@ -30,24 +30,31 @@ def test_a_report_with_divided_words_and_a_list_that_goes_on_on_the_next_page():
               *words(485, player="Thornton, Bruce", status="Out", reason="G League - Two- Way"),
               *words(470, player="DeRozan, DeMar", status="Out", reason="Personal Reasons"),
               *words(450, matchup="BKN@NYK", team="Brooklyn Nets", reason="NOT YET SUBMITTED"),
-              *words(430, team="New York Knicks"),
+              *words(430, team="New York Knicks", player="Bo, Cy", status="Out", reason="Rest"),
+              *words(415, matchup="CHA@MIA", team="Charlotte Hornets", reason="NOT YET SUBMITTED"),
+              *words(408, matchup="LAC@UTA"),
               *words(400, "12/28/2026", "CLE@BOS", "Boston Celtics", "Bo, Al", "Out", "Injury/Illness - Illness")]
     table = parse_injury_report([first, second])
     assert table.columns == COLUMNS
+    first_game, second_game = ["2026-12-27", "OKC@HOU"], ["2026-12-27", "BKN@NYK"]
     assert table.rows == [
-        ["2026-12-27", "Oklahoma City Thunder", "Shai Gilgeous-Alexander", "Out", "Injury/Illness",
+        [*first_game, "Oklahoma City Thunder", "Shai Gilgeous-Alexander", "Out", "Injury/Illness",
          "Left Knee-Torn ACL/MCL"],
-        ["2026-12-27", "Houston Rockets", "Jabari Smith Jr.", "Probable", "Injury/Illness",
+        [*first_game, "Houston Rockets", "Jabari Smith Jr.", "Probable", "Injury/Illness",
          "Right Ankle Sprain / Bruise"],
-        ["2026-12-27", "Houston Rockets", "Bruce Thornton", "Out", "G League", "Two-Way"],
-        ["2026-12-27", "Houston Rockets", "DeMar DeRozan", "Out", "Personal Reasons", ""],
-        ["2026-12-27", "New York Knicks", None, None, None, None],
-        ["2026-12-28", "Boston Celtics", "Al Bo", "Out", "Injury/Illness", "Illness"]]
+        [*first_game, "Houston Rockets", "Bruce Thornton", "Out", "G League", "Two-Way"],
+        [*first_game, "Houston Rockets", "DeMar DeRozan", "Out", "Personal Reasons", ""],
+        [*second_game, "Brooklyn Nets", None, None, None, "NOT YET SUBMITTED"],
+        [*second_game, "New York Knicks", "Cy Bo", "Out", "Rest", ""],
+        ["2026-12-27", "CHA@MIA", "Charlotte Hornets", None, None, None, "NOT YET SUBMITTED"],  # and Miami has nobody
+        ["2026-12-28", "CLE@BOS", "Boston Celtics", "Al Bo", "Out", "Injury/Illness", "Illness"],
+        ["2026-12-27", "LAC@UTA", None, None, None, None, None]]
 
 
-def test_two_teams_below_each_other_without_players():
-    page = [*TITLE, *HEAD, *words(459, "12/27/2026", "MIA@BOS", "Miami Heat"), *words(437, team="Boston Celtics")]
-    assert [r[1] for r in parse_injury_report([page]).rows] == ["Miami Heat", "Boston Celtics"]
+def test_two_teams_below_each_other_that_have_not_sent_their_lists():
+    page = [*TITLE, *HEAD, *words(459, "12/27/2026", "MIA@BOS", "Miami Heat", reason="NOT YET SUBMITTED"),
+            *words(437, team="Boston Celtics", reason="NOT YET SUBMITTED")]
+    assert [r[2] for r in parse_injury_report([page]).rows] == ["Miami Heat", "Boston Celtics"]
 
 
 @pytest.mark.parametrize("pages", [[], [[]], [TITLE], [[*TITLE, *HEAD[:-1]]]])
@@ -101,7 +108,8 @@ def test_downloads_and_reads_a_file(monkeypatch):
                                           "Injury/Illness - Flu"))
     assert [w for _, _, w in pdf_words(file)[0]][:3] == ["Injury", "Report:", "12/27/26"]
     web = Web(monkeypatch, OSError("timeout"), (500, b""), (200, file))
-    assert NbaSource().injury_report(AT).rows == [["2026-12-27", "Miami Heat", "Al Bo", "Out", "Injury/Illness", "Flu"]]
+    assert NbaSource().injury_report(AT).rows == [
+        ["2026-12-27", "MIA@BOS", "Miami Heat", "Al Bo", "Out", "Injury/Illness", "Flu"]]
     assert web.asked == [["2026-12-27", "01", "45PM.pdf"]] * 3 and web.waits == [1.0, 10, 20]
 
 
@@ -126,18 +134,24 @@ class Reports:
         return found and Table(COLUMNS, found)
 
 
-def hurt(team, player="Al Bo", day="2026-12-27", status="Out", kind="Injury/Illness"):
-    return [day, team, player, status if player else None, kind if player else None, "Flu" if player else None]
+def hurt(team, player="Al Bo", day="2026-12-27", status="Out", kind="Injury/Illness", game=None):
+    """In a game between this team and itself, unless the opponent matters."""
+    short = team.replace("eam ", "")
+    return [day, game or f"{short}@{short}", team, player, status, kind, "Flu"]
+
+
+def waiting(team, day="2026-12-27", game=None):
+    return [*hurt(team, None, day, None, None, game)[:-1], "NOT YET SUBMITTED"]
 
 
 @pytest.fixture
 def con(tmp_path):
     c = db.connect(tmp_path / "t.sqlite")
     games = [("2026-12-15", 3, 4), ("2026-12-26", 1, 2), ("2026-12-27", 1, 3)]
-    db.save_slice(c, "schedule", ["GAME_ID", "GAME_DATE", "STATUS", "HOME_TEAM_ID", "HOME_TEAM_NAME", "AWAY_TEAM_ID",
-                                  "AWAY_TEAM_NAME"],
-                  [[i, day, "final" if day < "2026-12-27" else "scheduled", h, f"Team {h}", a, f"Team {a}"]
-                   for i, (day, h, a) in enumerate(games)], S, "All", {})
+    db.save_slice(c, "schedule", ["GAME_ID", "GAME_DATE", "STATUS", "HOME_TEAM_ID", "HOME_TEAM_NAME",
+                                  "HOME_TEAM_ABBREVIATION", "AWAY_TEAM_ID", "AWAY_TEAM_NAME", "AWAY_TEAM_ABBREVIATION"],
+                  [[i, day, "final" if day < "2026-12-27" else "scheduled", h, f"Team {h}", f"T{h}",
+                    a, f"Team {a}", f"T{a}"] for i, (day, h, a) in enumerate(games)], S, "All", {})
     yield c
     c.close()
 
@@ -152,10 +166,10 @@ def on_list(con, team):
 
 def test_reads_the_missed_day_and_then_the_newest_report(con):
     source = Reports(d26_2345=[hurt("Team 1", day="2026-12-26"), hurt("Team 2", "Old Hurt", "2026-12-26")],
-                     d27_1330=[hurt("Team 1", None)])
+                     d27_1330=[waiting("Team 3", game="T1@T3")])
     assert injuries.update(con, source, S, NOW, lambda m: None) == 0
-    assert source.asked == ["d26 2345", "d27 1345", "d27 1330"]  # no games on the days before, and 13:45 is late
-    assert on_list(con, 1) == ("2026-12-27T18:30:00+00:00", [])  # nobody is hurt anymore
+    assert source.asked == ["d27 1345", "d27 1330", "d26 2345"]  # no games on the days before, and 13:45 is late
+    assert on_list(con, 1) == ("2026-12-27T18:30:00+00:00", [])  # not in the report, so nobody is hurt anymore
     assert on_list(con, 2) == ("2026-12-27T04:45:00+00:00", ["Old Hurt"])  # does not play today
     assert on_list(con, 3) == (None, [])  # has not sent in its list
     # Nothing is asked twice, and an older report never replaces a newer one.
@@ -165,6 +179,22 @@ def test_reads_the_missed_day_and_then_the_newest_report(con):
     assert injuries.update(con, again, S, NOW, lambda m: None) == 0 and again.asked == ["d27 1345"]
     assert injuries.store(con, S, datetime(2026, 12, 26, 12, tzinfo=UTC), Table(COLUMNS, [hurt("Team 1")])) == 0
     assert on_list(con, 1)[1] == [] and on_list(con, 3)[1] == ["Al Bo"]
+
+
+@pytest.mark.parametrize("rows, left", [
+    ([hurt("Team 2", game="T1@T2")], []), ([hurt("Team 1", "New Hurt", game="T1@T2")], ["New Hurt"]),
+    ([waiting("Team 1", game="T1@T2")], ["Old Hurt"]), ([["2026-12-27", "T1@T2", *[None] * 5]], []),
+    ([hurt("Team 3")], ["Old Hurt"])])
+def test_a_team_that_is_only_in_the_name_of_its_game_has_nobody_injured(con, rows, left):
+    injuries.store(con, S, datetime(2026, 12, 26, 12, tzinfo=UTC), Table(COLUMNS, [hurt("Team 1", "Old Hurt")]))
+    injuries.store(con, S, NOW, Table(COLUMNS, rows))
+    assert on_list(con, 1)[1] == left
+
+
+def test_an_old_report_that_cannot_be_read_does_not_stop_the_newest(con):
+    source = Reports(d26_2345=SourceError("not a report"), d27_1345=[hurt("Team 1")])
+    assert injuries.update(con, source, S, NOW, lambda m: None) == 1
+    assert on_list(con, 1)[1] == ["Al Bo"]
 
 
 def test_the_newest_game_counts_for_a_team_with_two_lists(con):
@@ -181,7 +211,7 @@ def test_a_failure_keeps_the_lists_and_is_tried_again(con, answer):
     assert on_list(con, 1)[1] == ["Before"]
     assert con.execute("SELECT error FROM dataset_status WHERE dataset = 'injuries'").fetchone()[0]
     retry = Reports(d27_1345=[hurt("Team 1", "After")])
-    assert injuries.update(con, retry, S, NOW, lambda m: None) == 0 and retry.asked == ["d26 2345", "d27 1345"]
+    assert injuries.update(con, retry, S, NOW, lambda m: None) == 0 and retry.asked == ["d27 1345", "d26 2345"]
     assert on_list(con, 1)[1] == ["After"]
     assert con.execute("SELECT error FROM dataset_status WHERE dataset = 'injuries'").fetchone()[0] is None
 
@@ -215,7 +245,8 @@ def test_api_lists_the_injured_of_a_team(con, tmp_path, monkeypatch):
     injuries.store(con, S, NOW, Table(COLUMNS, [
         hurt("Team 1", "Luka Doncic", status="Questionable"), hurt("Team 1", "Jimmy Butler"), hurt("Team 1", "Al Bo"),
         hurt("Team 1", "Not Listed"), hurt("Team 1", "Cy Dahl", status="Available"),
-        hurt("Team 1", "Two Way", kind="G League"), hurt("Team 2", None)]))
+        hurt("Team 1", "Two Way", kind="G League"),
+        waiting("Team 3", game="T2@T3")]))
     monkeypatch.setenv("NBA_DB", str(tmp_path / "t.sqlite"))
     client = TestClient(api.app)
     answer = client.get("/api/teams/1/injuries").json()
