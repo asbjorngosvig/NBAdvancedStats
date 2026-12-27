@@ -111,11 +111,11 @@ test("the bar on a team's page scrolls to each section, and marks it", async ({ 
   await page.goto("/teams/1")
   await page.waitForLoadState("networkidle")
   const bar = page.getByRole("navigation", { name: "On this page" }), marked = bar.locator("[aria-current]")
-  await expect(bar.getByRole("button")).toHaveText(["Stats", "Schedule", "Roster", "Game log"])
+  await expect(bar.getByRole("button")).toHaveText(["Stats", "Schedule", "Injuries", "Roster", "Game log"])
   await expect(marked).toHaveText("Stats")
   for (const width of [375, 1280]) {
     await page.setViewportSize({ width, height: 700 })
-    for (const name of ["Game log", "Roster", "Schedule", "Stats"]) {
+    for (const name of ["Game log", "Roster", "Injuries", "Schedule", "Stats"]) {
       await bar.getByRole("button", { name }).click()
       await expect(marked).toHaveText(name)
       const title = page.getByRole("heading", { level: 2, name, exact: true })

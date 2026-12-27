@@ -20,7 +20,7 @@ from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
-from . import awards, calculate, career, db, game, nicknames, periods, rating
+from . import awards, calculate, career, db, game, injuries, nicknames, periods, rating
 from .calc import recent
 from .datasets import SCHEDULE, WHOLE_SEASON, build_catalog
 
@@ -417,7 +417,7 @@ def plain(text: str) -> str:
 @app.get("/api/search")
 def search(season: CurrentSeason, q: Annotated[str, Query(min_length=1, max_length=50)],
            limit: Annotated[int, Query(ge=1, le=50)] = 10):
-    """Teams and players by the start of any part of their name or nickname, the most used players first.
+    """Teams and players by the start of any part of their name or nickname, the highest rated first.
     If nobody matches, small typing mistakes are forgiven."""
     found = find(season, plain(q).split(), str.startswith)
     if not any(found):
@@ -441,7 +441,8 @@ def people(season: Season) -> list[dict]:
 
 
 def find(season: Season, words: list[str], same) -> tuple[list[dict], list[dict]]:
-    """Teams and players, first those with exactly this nickname, and then those who play the most."""
+    """Teams and players, first those with exactly this nickname, and then the highest rated.
+    Players without a rating come last, by minutes."""
     def matches(*names):
         parts = plain(" ".join(n for n in names if n)).split()
         return bool(words) and all(any(same(p, w) for p in parts) for w in words)
@@ -449,16 +450,20 @@ def find(season: Season, words: list[str], same) -> tuple[list[dict], list[dict]
     def nickname(*names):
         return bool(words) and set(words) <= set(plain(" ".join(n for n in names if n)).split())
 
-    minutes = {p["PLAYER_ID"]: p["MIN"] for p in season.table("calc_player")}
+    def order(table, key):
+        return {r[key]: (-(r.get("RATING") or 0), -(r.get("MIN") or 0)) for r in season.whole.table(table)}
+
+    best = order("calc_player", "PLAYER_ID")
     players = [{"id": p["PERSON_ID"], "name": full_name(p), "team": p["TEAM_ABBREVIATION"], "position": p["POSITION"],
                 "nickname": nickname(nicknames.PLAYERS.get(plain(full_name(p))))}
                for p in people(season) if matches(full_name(p), nicknames.PLAYERS.get(plain(full_name(p))))]
-    players.sort(key=lambda p: (not p["nickname"], -minutes.get(p["id"], 0), p["name"]))
+    players.sort(key=lambda p: (not p["nickname"], best.get(p["id"], (0, 0)), p["name"]))
     teams = [{"id": t["TEAM_ID"], "name": t["TEAM_NAME"], "team": t["TEAM_ABBREVIATION"],
               "nickname": nickname(t["TEAM_ABBREVIATION"], nicknames.TEAMS.get(t["TEAM_ABBREVIATION"]))}
              for t in season.table("calc_team")
              if matches(t["TEAM_NAME"], t["TEAM_ABBREVIATION"], nicknames.TEAMS.get(t["TEAM_ABBREVIATION"]))]
-    teams.sort(key=lambda t: not t["nickname"])
+    best = order("calc_team", "TEAM_ID")
+    teams.sort(key=lambda t: (not t["nickname"], best[t["id"]], t["name"]))
     return teams, players
 
 
@@ -869,6 +874,30 @@ def on_off_pairs(sides: list[dict]) -> list[dict]:
         ratings = [(p[side] or {}).get("NET_RATING") for side in ("on", "off")]
         p["net_difference"] = None if None in ratings else round(ratings[0] - ratings[1], 1)
     return sorted(rows, key=lambda p: -((p["on"] or {}).get("MIN") or 0))
+
+
+UNAVAILABLE = ["Out", "Doubtful", "Questionable", "Probable"]  # and "Available", who can play
+
+
+def same_name(name: str) -> str:
+    """The injury report leaves out accents and some dots, and is not consistent about "Jr."."""
+    return " ".join(w for w in plain(name).split() if w not in ("jr", "sr", "ii", "iii", "iv"))
+
+
+@app.get("/api/teams/{id}/injuries")
+def injured(season: CurrentSeason, id: Id):
+    """Injured and ill players in the team's latest injury report, those who are surely out first.
+    `updated` is the time of the report, or null when there is none."""
+    updated, listed = injuries.of_team(season.con, season.season, id)
+    minutes = {p["PLAYER_ID"]: p["MIN"] for p in season.whole.table("calc_player")}
+    names = {}
+    for p in sorted(season.whole.table("players"), key=lambda p: p["TEAM_ID"] == id):  # the team's own players win
+        names[same_name(full_name(p))] = {"id": p["PERSON_ID"], "name": full_name(p), "position": p["POSITION"]}
+    rows = [{**names.get(same_name(p["PLAYER_NAME"]), {"id": None, "name": p["PLAYER_NAME"], "position": None}),
+             "status": p["STATUS"], "injury": p["REASON"] or None}
+            for p in listed if p["KIND"] == "Injury/Illness" and p["STATUS"] in UNAVAILABLE]
+    rows.sort(key=lambda p: (UNAVAILABLE.index(p["status"]), -(minutes.get(p["id"]) or 0), p["name"]))
+    return season.answer(updated=updated, rows=rows)
 
 
 @app.get("/api/teams/{id}/lineups")

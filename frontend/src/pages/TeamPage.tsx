@@ -13,7 +13,7 @@ import { SmallTable } from "../components/SmallTable"
 import { TeamCard } from "../components/TeamCard"
 import { TeamMark } from "../components/TeamMark"
 import { useApi, type Game, type Table, type Team } from "../lib/api"
-import { addDays, showDay, showTime } from "../lib/dates"
+import { addDays, localDay, showDay, showTime } from "../lib/dates"
 import { format, type Format } from "../lib/format"
 import { usePeriod } from "../lib/period"
 import { titleOf } from "../lib/stats"
@@ -61,6 +61,24 @@ function Upcoming({ id }: { id: number }) {
   )
 }
 
+type Injured = { id: number | null; name: string; position: string | null; status: string; injury: string | null }
+
+/** From the NBA's own report, which has the players whose status is not certain or who are out. */
+function Injuries({ id }: { id: number }) {
+  const { data, error, retry } = useApi<{ updated: string | null; rows: Injured[] }>(usePeriod().path(`/teams/${id}/injuries`))
+  if (error) return <div className="mb-4"><PanelFailed title="Injuries" error={error} retry={retry} /></div>
+  if (!data) return null
+  return (
+    <Panel title="Injuries" className="mb-4" note={data.updated && `Updated ${showDay(localDay(data.updated, ""), { month: "short", day: "numeric" })}`}>
+      {!data.rows.length ? <p className="text-soft">{data.updated ? "No injured players right now." : "No injury report yet."}</p>
+      : <SmallTable left label="Injuries" head={[["Player", ""], ["Status", "Chance of playing in the next game"], ["Injury", "What the team says is wrong"]]} rows={data.rows.map((r) => ({
+        key: r.name, cells: [<>{r.id ? <NameLink kind="players" id={r.id} className="[overflow-wrap:anywhere]">{r.name}</NameLink> : <strong>{r.name}</strong>} <span className="font-normal text-soft">{r.position}</span></>,
+          <span className={`font-bold ${r.status === "Out" ? "text-bad" : ""}`}>{r.status}</span>, <span className="whitespace-normal">{r.injury ?? "–"}</span>],
+      }))} />}
+    </Panel>
+  )
+}
+
 /** The names of a lineup, where the players are in the same order as in its id: "-101-102-". */
 function LineupNames({ id, names }: { id: string; names: string[] }) {
   const ids = id.split("-").filter(Boolean)
@@ -96,13 +114,14 @@ export function TeamPage() {
       {error ? <Failed error={error} retry={retry} missing={period.missing(period.earlier ? `This team did not play in ${period.value}.` : "There is no team here.")} />
       : !team ? <Loading /> : <>
         <TeamCard team={team} />
-        <SectionBar key={team.id} names={["Stats", ...(period.earlier ? [] : ["Schedule"]), "Roster", ...(withGames ? ["Game log"] : [])]} />
+        <SectionBar key={team.id} names={["Stats", ...(period.earlier ? [] : ["Schedule", "Injuries"]), "Roster", ...(withGames ? ["Game log"] : [])]} />
         <RecentGames rows={games.data?.rows}>
           <Headline stats={team.stats} />
           {!period.earlier && <NextGame team={team.id} />}
         </RecentGames>
         <Section id="stats"><ProfilePanel kind="teams" stats={team.stats} /></Section>
         {!period.earlier && <Section id="schedule"><Upcoming key={team.id} id={team.id} /></Section>}
+        {!period.earlier && <Section id="injuries"><Injuries key={team.id} id={team.id} /></Section>}
         <Section id="roster"><Roster id={team.id} /></Section>
         {period.complete && <div className="gap-4 lg:columns-2 [&>*]:break-inside-avoid [&>*+*]:mt-4">
           <Lineups id={team.id} />
