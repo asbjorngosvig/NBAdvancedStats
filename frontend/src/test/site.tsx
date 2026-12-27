@@ -53,7 +53,7 @@ function answer(url: string): unknown {
       return { teams: [], players: PLAYERS.filter((p) => p.name.toLowerCase().includes(q.get("q")!) || (p.id === 11 && q.get("q") === "annie")) }
     case "/api/players/11": return { ...season, ...PLAYERS[0], teams_this_season: ["T3", "T1"], age: 25, number: "7", height: "6-8", weight: "230",
       college: "None", country: "Denmark", qualified: true, draft: { year: 2020, round: 1, pick: 3 },
-      stats: { GP: stat(30, 60), PTS_PG: stat(20, 97), TOV_PG: stat(3, 3), BPM: stat(5, null), RATING: stat(91.6, 98), OFFENSE_RATING: stat(95, 97), DEFENSE_RATING: stat(83.7, 90), FG3_PCT: stat(0.4, 70), BLK_PG: stat(1, null), STOCKS_PG: stat(2.5, 80) },
+      stats: { GP: stat(30, 60), PTS_PG: { ...stat(20, 97), rank: 102, of: 303 }, TOV_PG: stat(3, 3), BPM: stat(5, null), RATING: stat(91.6, 98), OFFENSE_RATING: stat(95, 97), DEFENSE_RATING: stat(83.7, 90), FG3_PCT: stat(0.4, 70), BLK_PG: stat(1, null), STOCKS_PG: stat(2.5, 80) },
       career: { seasons: 7, games: 1500, stats: { PTS: 33000, PTS_PG: 22, STOCKS: 3000, STOCKS_PG: 2, FG_PCT: 0.5, FGM: 12000, FG3_PCT: null, FG3M: 0, TS_PCT: 0.6, BPM: -1.25 } } }
     case "/api/players/12": return { ...season, ...PLAYERS[1], teams_this_season: ["T2"], draft: { year: null, round: null, pick: null }, stats: { GP: stat(17, 20), PTS_PG: stat(30, 99), TOV_PG: stat(1, 100), BPM: stat(5, 60), FG3_PCT: stat(0.35, 40) } }
     case "/api/players/13": return { ...season, ...PLAYERS[1], id: 13, name: "Cy Dahl", teams_this_season: ["T2"], qualified: false, draft: { year: null, round: null, pick: null }, career: { seasons: 1, games: 1, stats: {} }, stats: { FG3_PCT: stat(1, null), BLK_PG: stat(2, null) } }
