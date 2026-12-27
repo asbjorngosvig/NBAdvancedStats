@@ -257,7 +257,7 @@ sorted by pressing the name of a stat: in tables, box scores, and on player and 
 
 #### Logos of teams
 
-Every abbreviation of a team has a logo in front of it. They are our own drawings of something that fits the name of the team, not the
+Teams have a logo in front of their abbreviation, except beside the names of players in lists, where there are only the letters. The logos are our own drawings of something that fits the name of the team, not the
 logos of the NBA, which are trademarks: `frontend/public/logos/<abbreviation>.svg`. Each has a white edge, so that it can be seen on dark
 backgrounds too. Teams that no longer exist, in earlier seasons, only have their letters. `TeamMark` shows the logo and the letters, and `TeamLogo` only the logo.
 
