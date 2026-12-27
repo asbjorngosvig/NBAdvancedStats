@@ -14,7 +14,8 @@ export const game = (date: string, changes: Partial<Game> = {}): Game => ({
   home: side(1), away: side(2), ...changes,
 })
 export const GAMES = [
-  game(addDays(today, -1), { status: "final", status_text: "Final/OT", home: side(1, 101), away: side(2, 99) }),
+  game(addDays(today, -1), { status: "final", status_text: "Final/OT", home: { ...side(1, 101), top_scorers: [{ id: 11, name: "Ann Čapek", points: 31 }] },
+    away: { ...side(2, 99), top_scorers: [{ id: 12, name: "Bo Berg", points: 24 }, { id: 13, name: "Cy Young", points: 24 }] } }),
   game(addDays(today, 2)),
 ]
 export const stat = (value: number, percentile: number | null) => ({ value, rank: percentile == null ? null : 1, of: 30, percentile })

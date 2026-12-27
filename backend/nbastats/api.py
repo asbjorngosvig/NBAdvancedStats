@@ -421,6 +421,20 @@ def game_day(now: datetime | None = None) -> date:
     return ((now or datetime.now(UTC)).astimezone(ZoneInfo("America/New_York")) - timedelta(hours=6)).date()
 
 
+def top_scorers(con: sqlite3.Connection, season: str) -> dict[tuple, list[dict]]:
+    """The player with the most points by game and team, in every part of the season. Ties give several."""
+    if not con.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'player_games'").fetchone():
+        return {}
+    best = defaultdict(list)
+    for r in con.execute("""SELECT * FROM (
+            SELECT GAME_ID, TEAM_ID, PLAYER_ID, PLAYER_NAME, PTS, MIN,
+                   RANK() OVER (PARTITION BY GAME_ID, TEAM_ID ORDER BY PTS DESC) AS place
+            FROM player_games WHERE SEASON = ? AND PTS IS NOT NULL)
+            WHERE place = 1 ORDER BY MIN DESC, PLAYER_ID""", (season,)):
+        best[r["GAME_ID"], r["TEAM_ID"]].append({"id": r["PLAYER_ID"], "name": r["PLAYER_NAME"], "points": r["PTS"]})
+    return dict(best)
+
+
 @app.get("/api/schedule")
 def schedule(database: OpenDatabase,
              season: Annotated[str | None, Query(pattern=r"^\d{4}-\d{2}$", description="Default: the latest")] = None,
@@ -444,11 +458,15 @@ def schedule(database: OpenDatabase,
     if not (start or end or season):
         start = game_day()
 
+    whole = Season(database, found["season"], WHOLE_SEASON)
+    best = whole.cached("best", "player_games", lambda: top_scorers(database.con, found["season"]))
+
     def side(g, name):
         return {"id": g[f"{name}_TEAM_ID"], "team": g[f"{name}_TEAM_ABBREVIATION"], "name": g[f"{name}_TEAM_NAME"],
-                "score": g[f"{name}_SCORE"], "wins": g[f"{name}_WINS"], "losses": g[f"{name}_LOSSES"]}
+                "score": g[f"{name}_SCORE"], "wins": g[f"{name}_WINS"], "losses": g[f"{name}_LOSSES"],
+                "top_scorers": best.get((g["GAME_ID"], g[f"{name}_TEAM_ID"]), []) if g["STATUS"] == "final" else []}
 
-    rows = [g for g in Season(database, found["season"], WHOLE_SEASON).table(SCHEDULE.table)
+    rows = [g for g in whole.table(SCHEDULE.table)
             if (not start or g["GAME_DATE"] >= start.isoformat()) and (not end or g["GAME_DATE"] <= end.isoformat())
             and (team_id is None or team_id in (g["HOME_TEAM_ID"], g["AWAY_TEAM_ID"]))
             and status in (None, g["STATUS"])]

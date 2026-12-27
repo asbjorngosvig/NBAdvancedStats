@@ -22,7 +22,7 @@ it("has a box for every game of the day, with the visiting team first and an arr
   shows(addDays(today, -1))
   await waitFor(() => expect(boxes()).toEqual(["Final/OTT299T1101"]))
   const link = gamesBar().getByRole("link", { name: "T2 99 Final/OT 101 T1" })
-  expect(link.getAttribute("href")).toBe(`/games?day=${addDays(today, -1)}`)
+  expect(link.getAttribute("href")).toBe(`/schedule?day=${addDays(today, -1)}`)
   expect(["T2", "T1"].map((name) => gamesBar().getByRole("link", { name }).getAttribute("href"))).toEqual(["/teams/2", "/teams/1"])
   expect(["101", "99"].map((score) => gamesBar().getByText(score).className.includes("font-bold"))).toEqual([true, false])
   await press("Day after")
@@ -72,32 +72,32 @@ it("can be used with the keyboard, and closes the calendar on a click elsewhere"
 })
 
 it("opens the calendar on the month of the day, and goes to the day chosen there", async () => {
-  open("/games?day=2026-11-18")
+  open("/schedule?day=2026-11-18")
   await userEvent.click(dayButton())
   const calendar = within(gamesBar().getByRole("dialog"))
   expect(calendar.getByText("November 2026")).toBeTruthy()
   await userEvent.click(calendar.getByRole("button", { name: "Next month" }))
   await userEvent.click(calendar.getByRole("button", { name: /^December 3,/ }))
-  expect(address).toBe("/games?day=2026-12-03")
+  expect(address).toBe("/schedule?day=2026-12-03")
   shows("2026-12-03")
   expect(gamesBar().queryByRole("dialog")).toBeNull()
 })
 
-it("shows today on the games page when no day is asked for, also after another day was chosen elsewhere", async () => {
+it("shows today on the schedule when no day is asked for, also after another day was chosen elsewhere", async () => {
   open("/players")
   await press("Day before")
-  await userEvent.click(screen.getByRole("link", { name: "Games" }))
-  expect(address).toBe("/games")
+  await userEvent.click(screen.getByRole("link", { name: "Schedule" }))
+  expect(address).toBe("/schedule")
   shows(today)
 })
 
-it("keeps the games page and the bar on the same day", async () => {
+it("keeps the schedule and the bar on the same day", async () => {
   const yesterday = addDays(today, -1)
-  open(`/games?day=${yesterday}`)
+  open(`/schedule?day=${yesterday}`)
   await waitFor(() => expect(screen.getAllByRole("article")).toHaveLength(2)) // the whole week
   shows(yesterday)
   await press("Day after")
-  expect(address).toBe(`/games?day=${today}`)
+  expect(address).toBe(`/schedule?day=${today}`)
   await waitFor(() => expect(screen.getAllByRole("article")).toHaveLength(1))
 })
 
@@ -125,7 +125,7 @@ it("shows the next games of a team on the visitor's own day, and says when one i
 it("shows a game on the visitor's day when the American day is another one", async () => {
   const start = new Date(`${addDays(today, 1)}T12:00:00`) // noon tomorrow here
   fake.extraGames = [game(today, { id: "abroad", start: start.toISOString(), home: side(7) })]
-  open(`/games?day=${addDays(today, 1)}`)
+  open(`/schedule?day=${addDays(today, 1)}`)
   const heading = await screen.findByRole("heading", { name: new RegExp(`${label(visitorDay(start)).source}.*1 game$`) })
   expect(within(heading.parentElement!).getByRole("link", { name: "Team 7" })).toBeTruthy()
   expect(within(heading.parentElement!).getByText(/^0?12[:.]00/)).toBeTruthy() // without a weekday
@@ -134,7 +134,7 @@ it("shows a game on the visitor's day when the American day is another one", asy
 })
 
 it("says when the chosen day has no games", async () => {
-  open(`/games?day=${today}`)
+  open(`/schedule?day=${today}`)
   expect((await within(screen.getByRole("main")).findByText(/^No games on/)).textContent).toContain(showDay(today, { weekday: "long", month: "long", day: "numeric" }))
   expect(screen.getAllByRole("article")).toHaveLength(1)
 })

@@ -18,7 +18,7 @@ version of the website work. It is not online yet.
 - [x] Calculated stats: season averages from game logs, SRS, expected wins, PER, Win Shares, BPM, VORP
 - [x] Career averages and career BPM for every player
 - [x] API
-- [x] Website, first version: sortable stats tables, games calendar, standings, team and player pages, search
+- [x] Website, first version: sortable stats tables, schedule, standings, team and player pages, search
 - [x] Website: leaderboards, and comparison of players or teams
 - [ ] Website: earlier seasons and playoffs
 - [ ] Automatic updates after games
@@ -137,7 +137,7 @@ http://localhost:8000/api/docs shows every option and lets you try it out.
 |---|---|
 | `/api/status` | Seasons in the database, number of games, last update |
 | `/api/groups` | The groups of stats and the stats in each |
-| `/api/schedule` | Upcoming and played games, by date, team or status |
+| `/api/schedule` | Upcoming and played games, by date, team or status, with the top scorers of finished games |
 | `/api/standings` | Both conferences |
 | `/api/search?q=jokic` | Teams and players by name, accents optional |
 | `/api/teams`, `/api/players` | Everyone with their stats. Can be sorted and filtered, for tables and leaderboards, with `percentiles=true` for the percentile of every stat, and `award_eligible_only=true` for players on pace for season awards |
@@ -211,7 +211,7 @@ to the API and answer every other unknown address with `index.html`.
 | `/compare/players?ids=1,2`, `/compare/teams?ids=1,2` | Up to four side by side, with the best number in each row marked |
 | `/glossary` | Every stat in plain words |
 | `/ratings` | How the ratings and the tiers work |
-| `/standings`, `/games` | Both conferences, and a week of games |
+| `/standings`, `/schedule` | Both conferences, and a week of games with the top scorers of finished ones |
 
 The badge next to a player or team comes from their overall rating: Z from 97, S from 90, A from 70,
 B from 50, C from 40, D from 30 and F below, so that S is rare and Z very rare. There is no fixed number of

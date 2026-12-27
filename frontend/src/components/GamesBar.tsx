@@ -33,7 +33,7 @@ function GameBox({ game }: { game: Game }) {
   )
   return (
     <li className="relative flex max-w-[190px] min-w-[128px] flex-1 flex-col gap-1.5 border-r border-line py-2 pr-4 pl-3 hover:bg-raised">
-      <Link to={`/games?day=${game.date}`} className="absolute inset-0"
+      <Link to={`/schedule?day=${game.date}`} className="absolute inset-0"
         aria-label={[game.away.team, game.away.score, state, game.home.score, game.home.team].filter((x) => x != null).join(" ")} />
       <span className={`flex items-center gap-1.5 text-[12px] leading-tight font-semibold whitespace-nowrap ${playing ? "text-live" : game.status === "final" ? "text-ink" : "text-soft"}`}>
         {playing && <span aria-hidden className="size-1.5 rounded-full bg-live" />}{state}
@@ -51,9 +51,9 @@ export function GamesBar() {
   const [picked, setPicked] = useState(() => visitorDay())
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLElement>(null), dayButton = useRef<HTMLButtonElement>(null)
-  const onGamesPage = pathname === "/games"
+  const onSchedule = pathname === "/schedule"
   const inAddress = params.get("day"), today = visitorDay()
-  const day = !onGamesPage ? picked : isDay(inAddress) ? inAddress : today
+  const day = !onSchedule ? picked : isDay(inAddress) ? inAddress : today
   const monday = weekStart(day) // a week at a time, so that the next day is there at once
   const { games: week, error, retry } = useSchedule(addDays(monday, -1), addDays(monday, 6))
   // A game that began before midnight can still be played.
@@ -61,7 +61,7 @@ export function GamesBar() {
 
   const pick = (d: string) => {
     setPicked(d)
-    if (onGamesPage) setParams({ day: d })
+    if (onSchedule) setParams({ day: d })
   }
   useEffect(() => setOpen(false), [pathname, search])
   useEffect(() => {

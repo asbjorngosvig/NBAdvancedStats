@@ -39,9 +39,9 @@ test("a game being played is readable in both themes", async ({ page }) => {
     await route.fulfill({ response, json: { ...body, rows: body.rows.map((g: object) => ({ ...g, status: "live", start })) } })
   })
   for (const theme of ["dark", "light"]) {
-    await page.goto("/games")
+    await page.goto("/schedule")
     await page.evaluate((t) => localStorage.setItem("theme", t), theme)
-    await ready(page, "/games")
+    await ready(page, "/schedule")
     await expect(page.getByText("In progress").first()).toBeVisible()
     const { violations } = await new AxeBuilder({ page }).withRules("color-contrast").analyze()
     expect.soft(violations.flatMap((v) => v.nodes.slice(0, 3).map((n) => `${n.target} ${n.any[0]?.message ?? ""}`)), theme).toEqual([])

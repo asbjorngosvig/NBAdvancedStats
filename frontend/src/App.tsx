@@ -3,7 +3,7 @@ import { Link, Navigate, Route, Routes, useLocation } from "react-router"
 import { GamesBar } from "./components/GamesBar"
 import { Header } from "./components/Header"
 import { Loading, Page } from "./components/Page"
-import { GamesPage } from "./pages/GamesPage"
+import { OldGamesAddress, SchedulePage } from "./pages/SchedulePage"
 import { GlossaryPage } from "./pages/GlossaryPage"
 import { HomePage } from "./pages/HomePage"
 import { ComparePage } from "./pages/ComparePage"
@@ -46,7 +46,8 @@ export function App() {
             <Route path="/standings" element={<StandingsPage />} />
             <Route path="/glossary" element={<GlossaryPage />} />
             <Route path="/ratings" element={<RatingsPage />} />
-            <Route path="/games" element={<GamesPage />} />
+            <Route path="/schedule" element={<SchedulePage />} />
+            <Route path="/games" element={<OldGamesAddress />} />
             <Route path="*" element={<Page title="Page not found">Use the menu or the search to find your way.</Page>} />
           </Routes>
         </Suspense>

@@ -12,6 +12,8 @@ export type Table = { season: string; season_type: string; total: number; rows: 
 export type Side = {
   id: number | null; team: string | null; name: string | null; score: number | null
   wins: number | null; losses: number | null
+  /** Empty until the game is finished and its stats are in. */
+  top_scorers?: { id: number; name: string; points: number }[]
 }
 export type Game = {
   id: string; type: string; date: string; start: string | null

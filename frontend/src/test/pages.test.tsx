@@ -52,9 +52,9 @@ it("shows a player", async () => {
   expect(screen.getByText("Season average 2.0")).toBeTruthy()
   expect(await screen.findByText("Pick and roll, ball handler")).toBeTruthy()
   expect(screen.queryByText("Post up")).toBeNull() // that one is on defense
-  expect(cells(/At the rim/)).toEqual(["75.0", "30", "60", "50.0"])
-  expect(cells(/Corner three/)).toEqual(["0.0", "–", "0", "–"])
-  expect(cells(/^T1 500/)).toEqual(["500", "+6.0", "–", "–"])
+  expect(cells(/At the rim/)).toEqual(["75.0", "30", "60", "50.0", "1st/30"])
+  expect(cells(/Corner three/)).toEqual(["0.0", "–", "0", "–", "–"])
+  expect(cells(/^T1 500/)).toEqual(["500", "+6.0", "–", "–", "–"])
   expect(cells(/Dec 21/).slice(0, 4)).toEqual(["T1 @ T3", "L", "30", "10"])
 })
 
@@ -240,7 +240,7 @@ it("opens the player from the badge on the front page too", async () => {
 
 it("shows a game whose American date is after the week, but which is on its last day here", async () => {
   fake.extraGames = [game(addDays(today, 7), { start: `${addDays(today, 6)}T12:00:00Z`, home: side(8) })]
-  open("/games")
+  open("/schedule")
   expect(await screen.findByText("Team 8")).toBeTruthy()
 })
 
@@ -269,7 +269,7 @@ it.each([
   ["/", ["Ann Čapek", "/players/11"], ["Team 2", "/teams/2"]], ["/players", ["Ann Čapek", "/players/11"], ["T1", "/teams/1"]],
   ["/teams", ["Team 1", "/teams/1"], ["T1", "/teams/1"]], ["/leaders/players", ["Bo Berg", "/players/12"], ["T2", "/teams/2"]],
   ["/compare/players?ids=11", ["Ann Čapek", "/players/11"], ["T1", "/teams/1"]], ["/compare/teams?ids=1,2", ["Team 2", "/teams/2"], ["T2", "/teams/2"]],
-  ["/standings", ["Team 1", "/teams/1"], ["T1", "/teams/1"]], [`/games?day=${today}`, ["Team 1", "/teams/1"], ["T2", "/teams/2"]],
+  ["/standings", ["Team 1", "/teams/1"], ["T1", "/teams/1"]], [`/schedule?day=${today}`, ["Team 1", "/teams/1"], ["T2", "/teams/2"]],
   ["/players/11", ["T1", "/teams/1"], ["T2", "/teams/2"]], ["/teams/1", ["Ann Čapek", "/players/11"], ["B. Berg", "/players/12"], ["T2", "/teams/2"]],
 ] as [string, ...[string, string][]][])("leads from every name on %s to the player or team", async (page, ...links) => {
   open(page)
@@ -307,4 +307,22 @@ it("colors wins green and losses red in the game log", async () => {
   const log = within(await screen.findByRole("region", { name: "Game log" }))
   for (const text of ["W", "+12"]) expect(log.getByText(text).className).toContain("text-good")
   for (const text of ["L", "−8"]) expect(log.getByText(text).className).toContain("text-bad")
+})
+
+it("shows a finished game on one line with who scored the most for both teams", async () => {
+  open(`/schedule?day=${addDays(today, -1)}`)
+  const [finished, next] = await screen.findAllByRole("article")
+  expect(finished.textContent).toMatch(/^Final\/OTT2Team 299–101T1Team 1/)
+  const tops = within(finished).getAllByTitle(/^Most points/).map((e) => e.textContent)
+  expect(tops).toEqual(["T2Bo Berg, Cy Young24", "T1Ann Čapek31"])
+  expect(within(finished).getByRole("link", { name: "Ann Čapek" }).getAttribute("href")).toBe("/players/11")
+  expect(within(next).queryAllByTitle(/^Most points/)).toEqual([])
+  expect(next.textContent).toContain("@")
+  expect(next.textContent).toContain("Arena, City")
+})
+
+it("still finds the schedule at its old address, on the same day", async () => {
+  open(`/games?day=${today}`)
+  expect(await screen.findByRole("heading", { level: 1, name: "Schedule" })).toBeTruthy()
+  expect(address).toBe(`/schedule?day=${today}`)
 })

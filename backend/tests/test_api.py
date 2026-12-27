@@ -172,9 +172,28 @@ def test_schedule_contents(get, games):
     result = get("/schedule", end="2026-12-23")
     game, = result["rows"]
     assert result["total"] == 1 and result["season"] == S and result["updated_at"]
-    assert game["home"] == {"id": 1, "team": "T1", "name": "Team 1", "score": 101, "wins": 1, "losses": 2}
+    assert game["home"] == {"id": 1, "team": "T1", "name": "Team 1", "score": 101, "wins": 1, "losses": 2,
+                            "top_scorers": []}
     assert (game["away"]["score"], game["national_tv"], game["neutral"]) == (102, "ABC", False)
     assert [s["season_type"] for s in get("/status")["seasons"]] == [ST]  # the schedule is not a part of the season
+
+
+def test_schedule_has_the_top_scorers_of_finished_games(get, con, games):
+    def play(season_type, *rows):
+        con.executemany("INSERT INTO player_games (SEASON, SEASON_TYPE, GAME_ID, TEAM_ID, PLAYER_ID, PLAYER_NAME, PTS,"
+                        f" MIN) VALUES ('{S}', '{season_type}', ?, ?, ?, ?, ?, ?)", rows)
+        con.commit()
+    play(ST, ("g1", 1, 101, "Ann", 20, 30), ("g1", 1, 102, "Bo", 31, 35), ("g1", 1, 103, "Cy", None, None),
+         ("g1", 2, 201, "Di", 24, 20), ("g1", 2, 202, "Ed", 24, 33),  # both 24, Ed played more
+         ("g3", 1, 101, "Ann", 9, 9))  # is not finished yet
+    play("Playoffs", ("g2", 3, 301, "Flo", 12, 40))
+    db.set_status(con, "player_games", S, ST, row_count=1)
+    by_id = {g["id"]: g for g in get("/schedule", season=S)["rows"]}
+    first, second, live = by_id["g1"], by_id["g2"], by_id["g3"]
+    assert first["home"]["top_scorers"] == [{"id": 102, "name": "Bo", "points": 31}]
+    assert [p["name"] for p in first["away"]["top_scorers"]] == ["Ed", "Di"]
+    assert [p["name"] for p in second["home"]["top_scorers"]] == ["Flo"] and second["away"]["top_scorers"] == []
+    assert live["home"]["top_scorers"] == []
 
 
 def test_schedule_that_was_never_downloaded(get, con):
