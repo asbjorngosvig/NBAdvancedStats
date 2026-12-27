@@ -172,9 +172,28 @@ def test_schedule_contents(get, games):
     result = get("/schedule", end="2026-12-23")
     game, = result["rows"]
     assert result["total"] == 1 and result["season"] == S and result["updated_at"]
-    assert game["home"] == {"id": 1, "team": "T1", "name": "Team 1", "score": 101, "wins": 1, "losses": 2}
+    assert game["home"] == {"id": 1, "team": "T1", "name": "Team 1", "score": 101, "wins": 1, "losses": 2,
+                            "top_scorers": []}
     assert (game["away"]["score"], game["national_tv"], game["neutral"]) == (102, "ABC", False)
     assert [s["season_type"] for s in get("/status")["seasons"]] == [ST]  # the schedule is not a part of the season
+
+
+def test_schedule_has_the_top_scorers_of_finished_games(get, con, games):
+    def play(season_type, *rows):
+        con.executemany("INSERT INTO player_games (SEASON, SEASON_TYPE, GAME_ID, TEAM_ID, PLAYER_ID, PLAYER_NAME, PTS,"
+                        f" MIN) VALUES ('{S}', '{season_type}', ?, ?, ?, ?, ?, ?)", rows)
+        con.commit()
+    play(ST, ("g1", 1, 101, "Ann", 20, 30), ("g1", 1, 102, "Bo", 31, 35), ("g1", 1, 103, "Cy", None, None),
+         ("g1", 2, 201, "Di", 24, 20), ("g1", 2, 202, "Ed", 24, 33),  # both 24, Ed played more
+         ("g3", 1, 101, "Ann", 9, 9))  # is not finished yet
+    play("Playoffs", ("g2", 3, 301, "Flo", 12, 40))
+    db.set_status(con, "player_games", S, ST, row_count=1)
+    by_id = {g["id"]: g for g in get("/schedule", season=S)["rows"]}
+    first, second, live = by_id["g1"], by_id["g2"], by_id["g3"]
+    assert first["home"]["top_scorers"] == [{"id": 102, "name": "Bo", "points": 31}]
+    assert [p["name"] for p in first["away"]["top_scorers"]] == ["Ed", "Di"]
+    assert [p["name"] for p in second["home"]["top_scorers"]] == ["Flo"] and second["away"]["top_scorers"] == []
+    assert live["home"]["top_scorers"] == []
 
 
 def test_schedule_that_was_never_downloaded(get, con):
@@ -531,6 +550,27 @@ def test_compare(get):
     assert len(get("/compare/teams", ids="1,2,3")["rows"]) == 3
 
 
+def test_players_with_too_few_minutes_get_the_percentile_they_would_have(get, con):
+    ranked = [i for (i,) in con.execute("SELECT PLAYER_ID FROM calc_player WHERE PLAYER_ID != 101").fetchall()
+              if get(f"/players/{i}")["qualified"]]
+    # The others score 1, 2, 3 and so on, and lose the ball as often.
+    edit(con, *(f"UPDATE calc_player SET PTS_PG = {n}, TOV_PG = {n} WHERE PLAYER_ID = {i}"
+                for n, i in enumerate(ranked, 1)))
+    everyone = get("/players/102")["stats"]
+    assert not any("would_be" in s for s in everyone.values())
+    edit(con, "UPDATE calc_player SET MIN = 30, GP = 2, PTS_PG = 8, TOV_PG = 8, FG3M = 2, FG3_PCT = 0.9 "
+              "WHERE PLAYER_ID = 101")
+    stats, others = get("/players/101")["stats"], len(ranked)
+    assert (stats["PTS_PG"]["rank"], stats["PTS_PG"]["percentile"], stats["PTS_PG"]["of"]) == (None, None, others)
+    assert stats["PTS_PG"]["would_be"] == round(100 * 7 / others, 1)  # better than those with 1 to 7
+    assert stats["TOV_PG"]["would_be"] == round(100 * (others - 8) / others, 1)  # and than those with 9 or more
+    assert stats["FG3_PCT"]["would_be"] == 100  # two in two games are enough, one is not
+    edit(con, "UPDATE calc_player SET FG3M = 1 WHERE PLAYER_ID = 101")
+    assert "would_be" not in get("/players/101")["stats"]["FG3_PCT"]
+    # The ranked players are only compared with each other.
+    assert get("/players/102")["stats"]["PTS_PG"]["of"] == others == everyone["PTS_PG"]["of"] - 1
+
+
 def test_game_log_is_newest_first(get):
     for url in ("/teams/1/games", "/players/101/games"):
         dates = [g["GAME_DATE"] for g in get(url)["rows"]]
@@ -569,6 +609,25 @@ def test_on_off(get, con):
     assert get("/players/101/on-off")["rows"] == [first]
 
 
+def test_on_off_ranks_the_difference_in_the_league(get, con):
+    games = {t["id"]: t["GP"] for t in get("/teams", columns="GP")["rows"]}
+
+    def save_sides(players):
+        for status in ("On", "Off"):
+            save(con, "player_on_off", [
+                {"TEAM_ID": team, "TEAM_ABBREVIATION": "T", "VS_PLAYER_ID": p, "VS_PLAYER_NAME": "A", "GP": 5,
+                 "MIN": 10 * games[team] - few, "OFF_RATING": 1.0, "DEF_RATING": 1.0,
+                 "NET_RATING": net if status == "On" else 0.0} for p, team, net, few in players],
+                 const={"COURT_STATUS": status})
+    # 103 is best, but one minute short. 101 played for two teams, which count one by one.
+    save_sides([(101, 1, 4.0, 0), (101, 2, -3.0, 0), (102, 1, 9.0, 0), (103, 2, 20.0, 1), (104, 2, 4.0, 0)])
+
+    def ranks(url):
+        return {(r["player_id"], r["team_id"]): (r["rank"], r["of"]) for r in get(url)["rows"]}
+    assert ranks("/players/101/on-off") == {(101, 1): (2, 4), (101, 2): (4, 4)}
+    assert ranks("/teams/2/on-off") == {(101, 2): (4, 4), (103, 2): (None, 4), (104, 2): (2, 4)}
+
+
 def test_shot_defense_has_the_same_columns_for_every_distance(get, con):
     shared = {"CLOSE_DEF_PERSON_ID": 101, "GP": 5, "FREQ": 1.0}
     save(con, "player_shot_defense", [{**shared, "D_FGM": 7, "D_FGA": 14, "D_FG_PCT": 0.5, "NORMAL_FG_PCT": 0.45,
@@ -585,6 +644,22 @@ def test_play_types(get, con):
          const={"PLAY_TYPE": "Cut", "TYPE_GROUPING": "offensive"})
     assert [(r["PLAY_TYPE"], r["PPP"]) for r in get("/teams/1/play-types")["rows"]] == [("Cut", 1.1)]
     assert get("/players/101/play-types")["rows"] == []
+
+
+def test_play_types_are_ranked_among_the_same_play(get, con):
+    def save_play(play, side, points):
+        save(con, "team_play_types", [{"TEAM_ID": t, "PPP": p} for t, p in points.items()],
+             const={"PLAY_TYPE": play, "TYPE_GROUPING": side})
+    save_play("Cut", "offensive", {1: 1.1, 2: 0.9, 3: 1.1, 4: None})
+    save_play("Cut", "defensive", {1: 1.1, 2: 0.9})
+    save_play("Postup", "offensive", {1: 0.8})
+
+    def ranks(team):
+        rows = get(f"/teams/{team}/play-types")["rows"]
+        return {(r["PLAY_TYPE"], r["TYPE_GROUPING"]): (r["RANK"], r["OF"]) for r in rows}
+    assert ranks(1) == {("Cut", "offensive"): (1, 3), ("Cut", "defensive"): (2, 2), ("Postup", "offensive"): (1, 1)}
+    assert ranks(2) == {("Cut", "offensive"): (3, 3), ("Cut", "defensive"): (1, 2)}
+    assert ranks(4) == {("Cut", "offensive"): (None, 3)}
 
 
 def test_latest_season_is_the_default(get, con):

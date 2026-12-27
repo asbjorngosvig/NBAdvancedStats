@@ -1,6 +1,6 @@
 import { useApi, type Kind, type Stats } from "../lib/api"
 import { localDay, showDay } from "../lib/dates"
-import { format } from "../lib/format"
+import { format, placeOf } from "../lib/format"
 import { titleOf } from "../lib/stats"
 import { Panel, PanelFailed } from "./Page"
 import { SmallTable } from "./SmallTable"
@@ -8,15 +8,17 @@ import { Matchup, NameLink } from "./Names"
 import { Rated } from "./Tier"
 
 export type GameRow = { GAME_ID: string; GAME_DATE: string; START_UTC: string | null; MATCHUP: string; WL: string | null } & Record<string, number | string | null>
-type PlayType = { PLAY_TYPE: string; TYPE_GROUPING: string; TEAM_ID: number; TEAM_ABBREVIATION: string; PERCENTILE: number | null; POSS: number | null; POSS_PCT: number | null; PPP: number | null; EFG_PCT: number | null }
+type PlayType = { PLAY_TYPE: string; TYPE_GROUPING: string; TEAM_ID: number; TEAM_ABBREVIATION: string; PERCENTILE: number | null; POSS: number | null; POSS_PCT: number | null; PPP: number | null; EFG_PCT: number | null; RANK: number | null; OF: number }
 type Side = { MIN: number; OFF_RATING: number; DEF_RATING: number; NET_RATING: number } | null
-type OnOff = { team_id: number; team: string; player_id: number; name: string; on: Side; off: Side; net_difference: number | null }
+type OnOff = { team_id: number; team: string; player_id: number; name: string; on: Side; off: Side; net_difference: number | null; rank: number | null; of: number }
 
 const TITLES: Record<string, string> = {
   Isolation: "Isolation", Transition: "Transition", PRBallHandler: "Pick and roll, ball handler",
   PRRollman: "Pick and roll, roll man", Postup: "Post up", Spotup: "Spot up", Handoff: "Handoff", Cut: "Cut",
   OffScreen: "Off screen", OffRebound: "Putback", Misc: "Other",
 }
+
+const Rank = ({ rank, of }: { rank?: number | null; of?: number }) => <span className="text-soft max-sm:text-[12px]">{placeOf(rank, of)}</span>
 
 export function GameLog({ rows, kind }: { rows: GameRow[]; kind: Kind }) {
   const whole = (r: GameRow, c: string) => format(r[c], "whole")
@@ -30,10 +32,10 @@ export function GameLog({ rows, kind }: { rows: GameRow[]; kind: Kind }) {
         ["+/−", kind === "players" ? "Points the team won or lost by with the player on the court" : "Points won or lost by"]]}
         rows={rows.map((r) => ({ key: `${r.GAME_ID}`, cells: [
           <span className="whitespace-nowrap">{showDay(localDay(r.START_UTC, r.GAME_DATE), { month: "short", day: "numeric" })}</span>, <Matchup text={r.MATCHUP} />,
-          <span className={r.WL === "W" ? "font-bold" : "text-soft"}>{r.WL}</span>,
+          <span className={`font-bold ${r.WL === "W" ? "text-good" : r.WL === "L" ? "text-bad" : ""}`}>{r.WL}</span>,
           ...(kind === "players" ? [whole(r, "MIN")] : []),
           <strong>{whole(r, "PTS")}</strong>, whole(r, "REB"), whole(r, "AST"), whole(r, "STL"), whole(r, "BLK"), whole(r, "TOV"),
-          shots(r, "FGM", "FGA"), shots(r, "FG3M", "FG3A"), shots(r, "FTM", "FTA"), format(r.PLUS_MINUS, "signed").replace(".0", ""),
+          shots(r, "FGM", "FGA"), shots(r, "FG3M", "FG3A"), shots(r, "FTM", "FTA"), <span className={Number(r.PLUS_MINUS) > 0 ? "text-good" : Number(r.PLUS_MINUS) < 0 ? "text-bad" : ""}>{format(r.PLUS_MINUS, "signed").replace(".0", "")}</span>,
         ] }))} />
     </Panel>
   )
@@ -48,10 +50,10 @@ export function PlayTypes({ kind, id }: { kind: Kind; id: string }) {
   return (
     <Panel title="Play types on offense" note="Per game">
       <SmallTable label="Play types" head={[["Play", "How the possession ended"], ["Share%", "Share of all possessions that ended with this play"],
-        ["Poss", "Possessions per game that ended with this play"], ["PPP", "Points scored per possession with this play"], ["eFG%", titleOf(kind, "EFG_PCT")]]}
+        ["Poss", "Possessions per game that ended with this play"], ["PPP", "Points scored per possession with this play"], ["Rank", "Place in the league in points per possession with this play"], ["eFG%", titleOf(kind, "EFG_PCT")]]}
         rows={rows.map((r) => ({ key: `${r.PLAY_TYPE}-${r.TEAM_ID}`,
           cells: [<>{TITLES[r.PLAY_TYPE] ?? r.PLAY_TYPE}{teams > 1 && <> (<NameLink kind="teams" id={r.TEAM_ID}>{r.TEAM_ABBREVIATION}</NameLink>)</>}</>,
-            format(r.POSS_PCT, "share"), format(r.POSS, "one"), <Rated always percentile={r.PERCENTILE == null ? null : r.PERCENTILE * 100}>{format(r.PPP, "two")}</Rated>, format(r.EFG_PCT, "share")],
+            format(r.POSS_PCT, "share"), format(r.POSS, "one"), <Rated percentile={r.PERCENTILE == null ? null : r.PERCENTILE * 100}>{format(r.PPP, "two")}</Rated>, <Rank rank={r.RANK} of={r.OF} />, format(r.EFG_PCT, "share")],
         }))} />
     </Panel>
   )
@@ -68,11 +70,11 @@ export function ShotZones({ kind, id }: { kind: Kind; id: string }) {
   if (!data || !total) return null
   return (
     <Panel title="Shot zones" note="This season">
-      <SmallTable label="Shot zones" head={[["Zone", "Where the shot was taken"], ["Share%", "Share of all shots taken from here"], ["FGM", "Shots made from here"], ["FGA", "Shots taken from here"], ["FG%", "Share of shots from here that went in"]]}
+      <SmallTable label="Shot zones" head={[["Zone", "Where the shot was taken"], ["Share%", "Share of all shots taken from here"], ["FGM", "Shots made from here"], ["FGA", "Shots taken from here"], ["FG%", "Share of shots from here that went in"], ["Rank", `Place in the league in FG% from here${kind === "players" ? ", among those with enough minutes and shots" : ""}`]]}
         rows={ZONES.map(([zone, name], i) => {
           const pct = data.stats[`${zone}_FG_PCT`]
           return { key: zone, cells: [name, format(attempts[i] / total, "share"), format(data.stats[`${zone}_FGM`]?.value, "whole"),
-              format(attempts[i], "whole"), attempts[i] ? <Rated always percentile={pct?.percentile}>{format(pct?.value, "share")}</Rated> : "–"] }
+              format(attempts[i], "whole"), attempts[i] ? <Rated percentile={pct?.percentile}>{format(pct?.value, "share")}</Rated> : "–", <Rank rank={pct?.rank} of={pct?.of} />] }
         })} />
     </Panel>
   )
@@ -87,11 +89,11 @@ export function OnOff({ kind, id }: { kind: Kind; id: string }) {
     <Panel title={kind === "players" ? "Team with and without this player" : "With and without each player"} note="Net rating: points better than opponents per 100 possessions">
       <SmallTable tall label="On and off court" head={[[kind === "players" ? "Team" : "Player", ""], ["MIN", "Minutes with the player on the court this season"],
         ["On", "Points better than opponents per 100 possessions with the player on the court"], ["Off", "Points better than opponents per 100 possessions without the player"],
-        ["Diff", "How much better the team is with the player than without"]]}
+        ["Diff", "How much better the team is with the player than without"], ["Rank", "Place in the league in this difference, among those with at least 10 minutes per team game"]]}
         rows={rows.map((r) => ({ key: `${r.player_id}-${r.team_id}`, cells: [
           kind === "players" ? <NameLink kind="teams" id={r.team_id}>{r.team}</NameLink> : <NameLink kind="players" id={r.player_id} className="[overflow-wrap:anywhere]">{r.name}</NameLink>,
           format(r.on?.MIN, "whole"), format(r.on?.NET_RATING, "signed"), format(r.off?.NET_RATING, "signed"),
-          <strong>{format(r.net_difference, "signed")}</strong>] }))} />
+          <strong>{format(r.net_difference, "signed")}</strong>, <Rank rank={r.rank} of={r.of} />] }))} />
     </Panel>
   )
 }

@@ -4,11 +4,11 @@ import { TIERS } from "../lib/tiers"
 // The same weights as in backend/nbastats/rating.py.
 export const PARTS: { name: string; intro: string; parts: [number, string, string][] }[] = [
   { name: "Offense", intro: "For players. A good offensive player creates a lot, and does it efficiently.", parts: [
-    [25, "Scoring", "Points per game beyond what a poor shooter would make of the same shots. Taking many shots only helps if enough of them go in, so it joins usage and true shooting in one number."],
-    [25, "Creation", "Points scored plus a bit more than one for each assist, per game. It rewards those who carry an offense."],
+    [30, "Creation", "Points scored plus a bit more than one for each assist, per game. It rewards those who carry an offense."],
+    [15, "Scoring", "Points per game beyond what a poor shooter would make of the same shots. Taking many shots only helps if enough of them go in, so it joins usage and true shooting in one number."],
     [20, "Impact while playing", "Offensive Box Plus/Minus. It counts less for players with few minutes, whose numbers are less certain."],
     [15, "Value over the season", "Offensive Win Shares. They grow with every game, so being available counts too."],
-    [15, "Team with and without", "How much more the team scores with the player on the court. It is pulled towards zero for players with few minutes."]] },
+    [20, "Team with and without", "How much more the team scores with the player on the court. It is pulled towards zero for players with few minutes."]] },
   { name: "Defense", intro: "For players. Defense leaves few traces in the box score, so almost half of this comes from other sources.", parts: [
     [35, "Impact while playing", "Defensive Box Plus/Minus, less for players with few minutes."],
     [25, "Shots defended", "How much worse opponents shoot than they usually do when this player is the closest defender, times the number of shots."],
@@ -41,7 +41,7 @@ export function RatingsPage() {
         <section className="panel p-5">
           <h2>Overall rating and tiers</h2>
           <p className="mt-1 text-soft">A player's overall rating takes both offense and defense into account, with an edge to offense. Players are compared to everyone who plays at least 10 minutes per team game. The others get no rating.</p>
-          <p className="mt-3 text-soft">The badge next to a name comes from the overall rating. S is meant to be rare, and Z is for the truly exceptional. There is no fixed number of places in a tier, so at times nobody may be Z.</p>
+          <p className="mt-3 text-soft">The badge next to a name comes from the overall rating. S is meant to be rare, and S+ is for the truly exceptional. There is no fixed number of places in a tier, so at times nobody may be S+.</p>
           <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-2">
             {TIERS.map((t, i) => (
               <li key={t.name} className="flex items-center gap-2">

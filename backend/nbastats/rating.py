@@ -9,11 +9,11 @@ from collections import defaultdict
 from statistics import fmean, pstdev
 
 OFFENSE_WEIGHTS = {
-    "scoring": 0.25,        # points beyond what a poor shooter makes of the same shots: both how much and how well
-    "creation": 0.25,       # how much of the offense a player carries
+    "creation": 0.30,       # how much of the offense a player carries
+    "scoring": 0.15,        # points beyond what a poor shooter makes of the same shots. OBPM and OWS count it too
     "obpm": 0.20,           # points added while playing, estimated from the box score
     "ows": 0.15,            # wins added over the season, so also playing often
-    "on_off": 0.15,         # how much more the team scores with the player, which also sees what no box score does
+    "on_off": 0.20,         # how much more the team scores with the player, which also sees what no box score does
 }
 DEFENSE_WEIGHTS = {
     "dbpm": 0.35,           # points saved while playing, estimated from the box score

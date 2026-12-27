@@ -8,7 +8,7 @@ import sqlite3
 import threading
 import unicodedata
 from bisect import bisect_left, bisect_right
-from collections import OrderedDict
+from collections import OrderedDict, defaultdict
 from contextlib import closing
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
@@ -20,7 +20,7 @@ from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
-from . import awards, db, nicknames, rating
+from . import awards, career, db, nicknames, rating
 from .datasets import SCHEDULE, WHOLE_SEASON, build_catalog
 
 SeasonType = Literal["Regular Season", "PlayIn", "Playoffs"]
@@ -191,12 +191,13 @@ OpenDatabase = Annotated[Database, Depends(database)]
 
 
 def seasons(con) -> list[sqlite3.Row]:
-    """The seasons with stats, also while all of them are being refreshed and `games` is unknown."""
+    """The seasons with stats, also while all of them are being refreshed and `games` is unknown.
+    Seasons that are only known as a part of careers do not count."""
     return con.execute("""SELECT season, season_type, MAX(games) games, MAX(updated_at) updated_at,
                                  SUM(error IS NOT NULL) failed FROM dataset_status
-                          WHERE season_type != ? GROUP BY season, season_type
+                          WHERE season_type != ? AND dataset != ? GROUP BY season, season_type
                           HAVING MAX(games) > 0 OR MAX(row_count) > 0
-                          ORDER BY season DESC, season_type DESC""", (WHOLE_SEASON,)).fetchall()
+                          ORDER BY season DESC, season_type DESC""", (WHOLE_SEASON, career.HISTORY)).fetchall()
 
 
 def current(database: OpenDatabase,
@@ -303,6 +304,26 @@ def ranked(season: Season, kind: Kind, table: str, ids: list[int]) -> dict[int, 
     qualified, field = qualifier(season, kind), ranked_values(season, kind, table)
     return {r[kind.id]: {c: place(c, r[c], values, qualified(r[kind.id], c, r)) for c, values in field.items()}
             for r in season.table(table) if r[kind.id] in ids}
+
+
+def player_stats(season: Season, id_: int) -> dict:
+    """The calculated stats of a player with ranks. Those who play too little to be ranked get `would_be`
+    instead: their percentile next to the ranked players, whose own ranks and percentiles stay the same.
+
+    A percentage needs as many made shots a game as for the ranking, but only in the games they played."""
+    kind = KINDS["players"]
+    stats = ranked(season, kind, "calc_player", [id_])[id_]
+    if qualifier(season, kind)(id_):
+        return stats
+    values, games = ranked_values(season, kind, "calc_player"), stats["GP"]["value"] or 0
+    for column, entry in stats.items():
+        made, minimum = QUALIFYING_MADE.get(column, (None, 0))
+        enough = games and (not made or (stats[made]["value"] or 0) * 82 >= minimum * games)
+        if enough and entry["value"] is not None and (others := values[column]):
+            lower, higher = bisect_left(others, entry["value"]), len(others) - bisect_right(others, entry["value"])
+            worse = higher if lower_is_better(column) else lower
+            entry["would_be"] = round(100 * worse / len(others), 1)
+    return stats
 
 
 # The standings columns worth showing, by the name they get in answers.
@@ -420,6 +441,20 @@ def game_day(now: datetime | None = None) -> date:
     return ((now or datetime.now(UTC)).astimezone(ZoneInfo("America/New_York")) - timedelta(hours=6)).date()
 
 
+def top_scorers(con: sqlite3.Connection, season: str) -> dict[tuple, list[dict]]:
+    """The player with the most points by game and team, in every part of the season. Ties give several."""
+    if not con.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'player_games'").fetchone():
+        return {}
+    best = defaultdict(list)
+    for r in con.execute("""SELECT * FROM (
+            SELECT GAME_ID, TEAM_ID, PLAYER_ID, PLAYER_NAME, PTS, MIN,
+                   RANK() OVER (PARTITION BY GAME_ID, TEAM_ID ORDER BY PTS DESC) AS place
+            FROM player_games WHERE SEASON = ? AND PTS IS NOT NULL)
+            WHERE place = 1 ORDER BY MIN DESC, PLAYER_ID""", (season,)):
+        best[r["GAME_ID"], r["TEAM_ID"]].append({"id": r["PLAYER_ID"], "name": r["PLAYER_NAME"], "points": r["PTS"]})
+    return dict(best)
+
+
 @app.get("/api/schedule")
 def schedule(database: OpenDatabase,
              season: Annotated[str | None, Query(pattern=r"^\d{4}-\d{2}$", description="Default: the latest")] = None,
@@ -443,11 +478,15 @@ def schedule(database: OpenDatabase,
     if not (start or end or season):
         start = game_day()
 
+    whole = Season(database, found["season"], WHOLE_SEASON)
+    best = whole.cached("best", "player_games", lambda: top_scorers(database.con, found["season"]))
+
     def side(g, name):
         return {"id": g[f"{name}_TEAM_ID"], "team": g[f"{name}_TEAM_ABBREVIATION"], "name": g[f"{name}_TEAM_NAME"],
-                "score": g[f"{name}_SCORE"], "wins": g[f"{name}_WINS"], "losses": g[f"{name}_LOSSES"]}
+                "score": g[f"{name}_SCORE"], "wins": g[f"{name}_WINS"], "losses": g[f"{name}_LOSSES"],
+                "top_scorers": best.get((g["GAME_ID"], g[f"{name}_TEAM_ID"]), []) if g["STATUS"] == "final" else []}
 
-    rows = [g for g in Season(database, found["season"], WHOLE_SEASON).table(SCHEDULE.table)
+    rows = [g for g in whole.table(SCHEDULE.table)
             if (not start or g["GAME_DATE"] >= start.isoformat()) and (not end or g["GAME_DATE"] <= end.isoformat())
             and (team_id is None or team_id in (g["HOME_TEAM_ID"], g["AWAY_TEAM_ID"]))
             and status in (None, g["STATUS"])]
@@ -539,13 +578,18 @@ def team(season: CurrentSeason, id: Id):
 
 @app.get("/api/players/{id}")
 def player(season: CurrentSeason, id: Id):
-    """A player's details and calculated stats. Stats are empty for a player without games."""
+    """A player's details, calculated stats and career. Stats are empty for a player without games.
+
+    The career covers the regular seasons until this one. It is empty if earlier seasons are not in the database.
+    """
     info = next(iter(season.rows("players", "AND PERSON_ID = ?", (id,))), None)
     row = next((r for r in season.table("calc_player") if r["PLAYER_ID"] == id), None)
     if not info and not row:
         raise HTTPException(404, "No such player in this part of the season")
     k, info = KINDS["players"], info or {}
     base = next(iter(season.rows("player_base", "AND PLAYER_ID = ?", (id,))), {})
+    whole = (career.of_player(season.con, season.season, id, row) if season.season_type == career.SEASON_TYPE
+             else None)
     return season.answer(
         id=id, name=row["PLAYER_NAME"] if row else full_name(info),
         team_id=info.get("TEAM_ID") or (row and row["TEAM_ID"]),
@@ -555,7 +599,8 @@ def player(season: CurrentSeason, id: Id):
         number=info.get("JERSEY_NUMBER"), height=info.get("HEIGHT"), weight=info.get("WEIGHT"),
         college=info.get("COLLEGE"), country=info.get("COUNTRY"),
         draft={"year": info.get("DRAFT_YEAR"), "round": info.get("DRAFT_ROUND"), "pick": info.get("DRAFT_NUMBER")},
-        qualified=qualifier(season, k)(id), stats=ranked(season, k, "calc_player", [id])[id] if row else {})
+        qualified=qualifier(season, k)(id), stats=player_stats(season, id) if row else {},
+        career=whole)
 
 
 @app.get("/api/{kind}/{id}/stats/{group}")
@@ -583,8 +628,23 @@ def games(season: CurrentSeason, kind: KindName, id: Id):
 
 @app.get("/api/{kind}/{id}/play-types")
 def play_types(season: CurrentSeason, kind: KindName, id: Id):
-    """Offense and defense by play type. PERCENTILE is NBA.com's own."""
-    return season.answer(rows=season.rows(f"{kind.removesuffix('s')}_play_types", f"AND {KINDS[kind].id} = ?", (id,)))
+    """Offense and defense by play type. PERCENTILE is NBA.com's own, and RANK is the place in points per
+    possession among everyone NBA.com lists for that play, with the fewest first on defense."""
+    table = f"{kind.removesuffix('s')}_play_types"
+
+    def load():
+        points = defaultdict(list)
+        for r in season.table(table):
+            if r["PPP"] is not None:
+                points[r["PLAY_TYPE"], r["TYPE_GROUPING"]].append(r["PPP"])
+        return {play: sorted(values) for play, values in points.items()}
+    points = season.cached("points", table, load)
+
+    def ranks(r: dict) -> dict:
+        found = place("OPP_PPP" if r["TYPE_GROUPING"] == "defensive" else "PPP", r["PPP"],
+                      points.get((r["PLAY_TYPE"], r["TYPE_GROUPING"]), []), True)
+        return {"RANK": found["rank"], "OF": found["of"]}
+    return season.answer(rows=[{**r, **ranks(r)} for r in season.table(table) if r[KINDS[kind].id] == id])
 
 
 @app.get("/api/players/{id}/shot-defense")
@@ -608,9 +668,25 @@ def shot_defense(season: CurrentSeason, id: Id):
 
 @app.get("/api/{kind}/{id}/on-off")
 def on_off(season: CurrentSeason, kind: KindName, id: Id):
-    """Team results with a player on and off the court. MIN is the season total."""
+    """Team results with a player on and off the court. MIN is the season total.
+
+    `rank` is the place of the difference among all who are on the court enough for one team."""
+    def load():
+        rows = on_off_pairs(season.rows("player_on_off"))
+        games = {t["TEAM_ID"]: t["GP"] for t in season.table("calc_team")}
+        counts = [p["net_difference"] is not None and plays_enough(p["on"], games.get(p["team_id"], 0)) for p in rows]
+        values = sorted(p["net_difference"] for p, count in zip(rows, counts, strict=True) if count)
+        places = [place("net_difference", p["net_difference"], values, count)
+                  for p, count in zip(rows, counts, strict=True)]
+        return [{**p, "rank": found["rank"], "of": found["of"]} for p, found in zip(rows, places, strict=True)]
+    key = "team_id" if kind == "teams" else "player_id"
+    return season.answer(rows=[p for p in season.cached("pairs", "player_on_off", load) if p[key] == id])
+
+
+def on_off_pairs(sides: list[dict]) -> list[dict]:
+    """One row per player and team, with both sides together. Most minutes first."""
     pairs: dict[tuple, dict] = {}
-    for r in season.rows("player_on_off", f"AND {'TEAM_ID' if kind == 'teams' else 'VS_PLAYER_ID'} = ?", (id,)):
+    for r in sides:
         pair = pairs.setdefault((r["TEAM_ID"], r["VS_PLAYER_ID"]), {
             "team_id": r["TEAM_ID"], "team": r["TEAM_ABBREVIATION"], "player_id": r["VS_PLAYER_ID"],
             # NBA.com writes "Last, First" here.
@@ -620,8 +696,7 @@ def on_off(season: CurrentSeason, kind: KindName, id: Id):
     for p in rows:
         ratings = [(p[side] or {}).get("NET_RATING") for side in ("on", "off")]
         p["net_difference"] = None if None in ratings else round(ratings[0] - ratings[1], 1)
-    rows.sort(key=lambda p: -((p["on"] or {}).get("MIN") or 0))
-    return season.answer(rows=rows)
+    return sorted(rows, key=lambda p: -((p["on"] or {}).get("MIN") or 0))
 
 
 @app.get("/api/teams/{id}/lineups")

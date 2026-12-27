@@ -5,11 +5,11 @@ import { Headline, ProfilePanel } from "../components/Profile"
 import { GameLog, OnOff, PlayTypes, ShotZones, type GameRow } from "../components/Sections"
 import { gameState } from "../components/GamesBar"
 import { NameLink } from "../components/Names"
+import { NextGame, useNextGames } from "../components/NextGame"
 import { SmallTable } from "../components/SmallTable"
 import { TeamMark } from "../components/TeamMark"
 import { useApi, type Game, type Table, type Team } from "../lib/api"
-import { addDays, showDay, showTime, visitorDay } from "../lib/dates"
-import { useSchedule } from "../lib/schedule"
+import { showDay, showTime } from "../lib/dates"
 import { format, ordinal, type Format } from "../lib/format"
 import { titleOf } from "../lib/stats"
 import { RATING } from "../lib/tiers"
@@ -38,11 +38,8 @@ function Roster({ id }: { id: number }) {
 const upcoming = (g: Game) => g.status === "scheduled" && (!g.start || Date.parse(g.start) > Date.now())
 
 function Upcoming({ id }: { id: number }) {
-  const today = visitorDay()
-  const { games: near, error, retry } = useSchedule(addDays(today, -1), addDays(today, 60), `team_id=${id}&limit=12`)
-  if (error) return <PanelFailed title="Next games" error={error} retry={retry} />
-  // A game that began before midnight can still be played.
-  const games = near?.filter((g) => g.status !== "final" && (g.date >= today || gameState(g) === "In progress")).slice(0, 6)
+  const { games: left } = useNextGames(id) // the next game above this says when they cannot be loaded
+  const games = left?.slice(0, 6)
   if (!games?.length) return null
   return (
     <Panel title="Next games">
@@ -95,7 +92,8 @@ export function TeamPage() {
           <span>{ordinal(s.conference_rank)} in the {s.conference}</span>
           <span>Home {s.home}</span><span>Road {s.road}</span><span>Last ten {s.last_10}</span><span>Streak {s.streak}</span>
         </p>} />
-      <Headline kind="teams" stats={team.stats} />
+      <Headline stats={team.stats} />
+      <NextGame team={team.id} />
       <ProfilePanel kind="teams" stats={team.stats} />
       <Roster id={team.id} />
       <div className="gap-4 lg:columns-2 [&>*]:break-inside-avoid [&>*+*]:mt-4">

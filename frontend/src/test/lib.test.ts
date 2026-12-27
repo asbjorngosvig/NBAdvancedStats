@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs"
 import { PARTS } from "../pages/RatingsPage"
 import { describe, expect, it, vi } from "vitest"
 import { clearAnswers, load, type Kind } from "../lib/api"
-import { addDays, addMonths, isDay, monthGrid, showDay, localDay, showStart, visitorDay } from "../lib/dates"
+import { addDays, addMonths, isDay, monthGrid, showDay, localDay, showStart, visitorDay, weekStart } from "../lib/dates"
 import { ownDays } from "../lib/schedule"
 import { game } from "./site"
 import { format, ordinal } from "../lib/format"
@@ -32,14 +32,14 @@ describe("numbers", () => {
 
 it("puts ratings and percentiles in tiers", () => {
   expect([100, 96.5, 96.4, 89.5, 89.4, 69.5, 69.4, 49.5, 49.4, 39.5, 39.4, 29.5, 29.4, 0].map((p) => tierOf(p)?.name))
-    .toEqual(["Z", "Z", "S", "S", "A", "A", "B", "B", "C", "C", "D", "D", "F", "F"])
+    .toEqual(["S+", "S+", "S", "S", "A", "A", "B", "B", "C", "C", "D", "D", "F", "F"])
   expect([tierOf(null), tierOf(undefined)]).toEqual([undefined, undefined])
 })
 
 it("colours a rating by its value, and other stats by their percentile", () => {
   expect(tierOfStat(RATING, 91, 98)?.name).toBe("S") // like the badge
   expect(tierOfStat("DEFENSE_RATING", 91, 98)?.name).toBe("S")
-  expect(tierOfStat("PTS", 91, 98)?.name).toBe("Z")
+  expect(tierOfStat("PTS", 91, 98)?.name).toBe("S+")
 })
 
 it("explains the ratings with the weights that are really used", () => {
@@ -190,4 +190,8 @@ it("changes the address with a function that stays the same", () => {
 
 it.each(["players", "teams"] as const)("features true shooting in the shooting stats of %s", (kind) => {
   expect(CATEGORIES[kind].find((c) => c.id === "shooting")!.sort).toBe("TS_PCT")
+})
+
+it("starts the week on Monday", () => {
+  expect(["2026-12-27", "2026-12-28", "2027-01-01"].map(weekStart)).toEqual(["2026-12-21", "2026-12-28", "2026-12-28"])
 })

@@ -7,7 +7,7 @@ import argparse
 import sys
 from contextlib import closing
 
-from . import calculate, db
+from . import calculate, career, db
 from .datasets import SCHEDULE, WHOLE_SEASON, build_catalog
 from .update import current_season
 
@@ -141,6 +141,52 @@ def validate(con, season: str, season_type: str) -> tuple[list[str], list[str]]:
     return errors, warnings
 
 
+def validate_careers(con, season: str) -> tuple[list[str], list[str]]:
+    """The earlier seasons that careers are added up from, see history.py."""
+    errors, warnings = [], []
+    missing = career.missing_seasons(con, season)
+    if missing is None:
+        return errors, ["careers: the list of players does not say when they began"]
+    if missing:
+        warnings.append(f"careers: {len(missing)} earlier seasons are missing ({missing[0]} to {missing[-1]}), "
+                        "run nbastats.history")
+    if not career.stored_seasons(con):
+        return errors, warnings
+    for r in con.execute(f"""
+            SELECT s.season, s.row_count expected, s.error, COUNT(h.PLAYER_ID) n, COUNT(DISTINCT h.PLAYER_ID) players,
+                   SUM(h.BPM * h.POSS) / SUM(h.POSS) bpm,
+                   SUM(FGM > FGA OR FG3M > FG3A OR FTM > FTA OR FG3M > FGM OR PTS != 2 * FGM + FG3M + FTM
+                       OR GP < 1 OR GP > 90 OR MIN > 60 * GP) wrong
+            FROM dataset_status s LEFT JOIN {career.HISTORY} h ON h.SEASON = s.season AND h.SEASON_TYPE = s.season_type
+            WHERE s.dataset = ? AND s.season < ? GROUP BY s.season""", (career.HISTORY, season)):
+        name = f"careers: {r['season']}"
+        if r["error"]:
+            errors.append(f"{name}: {r['error']}")
+        if r["n"] != (r["expected"] or 0):
+            errors.append(f"{name}: {r['n']} players, but {r['expected']} were stored")
+        if r["n"] != r["players"]:
+            errors.append(f"{name}: some players are listed twice")
+        if r["wrong"]:
+            errors.append(f"{name}: {r['wrong']} players with impossible numbers")
+        if abs(r["bpm"] or 0) > 0.1:  # 0 is average by definition
+            errors.append(f"{name}: BPM is {r['bpm']:.2f} on average, expected 0")
+    if missing:
+        return errors, warnings
+    began = {r[0]: int(r[1]) for r in con.execute(
+        "SELECT PERSON_ID, FROM_YEAR FROM players WHERE SEASON = ? AND FROM_YEAR > 0", (season,))}
+    unknown = 0
+    for p in con.execute("SELECT * FROM calc_player WHERE SEASON = ? AND SEASON_TYPE = ?",
+                         (season, career.SEASON_TYPE)).fetchall():
+        whole = career.of_player(con, season, p["PLAYER_ID"], dict(p))
+        if not whole or any(whole["stats"][c] < p[c] for c in ("GP", "PTS")):
+            errors.append(f"careers: player {p['PLAYER_ID']} has less than this season")
+        elif whole["seasons"] == 1 and began.get(p["PLAYER_ID"], int(season[:4])) < int(season[:4]):
+            unknown += 1
+    if unknown:
+        warnings.append(f"careers: {unknown} players have no earlier games, but NBA.com says that they began earlier")
+    return errors, warnings
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--season", default=current_season())
@@ -154,6 +200,9 @@ def main(argv=None) -> int:
         return 1
     with closing(con):
         errors, warnings = validate(con, a.season, a.season_type)
+        if a.season_type == career.SEASON_TYPE and not (errors and errors[0].startswith("no game logs")):
+            more = validate_careers(con, a.season)
+            errors, warnings = errors + more[0], warnings + more[1]
     for w in warnings:
         print(f"warning: {w}")
     for e in errors:

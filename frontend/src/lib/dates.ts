@@ -19,6 +19,9 @@ export function addMonths(day: string, n: number): string {
   return text(new Date(Date.UTC(year, month - 1 + n, 1)))
 }
 
+/** The Monday of the week that a day is in. */
+export const weekStart = (day: string) => addDays(day, -((utc(day).getUTCDay() + 6) % 7))
+
 /** The days of a month, with nulls so that the first one falls on the right weekday. Weeks start on Monday. */
 export function monthGrid(day: string): (string | null)[] {
   const first = addMonths(day, 0)

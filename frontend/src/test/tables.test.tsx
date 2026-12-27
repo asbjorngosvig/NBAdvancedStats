@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event"
 import { expect, it } from "vitest"
 import { OTHER_STATS } from "../lib/names"
 import { glossary } from "../pages/GlossaryPage"
-import { fake, address, today, open, names, cells, label, gamesBar } from "./site"
+import { fake, address, open, names, cells, gamesBar } from "./site"
 
 it("sorts the player table, with the best first and missing values last", async () => {
   open("/players?sort=PTS")
@@ -95,12 +95,11 @@ it("filters by name without accents, and shows percentiles on request", async ()
 it("says so when the stats cannot be loaded, and can try again", async () => {
   fake.down = true
   open("/players")
-  const again = await screen.findByRole("button", { name: "Try again" })
-  await userEvent.click(gamesBar().getByRole("button", { name: label(today) }))
+  const again = await within(screen.getByRole("main")).findByRole("button", { name: "Try again" })
   expect(screen.getByText("The schedule is not available right now")).toBeTruthy()
   fake.down = false
   await userEvent.click(gamesBar().getByRole("button", { name: "Try again" }))
-  await waitFor(() => expect(document.activeElement?.getAttribute("data-day")).toBe(today)) // the button is gone
+  expect(document.activeElement?.getAttribute("aria-label")).toMatch(/^Calendar/) // the button is gone
   expect(await gamesBar().findByText("No games on this day")).toBeTruthy()
   await userEvent.click(again)
   await waitFor(() => expect(names()).toHaveLength(2))
@@ -206,4 +205,22 @@ it("sorts the player overview by the overall rating, next to offense and defense
   expect(names()[0]).toBe("Ann Čapek")
   expect(screen.getByRole("button", { name: /^RTG/ }).closest("th")!.getAttribute("aria-sort")).toBe("descending")
   expect(cells(/Ann/).slice(1, 4)).toEqual(["92", "95", "84"])
+})
+
+it("colours the numbers by how good they are, with the same colours in the legend", async () => {
+  open("/players?sort=PTS")
+  await waitFor(() => expect(names()).toHaveLength(2))
+  const color = (player: RegExp, stat: RegExp) => within(screen.getByRole("row", { name: player })).getByTitle(stat).querySelector("span")!.style.color
+  expect([color(/Ann/, /^PTS /), color(/Bo Berg/, /^PTS /), color(/Ann/, /^TOV /)]).toEqual(["var(--text-top)", "var(--text-b)", "var(--text-f)"])
+  const legend = within(screen.getByRole("list", { name: "Colours of the stats" })).getAllByRole("listitem").slice(0, 7)
+  expect(legend.map((l) => (l.firstElementChild as HTMLElement).style.background)).toEqual(["top", ..."sabcdf"].map((t) => `var(--text-${t})`))
+})
+
+it("shows how well players shoot in the overview, next to true shooting", async () => {
+  open("/players")
+  await waitFor(() => expect(names()).toHaveLength(2))
+  const labels = screen.getAllByRole("columnheader").map((h) => h.textContent!)
+  const first = labels.findIndex((l) => l.startsWith("FG%"))
+  expect(labels.slice(first, first + 5)).toEqual(["FG%", "3P%", "FT%", "TS%", "USG%"])
+  expect(cells(/Ann/)).toContain("40.0") // threes
 })

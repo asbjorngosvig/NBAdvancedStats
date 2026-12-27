@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react"
 
 export type Kind = "players" | "teams"
-export type Stat = { value: number | null; rank: number | null; of: number; percentile: number | null }
+/** `would_be` is the percentile of a player with too few minutes to be ranked. Only the comparison shows it. */
+export type Stat = { value: number | null; rank: number | null; of: number; percentile: number | null; would_be?: number }
 export type Stats = Record<string, Stat>
 export type Season = { season: string; season_type: string; games: number; updated_at: string }
 export type Row = {
@@ -12,6 +13,8 @@ export type Table = { season: string; season_type: string; total: number; rows: 
 export type Side = {
   id: number | null; team: string | null; name: string | null; score: number | null
   wins: number | null; losses: number | null
+  /** Empty until the game is finished and its stats are in. */
+  top_scorers?: { id: number; name: string; points: number }[]
 }
 export type Game = {
   id: string; type: string; date: string; start: string | null
@@ -20,11 +23,14 @@ export type Game = {
   arena: string | null; city: string | null; neutral: boolean; national_tv: string | null; home: Side; away: Side
 }
 export type Schedule = { season: string; updated_at: string; total: number; rows: Game[] }
+/** Regular seasons until this one, with plain numbers instead of ranks. */
+export type Career = { seasons: number; games: number; stats: Record<string, number | null> }
 export type Player = {
   id: number; name: string; team_id: number | null; team: string | null; teams_this_season: string[]
   position: string | null; age: number | null; number: string | null; height: string | null; weight: string | null
   college: string | null; country: string | null; qualified: boolean; season: string; stats: Stats
   draft: { year: number | null; round: number | null; pick: number | null }
+  career?: Career | null // missing when earlier seasons are not in the database
 }
 export type Standing = {
   conference: string; division: string; conference_rank: number; record: string; home: string; road: string

@@ -1,10 +1,9 @@
-import { Fragment, useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Link, useLocation, useSearchParams } from "react-router"
 import type { Game, Side } from "../lib/api"
-import { addDays, isDay, showDay, showStart, visitorDay } from "../lib/dates"
+import { addDays, isDay, showDay, showStart, visitorDay, weekStart } from "../lib/dates"
 import { useSchedule } from "../lib/schedule"
 import { Calendar } from "./Calendar"
-import { NameLink } from "./Names"
 import { TeamMark } from "./TeamMark"
 
 const GAME_MS = 3 * 3_600_000
@@ -20,148 +19,89 @@ export function gameState(g: Game, now = Date.now()): string {
 
 export const won = (side: Side, other: Side) => side.score != null && other.score != null && side.score > other.score
 
-/** One line per game, with the score in the middle: away team first, as in "SAS at NYK". */
-function ScoreLine({ game }: { game: Game }) {
-  const number = (side: Side, other: Side) => (
-    <span className={side.score == null ? "text-[12.5px] text-soft" : `text-[15px] ${won(side, other) ? "font-bold" : "text-soft"}`}>
-      {side.score ?? (side.wins == null ? "" : `${side.wins}-${side.losses}`)}
+/** One game, with the visiting team first. The winner is bold and has a small arrow in the colour of the site. */
+function GameBox({ game }: { game: Game }) {
+  const state = gameState(game), playing = state === "In progress"
+  const line = (side: Side, other: Side) => (
+    <span className="flex items-center gap-2 tabular-nums">
+      <TeamMark team={side.team} id={side.id} />
+      {side.score == null ? <span className="ml-auto text-[13px] text-soft">{side.wins == null ? "" : `${side.wins}-${side.losses}`}</span>
+        : <span className={`relative ml-auto text-[15px] leading-none ${won(side, other) ? "font-bold" : "text-soft"}`}>{side.score}
+          {won(side, other) && <span aria-hidden className="absolute top-1/2 -right-3 -translate-y-1/2 border-y-[5px] border-r-[6px] border-y-transparent border-r-accent" />}
+        </span>}
     </span>
   )
-  const state = gameState(game)
   return (
-    <div className="relative mx-auto grid w-full max-w-[300px] grid-cols-[42px_1fr_auto_1fr_42px] items-center gap-2 rounded-md px-2 py-1.5 tabular-nums hover:bg-raised">
-      <Link to={`/games?day=${game.date}`} className="absolute inset-0 rounded-md"
+    <li className="relative flex max-w-[190px] min-w-[128px] flex-1 flex-col gap-1.5 border-r border-line py-2 pr-4 pl-3 hover:bg-raised">
+      <Link to={`/schedule?day=${game.date}`} className="absolute inset-0"
         aria-label={[game.away.team, game.away.score, state, game.home.score, game.home.team].filter((x) => x != null).join(" ")} />
-      <TeamMark team={game.away.team} id={game.away.id} />
-      {number(game.away, game.home)}
-      <span className={`min-w-[78px] text-center text-[12.5px] ${state === "In progress" ? "font-semibold text-live" : "text-soft"}`}>{state}</span>
-      <span className="text-right">{number(game.home, game.away)}</span>
-      <TeamMark team={game.home.team} id={game.home.id} />
-    </div>
+      <span className={`flex items-center gap-1.5 text-[12px] leading-tight font-semibold whitespace-nowrap ${playing ? "text-live" : game.status === "final" ? "text-ink" : "text-soft"}`}>
+        {playing && <span aria-hidden className="size-1.5 rounded-full bg-live" />}{state}
+      </span>
+      {line(game.away, game.home)}
+      {line(game.home, game.away)}
+    </li>
   )
 }
 
-/** What is being played now, also since before midnight, or otherwise the next game of today and tomorrow. */
-function NowOrNext() {
-  const today = visitorDay()
-  const { games = [] } = useSchedule(addDays(today, -1), addDays(today, 1))
-  const playing = games.filter((g) => gameState(g) === "In progress")
-  const next = games.filter((g) => g.status === "scheduled" && g.start && Date.parse(g.start) > Date.now())
-    .sort((a, b) => Date.parse(a.start!) - Date.parse(b.start!))[0]
-  const shown = playing[0] ?? next
-  if (!shown) return null
-  const team = ({ id, team }: Side) => (id ? <NameLink kind="teams" id={id}>{team}</NameLink> : "TBD")
-  return (
-    <p className="ml-auto flex shrink-0 items-center gap-2 text-[13px] max-lg:hidden">
-      <Link to={`/games?day=${shown.date}`} className="flex items-center gap-2 hover:underline">
-        {playing.length ? <span className="flex items-center gap-1.5 font-semibold text-live"><span aria-hidden className="size-2 rounded-full bg-live" />In progress</span>
-          : <span className="text-soft">Next game</span>}
-        {playing.length > 1 && `${playing.length} games`}
-      </Link>
-      {playing.length < 2 && <>
-        <strong>{team(shown.away)} at {team(shown.home)}</strong>
-        {!playing.length && <span className="text-soft">{showStart(shown.start, today)}</span>}
-      </>}
-    </p>
-  )
-}
-
-const MARK: Record<string, string> = { final: "var(--bar)", postponed: "var(--soft)" } // others are still to be played
-const SIDE = 3 // days shown on each side of the middle one
-
-/** A week of days, with a mark for every game. A day unfolds its scores, and the month opens a calendar. */
+/** The games of one day. The arrows go a day back or forward, and the day opens a calendar. */
 export function GamesBar() {
   const { pathname, search } = useLocation()
   const [params, setParams] = useSearchParams()
   const [picked, setPicked] = useState(() => visitorDay())
-  const [open, setOpen] = useState<"scores" | "calendar" | null>(null)
-  const box = useRef<HTMLElement>(null)
-  const focusOn = useRef<string>(null) // the day to focus when the calendar is gone
-  const onGamesPage = pathname === "/games"
-  const inAddress = params.get("day")
-  const day = !onGamesPage ? picked : isDay(inAddress) ? inAddress : visitorDay()
-  const [middle, setMiddle] = useState(day)
-  const { games: week, error, retry } = useSchedule(addDays(middle, -SIDE), addDays(middle, SIDE))
-  const gamesOn = (d: string) => week?.filter((g) => g.date === d) ?? []
-  const today = visitorDay()
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLElement>(null), dayButton = useRef<HTMLButtonElement>(null)
+  const onSchedule = pathname === "/schedule"
+  const inAddress = params.get("day"), today = visitorDay()
+  const day = !onSchedule ? picked : isDay(inAddress) ? inAddress : today
+  const monday = weekStart(day) // a week at a time, so that the next day is there at once
+  const { games: week, error, retry } = useSchedule(addDays(monday, -1), addDays(monday, 6))
+  // A game that began before midnight can still be played.
+  const games = week?.filter((g) => g.date === day || (day === today && g.date < day && gameState(g) === "In progress"))
 
   const pick = (d: string) => {
     setPicked(d)
-    if (onGamesPage) { // the page itself shows the games
-      setOpen(null)
-      setParams({ day: d })
-    } else setOpen(open === "scores" && d === day ? null : "scores")
+    if (onSchedule) setParams({ day: d })
   }
-  const move = (days: number) => { setMiddle(addDays(middle, days)); setOpen(null) }
-  // Bring the chosen day into view, but do not move the days when it already is.
-  useEffect(() => setMiddle((m) => (day >= addDays(m, -2) && day <= addDays(m, 2) ? m : day)), [day])
-  useEffect(() => setOpen(null), [pathname, search])
+  useEffect(() => setOpen(false), [pathname, search])
   useEffect(() => {
     if (!open) return
     const close = (e: Event) => {
       const escape = e instanceof KeyboardEvent
       if (escape ? e.key !== "Escape" : box.current?.contains(e.target as Node)) return
-      if (escape && box.current?.contains(document.activeElement)) box.current.querySelector<HTMLElement>("[aria-expanded=true], [data-day][aria-pressed=true]")?.focus()
-      setOpen(null)
+      if (escape && box.current?.contains(document.activeElement)) dayButton.current?.focus()
+      setOpen(false)
     }
     window.addEventListener("pointerdown", close)
     window.addEventListener("keydown", close)
     return () => { window.removeEventListener("pointerdown", close); window.removeEventListener("keydown", close) }
   }, [open])
 
-  useEffect(() => {
-    if (focusOn.current) box.current?.querySelector<HTMLElement>(`[data-day="${focusOn.current}"]`)?.focus()
-    focusOn.current = null
-  })
-
-  const games = gamesOn(day)
+  const long = showDay(day, { weekday: "long", month: "long", day: "numeric" })
+  const arrow = "h-7 flex-1 rounded-md text-soft hover:bg-raised hover:text-ink"
   return (
     <section ref={box} aria-label="Games by day" className="border-b border-line">
-      <div className="wrap relative flex items-center gap-1 py-1.5">
-        <button className="h-9 rounded-md px-2 text-[13px] font-semibold text-soft hover:bg-raised hover:text-ink" aria-expanded={open === "calendar"} aria-haspopup="dialog"
-          aria-label={`Calendar, now ${showDay(middle, { month: "long", year: "numeric" })}`} onClick={() => setOpen(open === "calendar" ? null : "calendar")}>
-          {showDay(middle, { month: "short" })} <span aria-hidden>▾</span>
-        </button>
-        {open === "calendar" && (
+      <div className="wrap relative flex h-[92px] items-stretch">
+        <div className="flex w-[104px] shrink-0 flex-col justify-center gap-1 border-r border-line pr-3">
+          <button ref={dayButton} className="rounded-md py-1 leading-tight hover:bg-raised" aria-expanded={open} aria-haspopup="dialog"
+            aria-label={`Calendar, now ${long}`} onClick={() => setOpen(!open)}>
+            <strong className={`block text-[14px] ${day === today ? "text-accent" : ""}`}>{day === today ? "Today" : showDay(day, { weekday: "long" })}</strong>
+            <span className="text-[12.5px] text-soft">{showDay(day, { month: "short", day: "numeric" })} <span aria-hidden>▾</span></span>
+          </button>
+          <div className="flex gap-1">
+            <button className={arrow} aria-label="Day before" onClick={() => pick(addDays(day, -1))}>‹</button>
+            <button className={arrow} aria-label="Day after" onClick={() => pick(addDays(day, 1))}>›</button>
+          </div>
+        </div>
+        {open && (
           <div role="dialog" aria-label="Calendar" className="panel absolute top-full left-4 z-40 mt-1 p-3 shadow-xl">
-            <Calendar day={day} month={middle} onPick={(d) => { setPicked(d); setMiddle(d); focusOn.current = d; if (onGamesPage) pick(d); else setOpen("scores") }} />
+            <Calendar day={day} month={day} onPick={(d) => { pick(d); setOpen(false); dayButton.current?.focus() }} />
           </div>
         )}
-        <button className="h-9 rounded-md px-2 text-soft hover:bg-raised hover:text-ink" aria-label="Earlier days" onClick={() => move(-5)}>‹</button>
-        <div className="flex min-w-0 max-sm:flex-1">
-          {Array.from({ length: 2 * SIDE + 1 }, (_, i) => addDays(middle, i - SIDE)).map((d, i) => {
-            const list = gamesOn(d), chosen = d === day && (open === "scores" || onGamesPage)
-            return (
-              <Fragment key={d}>
-                <button data-day={d} aria-pressed={chosen} aria-expanded={onGamesPage ? undefined : chosen} onClick={() => pick(d)}
-                  aria-label={`${showDay(d, { weekday: "long", month: "long", day: "numeric" })}${week ? `, ${list.length} ${list.length === 1 ? "game" : "games"}` : ""}`}
-                  className={`flex h-10 min-w-0 flex-col items-center justify-center gap-1 rounded-md text-[13px] leading-none max-sm:flex-1 sm:w-[74px]
-                    ${i === 0 || i === 2 * SIDE ? "max-sm:hidden" : ""} ${chosen ? "bg-raised text-ink ring-2 ring-accent ring-inset" : "text-soft hover:bg-raised hover:text-ink"}`}>
-                  <span className="whitespace-nowrap">
-                    {d === today ? <strong className="text-accent">Today</strong> : <>{showDay(d, { weekday: "short" })} <strong className="text-ink">{Number(d.slice(8))}</strong></>}
-                  </span>
-                  <span aria-hidden className="flex h-[5px] gap-px">
-                    {list.map((g) => <span key={g.id} className={`w-[2px] rounded-full ${g.status === "postponed" ? "h-[2px] self-end" : ""}`} style={{ background: MARK[g.status] ?? "var(--accent)" }} />)}
-                  </span>
-                </button>
-              {open === "scores" && d === day && ( // here, so that it is next in line for the keyboard
-                <div role="group" aria-label="Scores" className="panel absolute inset-x-4 top-full z-40 mt-1 p-3 shadow-xl">
-                  <p className="flex justify-between gap-3 px-2 pb-2">
-                    <strong>{showDay(day, { weekday: "long", month: "long", day: "numeric" })}</strong>
-                    {games.length > 0 && <Link to={`/games?day=${day}`} className="text-[13px] text-soft hover:text-ink">Arenas and TV ›</Link>}
-                  </p>
-                  {error ? <p className="flex items-center gap-3 px-2 pb-2 text-soft">The schedule is not available right now <button className="control" onClick={() => { focusOn.current = day; retry() }}>Try again</button></p>
-                    : !week ? <p className="px-2 pb-2 text-soft">Loading</p>
-                    : !games.length ? <p className="px-2 pb-2 text-soft">No games on this day</p>
-                    : <div className="grid max-h-[60vh] grid-cols-1 gap-x-8 overflow-y-auto md:grid-cols-2 lg:grid-cols-3">{games.map((g) => <ScoreLine key={g.id} game={g} />)}</div>}
-                </div>
-              )}
-              </Fragment>
-            )
-          })}
-        </div>
-        <button className="h-9 rounded-md px-2 text-soft hover:bg-raised hover:text-ink" aria-label="Later days" onClick={() => move(5)}>›</button>
-        <NowOrNext />
+        {error ? <p className="flex items-center gap-3 px-4 text-soft">The schedule is not available right now <button className="control" onClick={() => { dayButton.current?.focus(); retry() }}>Try again</button></p>
+          : !games ? <p className="flex items-center px-4 text-soft">Loading</p>
+          : !games.length ? <p className="flex items-center px-4 text-soft">No games on this day</p>
+          : <ul key={day} aria-label={`Games on ${long}`} className="flex min-w-0 flex-1 overflow-x-auto overflow-y-hidden">{games.map((g) => <GameBox key={g.id} game={g} />)}</ul>}
       </div>
     </section>
   )

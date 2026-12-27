@@ -53,7 +53,7 @@ export function StatsTable({ kind, rows, category, mode, sorting, onSort, number
       box.current.scrollLeft = column.offsetLeft - names.offsetWidth
   }, [category, by?.stat, !rows.length])
   const starts = new Set(category.sections.map((s) => s.columns[0].stat))
-  const edge = (stat: string) => (starts.has(stat) ? "border-l border-line" : "")
+  const edge = (stat: string) => (starts.has(stat) ? "border-l border-l-line" : "")
   return (
     <>
       <div ref={box} className="max-h-[calc(100vh-90px)] min-h-[320px] overflow-auto" tabIndex={0} role="region" aria-label={`${category.name} stats`}>
@@ -90,7 +90,7 @@ export function StatsTable({ kind, rows, category, mode, sorting, onSort, number
           <tbody>
             {sorted.slice(0, shown).map((row, i) => (
               <tr key={row.id} className="group">
-                <th scope="row" className="sticky left-0 z-10 border-b border-line bg-surface px-2 py-2 text-left font-normal sm:px-3 whitespace-nowrap group-hover:bg-raised">
+                <th scope="row" className="sticky left-0 z-10 border-b border-b-row bg-surface px-2 py-2 text-left font-normal sm:px-3 whitespace-nowrap group-hover:bg-raised">
                   <span className="flex items-center gap-2.5">
                     <span className="w-6 text-right text-soft tabular-nums max-sm:hidden" title={ranked(row.original) ? undefined : "Not ranked: too few minutes or shots"}>{ranked(row.original) ? i + 1 : "–"}</span>
                     <TeamMark team={row.original.team} id={kind === "teams" ? row.original.id : row.original.team_id} />
@@ -98,7 +98,7 @@ export function StatsTable({ kind, rows, category, mode, sorting, onSort, number
                     {kind === "players" && <span className="ml-auto pl-2 text-[12px] text-soft max-sm:hidden">{row.original.position}</span>}
                   </span>
                 </th>
-                <td className="border-b border-line px-2 text-center group-hover:bg-raised">
+                <td className="border-b border-b-row px-2 text-center group-hover:bg-raised">
                   <TierBadge rating={number(row.original, RATING)} />
                 </td>
                 {row.getVisibleCells().map((cell) => {
@@ -106,9 +106,9 @@ export function StatsTable({ kind, rows, category, mode, sorting, onSort, number
                   const p = row.original.percentiles?.[statName(c, mode)]
                   const text = format(cell.getValue(), formatOf(c, mode))
                   return (
-                    <td key={cell.id} className={`border-b border-line px-2.5 py-2 text-right group-hover:bg-raised ${edge(c.stat)}`}
+                    <td key={cell.id} className={`border-b border-b-row px-2.5 py-2 text-right group-hover:bg-raised ${edge(c.stat)}`}
                       title={`${c.label} ${text}${text === "–" ? "" : unit(c.format)}${p == null ? (text === "–" ? "" : ", not ranked: too few minutes or shots") : `, ${ordinal(Math.round(p))} percentile`}\n${c.title}`}>
-                      {p == null ? <span className="text-soft">{text}</span> : <Rated tier={c.plain ? undefined : tierOfStat(c.stat, cell.getValue(), p)} always={!!cell.column.getIsSorted()}>{text}</Rated>}
+                      {p == null ? <span className="text-soft">{text}</span> : <Rated tier={c.plain ? undefined : tierOfStat(c.stat, cell.getValue(), p)}>{text}</Rated>}
                       {numbers && <span className="block text-[11px] leading-tight text-soft">{p == null ? "–" : Math.round(p)}</span>}
                     </td>
                   )

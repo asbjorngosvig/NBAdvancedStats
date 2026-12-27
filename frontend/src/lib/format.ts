@@ -20,6 +20,9 @@ export function format(value: unknown, as: Format): string {
 
 export const unit = (as: Format) => (as === "share" || as === "percent" ? "%" : "")
 
+/** The place in the league, for example "1st/348". */
+export const placeOf = (rank: number | null | undefined, of: number | null | undefined) => (rank && of ? `${ordinal(rank)}/${of}` : "–")
+
 export function ordinal(n: number): string {
   const tail = n % 100 >= 11 && n % 100 <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10]
   return `${n}${tail ?? "th"}`

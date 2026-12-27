@@ -25,7 +25,7 @@ function Card({ title, to, edge, loaded, children }: { title: string; to: string
   )
 }
 
-const ROW = "relative flex items-center gap-3 px-4 py-2 not-last:border-b border-line hover:bg-raised"
+const ROW = "relative flex items-center gap-3 px-4 py-2 not-last:border-b border-row hover:bg-raised"
 
 function Line({ kind, row, value }: { kind: Kind; row: Row; value: string }) {
   return (
@@ -45,11 +45,11 @@ const caption = (left: string, stat: string, title: string) => (
 
 // Title, category of the player table, stat and colour of the edge. The badge shows how good the player is overall.
 const PLAYER_CARDS: [string, string, string, string][] = [
-  ["Rating", "overview", "RATING", "var(--tier-z)"],
+  ["Rating", "overview", "RATING", "var(--tier-top)"],
   ["Offensive rating", "overview", "OFFENSE_RATING", "var(--tier-a)"],
   ["Defensive rating", "overview", "DEFENSE_RATING", "var(--tier-s)"],
   ["Points per game", "overview", "PTS", "var(--tier-b)"],
-  ["Assists per game", "overview", "AST", "var(--tier-z)"],
+  ["Assists per game", "overview", "AST", "var(--tier-top)"],
   ["Rebounds per game", "overview", "REB", "var(--tier-a)"],
 ]
 const BOARDS = PLAYER_CARDS.map(([title, category, stat, edge]) => ({ title, category, edge, column: columnFor("players", category, stat) }))

@@ -33,7 +33,7 @@ function BoardCard({ kind, board, rows, mode, position, awards }: { kind: Kind; 
       {!top.length && <div className="px-4 pt-3.5 pb-6"><h2 className="caps">{board.title}</h2><p className="mt-3 text-soft">Nobody has played enough yet.</p></div>}
       <ol>
         {top.slice(1).map(({ row, rank, value }) => (
-          <li key={row.id} className="relative flex items-center gap-2.5 border-t border-line px-4 py-2 hover:bg-raised">
+          <li key={row.id} className="relative flex items-center gap-2.5 border-t border-row px-4 py-2 hover:bg-raised">
             <span className="w-3 text-right text-soft tabular-nums">{rank}</span>
             <TeamMark team={row.team} id={kind === "teams" ? row.id : row.team_id} />
             <NameLink row kind={kind} id={row.id} className="truncate font-semibold">{row.name}</NameLink>

@@ -14,7 +14,8 @@ export const game = (date: string, changes: Partial<Game> = {}): Game => ({
   home: side(1), away: side(2), ...changes,
 })
 export const GAMES = [
-  game(addDays(today, -1), { status: "final", status_text: "Final/OT", home: side(1, 101), away: side(2, 99) }),
+  game(addDays(today, -1), { status: "final", status_text: "Final/OT", home: { ...side(1, 101), top_scorers: [{ id: 11, name: "Ann Čapek", points: 31 }] },
+    away: { ...side(2, 99), top_scorers: [{ id: 12, name: "Bo Berg", points: 24 }, { id: 13, name: "Cy Young", points: 24 }] } }),
   game(addDays(today, 2)),
 ]
 export const stat = (value: number, percentile: number | null) => ({ value, rank: percentile == null ? null : 1, of: 30, percentile })
@@ -25,7 +26,7 @@ export const PLAYERS = [
 const EXTRA = [{ id: 12, name: "Bo Berg", team_id: 2, team: "T2", PASSES_MADE: 50, percentiles: { PASSES_MADE: 90 } }] // 11 is not in it
 /** What the tests can change about the made-up API. */
 export const fake = {
-  asked: [] as string[], down: false, extraGames: [] as Game[],
+  asked: [] as string[], down: false, extraGames: [] as Game[], noGames: false, ranks: [1],
   broken: /^$/, // addresses that fail
 }
 
@@ -34,8 +35,8 @@ function answer(url: string): unknown {
   const season = { season: "2026-27", season_type: "Regular Season" }
   switch (path) {
     case "/api/schedule": {
-      const rows = [...GAMES, ...fake.extraGames].filter((g) => g.date >= q.get("start")! && g.date <= q.get("end")! && (!q.get("status") || g.status === q.get("status")))
-        .sort((a, b) => a.start!.localeCompare(b.start!))
+      const rows = [...(fake.noGames ? [] : GAMES), ...fake.extraGames].filter((g) => g.date >= q.get("start")! && g.date <= q.get("end")! && (!q.get("status") || g.status === q.get("status")))
+        .sort((a, b) => (a.start ?? a.date).localeCompare(b.start ?? b.date))
       return { season: "2026-27", total: rows.length, rows }
     }
     case "/api/status": return { seasons: [{ ...season, games: 452, updated_at: "2026-12-25T17:00:00Z" }] }
@@ -46,16 +47,17 @@ function answer(url: string): unknown {
     }
     case "/api/teams": if (q.get("group") === "track_defense") return { ...season, rows: [1, 2].map((id) => ({ ...side(id), DEF_RIM_FG_PCT: 0.5 + id / 10, percentiles: { DEF_RIM_FG_PCT: 100 * (2 - id) } })) }
       return { ...season, rows: [{ ...side(1), NETRTG: 4.2, DRTG: 115, W: 9 }, { ...side(2), NETRTG: -3, DRTG: 105, W: 6 }] }
-    case "/api/standings": return { rows: ["East", "West"].map((conference, i) => ({ ...side(i + 1), conference, division: "D",
-      conference_rank: 1, record: "9-6", home: "5-2", road: "4-4", last_10: "6-4", streak: "W 2", games_back: 0 })) }
+    case "/api/standings": return { rows: ["East", "West"].flatMap((conference, i) => fake.ranks.map((rank) => ({ ...side(i + 2 * rank - 1), conference, division: "D",
+      conference_rank: rank, record: "9-6", home: "5-2", road: "4-4", last_10: "6-4", streak: "W 2", games_back: 0 }))) }
     case "/api/search": if (q.get("q") === "king") return { teams: [{ ...side(2), nickname: false }], players: [{ ...PLAYERS[0], nickname: true }] }
       if (q.get("q") === "twos") return { teams: [{ ...side(2), nickname: true }], players: [] }
       return { teams: [], players: PLAYERS.filter((p) => p.name.toLowerCase().includes(q.get("q")!) || (p.id === 11 && q.get("q") === "annie")) }
-    case "/api/players/11": return { ...PLAYERS[0], teams_this_season: ["T3", "T1"], age: 25, number: "7", height: "6-8", weight: "230",
+    case "/api/players/11": return { ...season, ...PLAYERS[0], teams_this_season: ["T3", "T1"], age: 25, number: "7", height: "6-8", weight: "230",
       college: "None", country: "Denmark", qualified: true, draft: { year: 2020, round: 1, pick: 3 },
-      stats: { GP: stat(30, 60), PTS_PG: stat(20, 97), TOV_PG: stat(3, 3), BPM: stat(5, null), RATING: stat(91.6, 98), OFFENSE_RATING: stat(95, 97), DEFENSE_RATING: stat(83.7, 90), FG3_PCT: stat(0.4, 70), BLK_PG: stat(1, null) } }
-    case "/api/players/12": return { ...PLAYERS[1], teams_this_season: ["T2"], qualified: true, draft: { year: 2022, round: 2, pick: 40 }, stats: { GP: stat(17, 20), PTS_PG: stat(30, 99), TOV_PG: stat(1, 100), BPM: stat(5, 60), FG3_PCT: stat(0.35, 40) } }
-    case "/api/players/13": return { ...PLAYERS[1], id: 13, name: "Cy Dahl", teams_this_season: ["T2"], qualified: false, draft: { year: null, round: null, pick: null }, stats: { FG3_PCT: stat(1, null), BLK_PG: stat(2, null) } }
+      stats: { GP: stat(30, 60), PTS_PG: { ...stat(20, 97), rank: 102, of: 303 }, TOV_PG: stat(3, 3), BPM: stat(5, null), RATING: stat(91.6, 98), OFFENSE_RATING: stat(95, 97), DEFENSE_RATING: stat(83.7, 90), FG3_PCT: stat(0.4, 70), BLK_PG: stat(1, null), STOCKS_PG: stat(2.5, 80) },
+      career: { seasons: 7, games: 1500, stats: { PTS: 33000, PTS_PG: 22, STOCKS: 3000, STOCKS_PG: 2, FG_PCT: 0.5, FGM: 12000, FG3_PCT: null, FG3M: 0, TS_PCT: 0.6, BPM: -1.25 } } }
+    case "/api/players/12": return { ...season, ...PLAYERS[1], teams_this_season: ["T2"], qualified: true, draft: { year: 2022, round: 2, pick: 40 }, stats: { GP: stat(17, 20), PTS_PG: stat(30, 99), TOV_PG: stat(1, 100), BPM: stat(5, 60), FG3_PCT: stat(0.35, 40) } }
+    case "/api/players/13": return { ...season, ...PLAYERS[1], id: 13, name: "Cy Dahl", teams_this_season: ["T2"], qualified: false, draft: { year: null, round: null, pick: null }, career: { seasons: 1, games: 1, stats: {} }, stats: { MIN_PG: { value: 4, rank: null, of: null, percentile: null, would_be: 0.7 }, FG3_PCT: stat(1, null), BLK_PG: stat(2, null), PTS_PG: { ...stat(33.3, null), would_be: 98.7 } } }
     case "/api/teams/2": return { ...side(2), standing: null, stats: { W: stat(6, 20), NETRTG: stat(-3, 20) } }
     case "/api/teams/1": return { ...side(1), standing: { conference: "East", conference_rank: 2, record: "9-6", home: "5-2", road: "4-4", last_10: "6-4", streak: "W 2" },
       stats: { W: stat(9, 80), NETRTG: stat(4.2, 80) } }
@@ -63,10 +65,10 @@ function answer(url: string): unknown {
       { GAME_ID: "2", GAME_DATE: "2026-12-23", START_UTC: "2026-12-23T17:00:00Z", MATCHUP: "T1 vs. T2", WL: "W", PTS: 31, MIN: 30, FGM: 10, FGA: 20, PLUS_MINUS: 12 },
       { GAME_ID: "1", GAME_DATE: "2026-12-21", START_UTC: null, MATCHUP: "T1 @ T3", WL: "L", PTS: 10, MIN: 30, FGM: 4, FGA: 20, PLUS_MINUS: -8 }] }
     case "/api/players/11/play-types": case "/api/teams/1/play-types": return { rows: [
-      { PLAY_TYPE: "PRBallHandler", TYPE_GROUPING: "offensive", TEAM_ID: 1, PERCENTILE: 0.9, POSS: 5, POSS_PCT: 0.4, PPP: 1.02, EFG_PCT: 0.5 },
+      { PLAY_TYPE: "PRBallHandler", TYPE_GROUPING: "offensive", TEAM_ID: 1, PERCENTILE: 0.9, POSS: 5, POSS_PCT: 0.4, PPP: 1.02, EFG_PCT: 0.5, RANK: 21, OF: 213 },
       { PLAY_TYPE: "Postup", TYPE_GROUPING: "defensive", TEAM_ID: 1, PERCENTILE: 0.1, POSS: 5, POSS_PCT: 0.4, PPP: 0.9, EFG_PCT: 0.5 }] }
     case "/api/players/11/on-off": case "/api/teams/1/on-off": return { rows: [{ team_id: 1, team: "T1", player_id: 11, name: "Ann Čapek",
-      on: { MIN: 500, NET_RATING: 6 }, off: null, net_difference: null }] }
+      on: { MIN: 500, NET_RATING: 6 }, off: null, net_difference: null, rank: null, of: 0 }] }
     case "/api/players/11/stats/shot_zones": case "/api/teams/1/stats/shot_zones": return { stats: {
       RESTRICTED_AREA_FGM: stat(30, 50), RESTRICTED_AREA_FGA: stat(60, 50), RESTRICTED_AREA_FG_PCT: stat(0.5, 50),
       MID_RANGE_FGM: stat(5, 50), MID_RANGE_FGA: stat(20, 50), MID_RANGE_FG_PCT: stat(0.25, 10) } }
@@ -97,7 +99,7 @@ beforeAll(() => import("../pages/PlayerPage"), 60_000)
 
 beforeEach(() => {
   clearAnswers()
-  Object.assign(fake, { asked: [], down: false, extraGames: [], broken: /^$/ })
+  Object.assign(fake, { asked: [], down: false, extraGames: [], noGames: false, ranks: [1], broken: /^$/ })
   window.scrollTo = () => {}
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
   vi.stubGlobal("fetch", async (url: string) => {

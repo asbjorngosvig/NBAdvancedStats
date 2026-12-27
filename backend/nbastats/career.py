@@ -1,0 +1,74 @@
+"""A player's career in the regular season, added up over the seasons.
+
+Earlier seasons come from player_history, one row per player and season, filled by history.py.
+The season that is shown comes from calc_player, so that a career is always as recent as the season.
+"""
+HISTORY = "player_history"  # the table, and the row in dataset_status
+SEASON_TYPE = "Regular Season"
+BOX = ["PTS", "FGM", "FGA", "FG3M", "FG3A", "FTM", "FTA", "OREB", "DREB", "REB", "AST", "STL", "BLK", "TOV", "PF"]
+
+
+def season_name(start: int) -> str:
+    return f"{start}-{(start + 1) % 100:02d}"
+
+
+def seasons_between(first: int, season: str) -> list[str]:
+    """The seasons from the one starting in the year `first` until the one before `season`."""
+    return [season_name(y) for y in range(first, int(season[:4]))]
+
+
+def stored_seasons(con) -> set[str]:
+    """The seasons that player_history has. A failed attempt to replace one leaves the old rows, so it still counts."""
+    return {r["season"] for r in con.execute(
+        "SELECT season FROM dataset_status WHERE dataset = ? AND season_type = ? AND row_count > 0",
+        (HISTORY, SEASON_TYPE))}
+
+
+def first_year(con, season: str, player: int | None = None) -> int | None:
+    """The year the player's first season started, or without a player the earliest of all in this season."""
+    only, args = (" AND PERSON_ID = ?", (player,)) if player else ("", ())
+    if "FROM_YEAR" not in {r["name"] for r in con.execute("PRAGMA table_info(players)")}:
+        return None
+    return con.execute(f"SELECT MIN(CAST(FROM_YEAR AS INTEGER)) FROM players WHERE SEASON = ? AND FROM_YEAR > 0{only}",
+                       (season, *args)).fetchone()[0]
+
+
+def missing_seasons(con, season: str, player: int | None = None) -> list[str] | None:
+    """The seasons before `season` that a player's career, or everyone's, needs and that are not stored.
+    None if it is not known when careers began. For a player where that is unknown, all seasons are needed."""
+    first = first_year(con, season, player) or first_year(con, season)
+    return sorted(set(seasons_between(first, season)) - stored_seasons(con)) if first else None
+
+
+def total(rows: list[dict]) -> dict | None:
+    """Totals, averages per game, percentages and BPM over all rows. BPM is weighted by possessions,
+    like it is for the teams of a traded player."""
+    rows = [r for r in rows if r["GP"]]
+    if not rows:
+        return None
+
+    def share(a, b):
+        return a / b if b > 0 else None
+
+    t = {c: sum(r[c] for r in rows) for c in ("GP", "MIN", *BOX)}
+    t["STOCKS"] = t["STL"] + t["BLK"]
+    rated = [r for r in rows if r["BPM"] is not None and r["POSS"]]  # not for someone without a full minute
+    return t | {f"{c}_PG": t[c] / t["GP"] for c in ("MIN", *BOX, "STOCKS")} | {
+        "FG_PCT": share(t["FGM"], t["FGA"]), "FG3_PCT": share(t["FG3M"], t["FG3A"]),
+        "FT_PCT": share(t["FTM"], t["FTA"]), "TS_PCT": share(t["PTS"], 2 * (t["FGA"] + 0.44 * t["FTA"])),
+        "BPM": share(sum(r["BPM"] * r["POSS"] for r in rated), sum(r["POSS"] for r in rated))}
+
+
+def of_player(con, season: str, player: int, this_season: dict | None) -> dict | None:
+    """The career until and including `season`, where this_season is the player's row in calc_player.
+
+    None when there are no games, or when a season is missing: half a career would look like a whole one.
+    """
+    if missing_seasons(con, season, player) != []:
+        return None
+    earlier = [dict(r) for r in con.execute(
+        f"SELECT * FROM {HISTORY} WHERE SEASON < ? AND SEASON_TYPE = ? AND PLAYER_ID = ?",
+        (season, SEASON_TYPE, player))] if stored_seasons(con) else []
+    rows = earlier + ([this_season] if this_season else [])
+    stats = total(rows)
+    return stats and {"seasons": sum(bool(r["GP"]) for r in rows), "games": stats["GP"], "stats": stats}
