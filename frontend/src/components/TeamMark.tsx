@@ -5,7 +5,7 @@ import { hasLogo } from "../lib/teams"
 /** Our own drawing for a team, not the logo of the NBA. Always beside the name or the abbreviation, so it says nothing to a screen reader.
  *  Teams that no longer exist have none. */
 export const TeamLogo = ({ team, className = "size-5" }: { team: string | null | undefined; className?: string }) =>
-  hasLogo(team) ? <img src={`/logos/${team}.svg`} alt="" width={20} height={20} className={`inline-block shrink-0 align-middle ${className}`} /> : null
+  hasLogo(team) ? <img src={`/logos/${team}.svg`} alt="" width={20} height={20} className={`inline-block max-w-none shrink-0 align-middle ${className}`} /> : null
 
 /** The logo and the abbreviation of a team. With `id` it leads to the team, also inside a row that is a link itself.
  *  `letters` leaves the logo out, for lists where a player is the main thing.

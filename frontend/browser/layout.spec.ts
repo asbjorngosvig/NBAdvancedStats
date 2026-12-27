@@ -120,6 +120,16 @@ test("small tables fit beside each other and on phones", async ({ page }) => {
   }
 })
 
+test("the games in a game log are not covered by the next column on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 })
+  for (const path of ["/players/101", "/teams/1"]) {
+    await ready(page, path)
+    const log = page.getByRole("region", { name: "Game log" })
+    await expect(log.locator("img").first()).toBeAttached()
+    expect(await log.locator("td").evaluateAll((all) => all.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent)), path).toEqual([])
+  }
+})
+
 test("the button to compare covers no facts on a phone", async ({ page }) => {
   await page.route("**/api/players/101?*", async (route) => { // no age, as in earlier seasons, and a long school
     const response = await route.fetch(), body = await response.json()
