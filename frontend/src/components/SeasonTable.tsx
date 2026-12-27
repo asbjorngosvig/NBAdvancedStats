@@ -3,7 +3,6 @@ import { useApi, type Career, type Player, type SeasonRow } from "../lib/api"
 import { format, type Format } from "../lib/format"
 import { usePeriod } from "../lib/period"
 import { titleOf } from "../lib/stats"
-import { careerName } from "./Profile"
 import { Panel, PanelFailed } from "./Page"
 import { SmallTable } from "./SmallTable"
 import { TeamMark } from "./TeamMark"
@@ -31,10 +30,11 @@ export function SeasonTable({ player }: { player: Player }) {
       cells: [
         <Link to={`/players/${player.id}${season === data.season ? "" : `?season=${season}`}`} aria-current={shown ? "page" : undefined} onClick={() => window.scrollTo(0, 0)}
           className={`whitespace-nowrap after:absolute after:inset-0 hover:underline ${shown ? "font-bold text-accent" : ""}`}>{season}</Link>,
-        <span className="flex gap-2">{teams.map((team) => <TeamMark key={team} team={team} />)}</span>, ...cells(stats)],
+        <span className="flex justify-end gap-2">{teams.map((team) => <TeamMark key={team} team={team} />)}</span>, ...cells(stats)],
     }
   })
-  const career = player.career && { key: "career", last: true, values: [], cells: [<strong>{careerName(earlier, player.season)}</strong>, "", ...cells(player.career.stats)] }
+  // The career of an earlier season ends there, but the table has every season.
+  const career = !earlier && player.career && { key: "career", last: true, values: [], cells: [<strong>Career</strong>, "", ...cells(player.career.stats)] }
   return (
     <Panel title="Season by season" className="mt-4">
       <SmallTable label="Season by season" sorted="Season" head={[["Season", ""], ["Team", ""], ...COLUMNS.map(([name, , , title]): [string, string] => [name, title])]}

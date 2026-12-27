@@ -23,6 +23,7 @@ version of the website work. It is not online yet.
 - [x] Website: leaderboards, and comparison of players or teams
 - [x] Website: earlier regular seasons, and the last ten games
 - [x] Website: every season of a player in one table
+- [x] Website: the best games of the latest day
 - [x] Website: diagrams of players and teams, which can be downloaded as images
 - [x] Website: scores of games being played, up to about ten minutes old
 - [ ] Website: playoffs

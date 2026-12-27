@@ -49,16 +49,13 @@ export const played = (stats: Stats) => Object.keys(stats).length > 0
 
 const count = (n: number, one: string) => `${format(n, "whole")} ${one}${n === 1 ? "" : "s"}`
 
-/** Until when a career is counted. */
-export const careerName = (earlier: boolean, season: string) => (earlier ? `Career through ${season}` : "Career")
-
 /** The big numbers at the top of a player's page: this season, or what is chosen, with ranks, and the career with totals. */
 export function PlayerBars({ player: { season, stats, career } }: { player: Player }) {
   const { last10, earlier } = usePeriod()
   return (
     <>
       {played(stats) && <PlayerBar title={last10 ? "Last 10 games" : season} value={(c) => stats[perGame(c)]?.value} below={(c) => rankOf(stats[perGame(c)])} />}
-      {career && <PlayerBar title={careerName(earlier, season)} note={`${count(career.seasons, "season")}, ${count(career.games, "game")}`}
+      {career && <PlayerBar title={earlier ? `Career through ${season}` : "Career"} note={`${count(career.seasons, "season")}, ${count(career.games, "game")}`}
         value={(c) => career.stats[perGame(c)]} below={(c) => careerTotal(c, career.stats)} />}
     </>
   )
