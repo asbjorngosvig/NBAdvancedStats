@@ -47,9 +47,10 @@ export function Search({ big = false, kind, label = "Search for a player or team
 
   const go = (found?: (typeof results)[number]) => {
     if (!found) return
-    if (onPick) onPick(found.id); else navigate(found.to)
     setText("")
     setQuery("")
+    if (onPick) return onPick(found.id) // and the next one can be typed at once
+    navigate(found.to)
     input.current?.blur()
   }
   const wanted = text.trim().slice(0, 50), ready = !!data && query === wanted

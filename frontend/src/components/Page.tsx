@@ -14,7 +14,7 @@ export function PageHead({ title, text, feature, tabs }: {
   return (
     <header className="panel mb-4 overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 px-5 py-5 sm:px-7">
-        <div className="min-w-0 max-w-[720px] flex-1 basis-[200px]"><h1>{title}</h1>{text && <div className="mt-1.5 text-soft">{text}</div>}</div>
+        <div className={`min-w-0 max-w-[720px] flex-1 ${text ? "basis-[200px]" : "basis-auto"}`}><h1>{title}</h1>{text && <div className="mt-1.5 text-soft">{text}</div>}</div>
         {feature}
       </div>
       {tabs && <div className="flex gap-6 overflow-x-auto overflow-y-hidden border-t border-line px-5 sm:px-7">{tabs}</div>}

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
+import { MemoryRouter } from "react-router"
 import { beforeAll, beforeEach, expect, it, vi } from "vitest"
 import { DiagramView } from "../components/DiagramView"
 import { bars, course, PictureSvg, radar, scatter, type Drawn } from "../components/Diagrams"
@@ -7,6 +8,7 @@ import type { GameRow } from "../components/Sections"
 import type { Row } from "../lib/api"
 import { around, choices, dayTicks, examples, LOG_STATS, nameOf, ordered, overlap, parseIds, percentileOf, placeLabels, rolling, START, textWidth, ticks, tickTexts, wrap, type LogStat } from "../lib/diagram"
 import { downloadPicture, fileName } from "../lib/picture"
+import { share } from "../lib/share"
 import { columnFor } from "../lib/leaders"
 import { address, back, fake, open } from "./site"
 
@@ -35,7 +37,7 @@ it("has every stat once, also those that each type starts with", () => {
 })
 
 it("reads the players in an address, whatever it says", () => {
-  expect([parseIds(null, 3), parseIds("", 3), parseIds("none", 3), parseIds("5,5,x,7,-1,8,9", 3)]).toEqual([null, null, [], [5, 7, 8]])
+  expect([parseIds(null, 3), parseIds("", 3), parseIds("none", 3), parseIds("5,5,x,7,-1,8,9", 3)]).toEqual([null, null, [], [7, 8, 9]])
 })
 
 it("turns a low number that is good the right way, and places those who are not ranked beside those who are", () => {
@@ -99,7 +101,7 @@ it("puts the good end of a scatter plot up and to the right, also when a low num
   const point = (id: number, team: string, x: number, y: number) => ({ id, name: `Team ${team}`, short: team, team, x, y })
   const points = [point(1, "BOS", 120, 105), point(2, "NYK", 110, 115), point(3, "SEA", 115, 110)]
   const drawn = scatter({ points, marked: [], x: ORTG, y: DRTG, mode: "game", teams: true })(800)
-  const [best, worst] = drawn.spots
+  const [worst, , best] = drawn.spots // from left to right
   expect(best.x).toBeGreaterThan(worst.x)
   expect(best.y).toBeLessThan(worst.y) // y goes down
   expect(best.text).toEqual(["120.0 offensive rating", "105.0 defensive rating"])
@@ -133,7 +135,7 @@ it("draws a radar with 100 at the edge, and nothing where a number is missing", 
 
 it("breaks the line of a season where there is no average, and also draws a single game", () => {
   const points = rolling([1, 0, 4].map((FG3A, i) => played(`2026-12-0${i + 1}`, { FG3M: 1, FG3A })), log("FG3_PCT"), 1)
-  const draw = (some: typeof points, s: LogStat = log("FG3_PCT")) => svg(course({ courses: [{ name: "Ann", points: some }], stat: s, size: 1 })(800))
+  const draw = (some: typeof points, s: LogStat = log("FG3_PCT")) => svg(course({ courses: [{ id: 1, name: "Ann", points: some }], stat: s, size: 1 })(800))
   expect(draw(points).querySelector("path")!.getAttribute("d")!.match(/[ML]/g)).toEqual(["M", "M"])
   expect(draw(points.slice(0, 1)).innerHTML).not.toContain("NaN")
 })
@@ -206,9 +208,71 @@ it("shows the best in a stat as bars, with the lowest first when low is good", a
   expect(address).toBe("/diagrams?type=bars&stat=TOV&order=highest")
 })
 
+it("points out the chosen ones among the best, and has the others after them with their place", async () => {
+  players()
+  open("/diagrams?type=bars&top=5&ids=11,14")
+  await title("Points per game: 3 highest")
+  expect(await numbers()).toEqual([["Ann Čapek", "30.0"], ["Bo Berg", "20.0"], ["Cy Young", "10.0"], ["Di Few", "40.0"]])
+  expect(screen.getByText("Di Few has too few minutes or shots to be ranked.")).toBeTruthy()
+  expect(words(drawing())).toEqual(expect.arrayContaining(["1. Ann Čapek", "2. Bo Berg", "Di Few"]))
+  await userEvent.selectOptions(screen.getByRole("combobox", { name: "How many" }), "Only my players")
+  await title("Points per game")
+  expect(address).toBe("/diagrams?type=bars&top=chosen&ids=11%2C14")
+  await userEvent.click(screen.getByRole("button", { name: "Remove Ann Čapek" }))
+  await userEvent.click(screen.getByRole("button", { name: "Remove Di Few" }))
+  expect(address).toBe("/diagrams?type=bars")
+})
+
+it("has the place of someone further down, and other colours for those who are not chosen", () => {
+  const rows = [30, 20, 5].map((value, i) => ({ id: i + 1, name: `P${i + 1}`, short: "P", team: "BOS", value, rank: [1, 2, 9][i] }))
+  const drawn = bars({ rows, column: PTS, mode: "game", average: null, averageName: "", teams: false, marked: [3], extra: 1 })(800), e = svg(drawn)
+  expect([...e.querySelectorAll("path")].map((p) => p.getAttribute("fill"))).toEqual(["var(--bar)", "var(--bar)", "var(--accent)"])
+  expect(words(e)).toEqual(expect.arrayContaining(["1. P1", "9. P3"]))
+  expect(drawn.spots[2].y - drawn.spots[1].y).toBeGreaterThan(drawn.spots[1].y - drawn.spots[0].y)
+})
+
+it("replaces the examples with the first one who is chosen, who is still there in another type", async () => {
+  players()
+  open("/diagrams")
+  await title("Usage rate and true shooting percentage")
+  expect(words(drawing())).toContain("Bo Berg")
+  const box = screen.getByRole("combobox", { name: "Add the name of a player" })
+  await userEvent.type(box, "berg")
+  await userEvent.click(await screen.findByRole("option", { name: /Bo Berg/ }))
+  expect(address).toBe("/diagrams?ids=12")
+  expect(document.activeElement).toBe(box) // the next name can be typed at once
+  await userEvent.click(screen.getByRole("tab", { name: "Radar" }))
+  await title("Bo Berg")
+})
+
+it("shares the address", async () => {
+  players()
+  const user = userEvent.setup() // has a clipboard
+  open("/diagrams?type=bars")
+  await title("Points per game: 3 highest")
+  await user.click(screen.getByRole("button", { name: "Share" }))
+  expect(await screen.findByRole("button", { name: "Link copied" })).toBeTruthy()
+  expect(await navigator.clipboard.readText()).toBe(window.location.href)
+  vi.spyOn(navigator.clipboard, "writeText").mockRejectedValueOnce(new Error("no"))
+  await user.click(screen.getByRole("button", { name: "Link copied" }))
+  expect((await screen.findByRole("alert")).textContent).toContain("could not be copied")
+})
+
+it("uses the share menu of a phone, and does nothing when it is closed", async () => {
+  const menu = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new DOMException("closed", "AbortError"))
+  vi.stubGlobal("navigator", { share: menu }) // without a clipboard
+  vi.stubGlobal("matchMedia", () => ({ matches: true }))
+  try {
+    expect([await share("Points"), await share("Points")]).toEqual(["", ""])
+    expect(menu).toHaveBeenCalledWith({ title: "Points", url: window.location.href })
+    menu.mockRejectedValueOnce(new Error("no"))
+    expect(await share("Points")).toBe("failed")
+  } finally { vi.unstubAllGlobals() }
+})
+
 it("shows only the chosen ones as bars, and says who has no number", async () => {
   fake.replies["/api/players"] = { season: "2026-27", rows: [...SOME, { id: 15, name: "El None", team: "BOS", team_id: 1, PTS_PG: null }] }
-  open("/diagrams?type=bars&ids=14,12,15,999")
+  open("/diagrams?type=bars&top=chosen&ids=14,12,15,999")
   await title("Points per game")
   expect(await numbers()).toEqual([["Di Few", "40.0"], ["Bo Berg", "20.0"]])
   expect(screen.getByText("No number for El None.")).toBeTruthy()
@@ -235,8 +299,8 @@ it("starts a radar with the two best, and says who has too few minutes", async (
 
 it("shows where the numbers of someone with few minutes would be in a radar", async () => {
   players()
-  open("/diagrams?type=radar&stats=PTS,TS_PCT,TOV&ids=14,11,12,13")
-  await title("Di Few, Ann Čapek and Bo Berg") // three at most
+  open("/diagrams?type=radar&stats=PTS,TS_PCT,TOV&ids=13,14,11,12")
+  await title("Di Few, Ann Čapek and Bo Berg") // the latest three
   expect(screen.getByText(/^Di Few has too few minutes or shots to be ranked/)).toBeTruthy()
   expect(screen.getByText("3 is the most here.")).toBeTruthy()
   expect((await numbers())[0].slice(0, 3)).toEqual(["Points per game", "40.0", "100"])
@@ -250,10 +314,59 @@ it("follows a stat through the season with the average of some games", async () 
   expect(words(drawing())).toContain("Points per game, 5-game average")
   await userEvent.selectOptions(screen.getByRole("combobox", { name: "Average of" }), "1")
   await waitFor(() => expect(words(drawing())).toContain("Points per game"))
-  expect(await numbers()).toEqual([["Dec 23", "T1 vs. T2", "Ann Čapek", "31.0"], ["Dec 21", "T1 @ T3", "Ann Čapek", "10.0"]])
+  expect(await numbers()).toEqual([["Dec 23", "T1 vs. T2", "Ann Čapek", "31"], ["Dec 21", "T1 @ T3", "Ann Čapek", "10"]])
   await userEvent.selectOptions(screen.getByRole("combobox", { name: "Stat" }), "FG_PCT")
   await waitFor(() => expect(words(drawing())).toContain("Field goal percentage"))
   expect(address).toBe("/diagrams?type=line&ids=11&games=1&stat=FG_PCT")
+})
+
+it("has the average of every one of the last ten games, with the games before them", async () => {
+  players()
+  fake.replies["/api/players/11/games"] = { rows: Array.from({ length: 16 }, (_, i) => played(`2026-12-${i + 1}`.replace(/-(\d)$/, "-0$1"), { PTS: i, WL: i === 15 ? null : "W" })).reverse() }
+  open("/diagrams?type=line&ids=11&season=last-10")
+  await title("Ann Čapek")
+  const rows = await numbers()
+  expect(rows).toHaveLength(10) // the game that is being played is not one of them
+  expect(rows[9].slice(3)).toEqual(["5", "3.0"]) // 1 to 5
+  expect(rows[0].slice(3)).toEqual(["14", "12.0"])
+})
+
+it("finds a game at its dot and on the line, and keeps it open after a click", () => {
+  const points = rolling([10, 47].map((PTS, i) => played(`2026-12-0${i + 1}`, { PTS })), log("PTS"), 2)
+  const draw = course({ courses: [{ id: 7, name: "Ann", points }], stat: log("PTS"), size: 2 }), game = draw(800).spots[1]
+  const marked = () => { const c = [...document.querySelectorAll("svg[role=img] > circle")].at(-1)!; return [c.getAttribute("cx"), c.getAttribute("cy")].map(Number) }
+  render(<MemoryRouter><DiagramView draw={draw} label="" /><p>Outside</p></MemoryRouter>)
+  const place = screen.getByRole("group")
+  const move = (clientX: number, clientY: number) => fireEvent(place, new MouseEvent("pointermove", { bubbles: true, clientX, clientY }))
+  for (const at of [game, game.also!]) {
+    move(at.x, at.y)
+    expect(screen.getByRole("status").textContent).toMatch(/^Ann47 PTS, .*28\.5 in the last 2 games$/)
+    expect(marked()).toEqual([at.x, at.y])
+  }
+  expect(screen.queryByRole("link")).toBeNull()
+  fireEvent.click(place, { clientX: game.x, clientY: game.y })
+  move(0, 0)
+  expect(screen.getAllByRole("link").map((l) => l.getAttribute("href"))).toEqual(["/players/7", "/games/2026-12-02"])
+  fireEvent.pointerDown(screen.getByText("Outside"))
+  expect(screen.queryByRole("link")).toBeNull()
+})
+
+it("opens a bar anywhere in its row or with Enter, and points out who it is", () => {
+  const draw = () => ({ height: 60, body: null, spots: [1, 2].map((id) => ({ id, name: `P${id}`, text: [], x: 700, y: id * 30 - 15, area: { x: 0, y: id * 30 - 30, w: 800, h: 30 } })) })
+  const mark = vi.fn()
+  render(<MemoryRouter><DiagramView draw={draw} label="" marked={[1]} onMark={mark} /></MemoryRouter>)
+  const place = screen.getByRole("group")
+  fireEvent.click(place, { clientX: 5, clientY: 10 })
+  expect(screen.getByRole("link", { name: "P1" })).toBeTruthy()
+  expect(screen.queryByRole("button")).toBeNull() // already pointed out
+  fireEvent.keyDown(place, { key: "ArrowDown" })
+  expect(screen.queryByRole("link")).toBeNull()
+  fireEvent.keyDown(place, { key: "Enter" })
+  fireEvent.click(screen.getByRole("button", { name: "Point out" }))
+  expect(mark).toHaveBeenCalledWith(2)
+  fireEvent.keyDown(screen.getByRole("link", { name: "P2" }), { key: "Escape" })
+  expect(screen.queryByRole("link")).toBeNull()
+  expect(document.activeElement).toBe(place)
 })
 
 it("only offers what an earlier season has", async () => {
@@ -274,12 +387,12 @@ it("says when a stat in the address is not there for the season", async () => {
 it("keeps the type and season when it goes from teams to players, and back undoes it", async () => {
   players()
   open("/diagrams?type=bars&of=teams&stat=DRTG&ids=1,2")
-  await title("Defensive rating")
+  await title(/^Defensive rating/)
   await userEvent.click(screen.getByRole("button", { name: "Players" }))
   expect(address).toBe("/diagrams?type=bars")
   await title(/^Points per game/)
   back()
-  await title("Defensive rating")
+  await title(/^Defensive rating/)
 })
 
 it("has something to say when there are no numbers, or they can't be loaded", async () => {

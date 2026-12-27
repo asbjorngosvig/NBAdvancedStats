@@ -226,13 +226,31 @@ test("names in a scatter plot don't cover each other, with the real font", async
   }
 })
 
+test("a phone shows the diagram on the first screen, where a tap opens someone with a link", async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: { width: 375, height: 812 }, hasTouch: true })).newPage()
+  await page.goto("/diagrams?type=bars")
+  const drawing = page.getByRole("img", { name: /numbers are in the table/ })
+  await expect(drawing).toBeVisible()
+  const { y, x } = (await drawing.boundingBox())!
+  expect(y).toBeLessThan(812 * 0.85)
+  await page.touchscreen.tap(x + 20, y + 20) // on the name of the first one
+  const link = page.getByRole("group", { name: /^Diagram\./ }).getByRole("link"), name = await link.textContent()
+  await link.tap()
+  await expect(page).toHaveURL(/\/players\/\d+$/)
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(name!)
+  await page.context().close()
+})
+
 test("a diagram can be made with the keyboard, and its address shows the same", async ({ page }) => {
   await page.goto("/diagrams?type=bars")
-  await page.getByRole("combobox", { name: "Choose players yourself" }).focus()
+  await page.getByRole("combobox", { name: "Add a player" }).focus()
   await page.keyboard.type("bartholomew")
   await expect(page.getByRole("listbox").getByRole("option").first()).toContainText("Bartholomew")
   await page.keyboard.press("Enter")
   await expect(page).toHaveURL(/ids=\d+$/)
+  await expect(page.getByRole("img", { name: /10 highest/ })).toContainText("Bartholomew") // beside the best ones
+  await page.getByRole("combobox", { name: "How many" }).selectOption("Only my players")
+  await expect(page.getByRole("img", { name: /10 highest/ })).toHaveCount(0)
   await page.getByRole("group", { name: /^Diagram\./ }).focus()
   await page.keyboard.press("ArrowDown")
   const said = page.getByRole("group", { name: /^Diagram\./ }).getByRole("status")

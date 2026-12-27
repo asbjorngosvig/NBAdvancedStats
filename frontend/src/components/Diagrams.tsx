@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { around, dayTicks, inside, mean, nameOf, placeLabels, show, textWidth, ticks, tickTexts, wrap, type Box, type LogPoint, type LogStat } from "../lib/diagram"
+import { around, dayTicks, inside, mean, nameOf, placeLabels, show, single, textWidth, ticks, tickTexts, wrap, type Box, type LogPoint, type LogStat } from "../lib/diagram"
 import { localDay, showDay } from "../lib/dates"
 import { format, unit, type Format } from "../lib/format"
 import { formatOf, type Column, type Mode } from "../lib/stats"
@@ -8,8 +8,9 @@ import { hasLogo } from "../lib/teams"
 // Every diagram is drawn by a function of the width, so the page and the downloaded image are the same drawing in two sizes.
 // The image is made without the style sheets of the page. So everything is in attributes, and colours are the site's variables.
 
-/** Something to point at, with what to say about it. */
-export type Spot = { x: number; y: number; name: string; text: string[] }
+/** Something to point at, with what to say about it. `also` is a second place for it, and `area` a part that belongs to it.
+ *  `id` is the player or team, and `game` the game it is about. */
+export type Spot = { x: number; y: number; name: string; text: string[]; also?: { x: number; y: number }; area?: Box; id?: number; game?: string }
 export type Drawn = { height: number; body: ReactNode; spots: Spot[] }
 export type Draw = (width: number) => Drawn
 
@@ -84,7 +85,7 @@ export function scatter({ points, marked, x, y, mode, teams }: { points: Point[]
     const xName = axisName(x, mode, right - left, 13), yName = axisName(y, mode, bottom - top, 13)
     return {
       height,
-      spots: all.map((p) => ({ x: p.px, y: p.py, name: p.name, text: [`${show(p.x, x, mode)} ${inside(nameOf(x, mode))}`, `${show(p.y, y, mode)} ${inside(nameOf(y, mode))}`] })),
+      spots: [...all].sort((a, b) => a.px - b.px).map((p) => ({ id: p.id, x: p.px, y: p.py, name: p.name, text: [`${show(p.x, x, mode)} ${inside(nameOf(x, mode))}`, `${show(p.y, y, mode)} ${inside(nameOf(y, mode))}`] })),
       body: <>
         {marks.x.map((v, i) => <g key={v}><line x1={sx(v)} x2={sx(v)} y1={top} y2={bottom} stroke={LINE} /><Text x={sx(v)} y={bottom + 17} anchor="middle">{texts.x[i]}</Text></g>)}
         {marks.y.map((v, i) => <g key={v}><line x1={left} x2={right} y1={sy(v)} y2={sy(v)} stroke={LINE} /><Text x={left - 7} y={sy(v) + 4} anchor="end">{texts.y[i]}</Text></g>)}
@@ -115,39 +116,44 @@ export function scatter({ points, marked, x, y, mode, teams }: { points: Point[]
 }
 const MANY = 10 // more names than this are small, and teams have their letters
 
-export type BarRow = { id: number; name: string; short: string; team: string; value: number }
-/** One bar from zero for each player or team. */
-export function bars({ rows, column, mode, average, averageName, teams }: { rows: BarRow[]; column: Column; mode: Mode; average: number | null; averageName: string; teams: boolean }): Draw {
+export type BarRow = { id: number; name: string; short: string; team: string; value: number; rank?: number }
+/** One bar from zero for each player or team. Those in `marked` have the colour when others are there too. The last
+ *  `extra` rows are not among the best, and come after a line. */
+export function bars({ rows, column, mode, average, averageName, teams, marked = [], extra = 0 }: {
+  rows: BarRow[]; column: Column; mode: Mode; average: number | null; averageName: string; teams: boolean; marked?: number[]; extra?: number
+}): Draw {
   return (width) => {
-    const tight = small(width), size = tight ? 13 : 14, step = 30, thick = 18, top = 4, bottom = top + rows.length * step
+    const tight = small(width), size = tight ? 13 : 14, step = 30, thick = 18, top = 4, split = extra ? rows.length - extra : rows.length, gap = extra ? 14 : 0
+    const bottom = top + rows.length * step + gap, center = (i: number) => top + (i + 0.5) * step + (i >= split ? gap : 0)
     const logo = teams ? 26 : 0, letters = !teams && !tight ? 38 : 0
-    const names = rows.map((r) => (tight ? r.short : r.name)), left = logo + letters + Math.max(...names.map((n) => textWidth(n, size))) + 10
+    const names = rows.map((r) => (r.rank ? `${r.rank}. ` : "") + (tight ? r.short : r.name)), left = logo + letters + Math.max(...names.map((n) => textWidth(n, size))) + 10
     const texts = rows.map((r) => show(r.value, column, mode)), room = Math.max(...texts.map((t) => textWidth(t, size))) + 10
     const values = [0, ...rows.map((r) => r.value), ...(average === null ? [] : [average])], low = Math.min(...values), high = Math.max(...values, low + 1e-9)
     const from = left + (low < 0 ? room : 0), to = width - room, at = (v: number) => from + ((v - low) / (high - low)) * (to - from), zero = at(0)
     const label = average === null ? "" : `${averageName} ${show(average, column, mode)}`, half = textWidth(label, 12) / 2
     return {
       height: bottom + (average === null ? 6 : 26),
-      spots: rows.map((r, i) => ({ x: at(r.value), y: top + (i + 0.5) * step, name: r.name, text: [`${texts[i]} ${inside(nameOf(column, mode))}`] })),
+      spots: rows.map((r, i) => ({ id: r.id, x: at(r.value), y: center(i), area: { x: 0, y: center(i) - step / 2, w: width, h: step }, name: r.name, text: [`${texts[i]} ${inside(nameOf(column, mode))}`] })),
       body: <>
         {rows.map((r, i) => {
-          const middle = top + (i + 0.5) * step, end = at(r.value), long = Math.abs(end - zero), round = Math.min(4, long), way = r.value < 0 ? -1 : 1
+          const middle = center(i), end = at(r.value), long = Math.abs(end - zero), round = Math.min(4, long), way = r.value < 0 ? -1 : 1
           return (
             <g key={r.id}>
               {teams && hasLogo(r.team) && <image href={`/logos/${r.team}.svg`} x={0} y={middle - 10} width={20} height={20} />}
               <Text x={logo} y={middle + 5} size={size} weight={teams ? 600 : 700} fill={INK}>{names[i]}</Text>
               {letters > 0 && <Text x={left - 10} y={middle + 4.5} size={12} anchor="end" weight={600}>{r.team}</Text>}
-              <path fill={ACCENT} d={`M${zero} ${middle - thick / 2}H${end - way * round}Q${end} ${middle - thick / 2} ${end} ${middle - thick / 2 + round}V${middle + thick / 2 - round}Q${end} ${middle + thick / 2} ${end - way * round} ${middle + thick / 2}H${zero}Z`} />
+              <path fill={!marked.length || marked.includes(r.id) ? ACCENT : "var(--bar)"} d={`M${zero} ${middle - thick / 2}H${end - way * round}Q${end} ${middle - thick / 2} ${end} ${middle - thick / 2 + round}V${middle + thick / 2 - round}Q${end} ${middle + thick / 2} ${end - way * round} ${middle + thick / 2}H${zero}Z`} />
             </g>
           )
         })}
+        {extra > 0 && <line x1={0} x2={width} y1={top + split * step + gap / 2} y2={top + split * step + gap / 2} stroke={LINE} />}
         <line x1={zero} x2={zero} y1={top} y2={bottom} stroke="var(--bar)" />
         {average !== null && <>
           <line x1={at(average)} x2={at(average)} y1={top} y2={bottom + 6} stroke={SURFACE} strokeWidth={4} />
           <Dashed x1={at(average)} x2={at(average)} y1={top} y2={bottom + 6} />
           <Text x={Math.min(Math.max(at(average), half), width - half)} y={bottom + 20} anchor="middle" weight={550}>{label}</Text>
         </>}
-        {rows.map((r, i) => <Text key={r.id} x={at(r.value) + (r.value < 0 ? -7 : 7)} y={top + (i + 0.5) * step + 5} size={size} weight={700} fill={INK} anchor={r.value < 0 ? "end" : "start"} halo>{texts[i]}</Text>)}
+        {rows.map((r, i) => <Text key={r.id} x={at(r.value) + (r.value < 0 ? -7 : 7)} y={center(i) + 5} size={size} weight={700} fill={INK} anchor={r.value < 0 ? "end" : "start"} halo>{texts[i]}</Text>)}
       </>,
     }
   }
@@ -202,7 +208,7 @@ export function radar({ shapes, columns, mode }: { shapes: Shape[]; columns: Col
   }
 }
 
-export type Course = { name: string; points: LogPoint[] }
+export type Course = { id: number; name: string; points: LogPoint[] }
 const day = (p: LogPoint) => localDay(p.game.START_UTC, p.game.GAME_DATE)
 const value = (v: number | null, as: Format) => format(v, as) + (v === null ? "" : unit(as))
 /** One stat through the season: a line with the average of the last `size` games, and a faint dot for every game. */
@@ -222,8 +228,9 @@ export function course({ courses, stat, size }: { courses: Course[]; stat: LogSt
     return {
       height,
       spots: courses.flatMap((c) => c.points.filter((p) => p.value !== null || p.average !== null).map((p) => ({
-        x: sx(p.at), y: sy((p.average ?? p.value)!), name: c.name,
-        text: [`${value(p.value, stat.format)} ${stat.label}, ${p.game.MATCHUP}, ${showDay(day(p), { month: "short", day: "numeric" })}`, ...(size > 1 && p.average !== null ? [`${value(p.average, stat.format)} in the last ${size} games`] : [])],
+        id: c.id, game: p.game.GAME_ID, x: sx(p.at), y: sy((p.value ?? p.average)!), name: c.name,
+        ...(p.value !== null && p.average !== null && { also: { x: sx(p.at), y: sy(p.average) } }),
+        text: [`${single(p.value, stat.format)} ${stat.label}, ${p.game.MATCHUP}, ${showDay(day(p), { month: "short", day: "numeric" })}`, ...(size > 1 && p.average !== null ? [`${value(p.average, stat.format)} in the last ${size} games`] : [])],
       }))).sort((a, b) => a.x - b.x),
       body: <>
         {head.body}
