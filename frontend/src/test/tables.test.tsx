@@ -215,3 +215,12 @@ it("colours the numbers by how good they are, with the same colours in the legen
   const legend = within(screen.getByRole("list", { name: "Colours of the stats" })).getAllByRole("listitem").slice(0, 7)
   expect(legend.map((l) => (l.firstElementChild as HTMLElement).style.background)).toEqual([..."zsabcdf"].map((t) => `var(--text-${t})`))
 })
+
+it("shows how well players shoot in the overview, next to true shooting", async () => {
+  open("/players")
+  await waitFor(() => expect(names()).toHaveLength(2))
+  const labels = screen.getAllByRole("columnheader").map((h) => h.textContent!)
+  const first = labels.findIndex((l) => l.startsWith("FG%"))
+  expect(labels.slice(first, first + 5)).toEqual(["FG%", "3P%", "FT%", "TS%", "USG%"])
+  expect(cells(/Ann/)).toContain("40.0") // threes
+})

@@ -39,6 +39,9 @@ const RATINGS = [
 ]
 const TS = col("TS_PCT", "TS%", "Scoring efficiency, counting twos, threes and free throws", "share")
 const EFG = col("EFG_PCT", "eFG%", "Share of shots made, with threes counting 1.5 times", "share")
+const FG = col("FG_PCT", "FG%", "Share of shots made", "share")
+const FG3 = col("FG3_PCT", "3P%", "Share of threes made", "share")
+const FT = col("FT_PCT", "FT%", "Share of free throws made", "share")
 const USG = col("USG_PCT", "USG%", "Share of the team's plays finished by the player while on the court", "percent")
 const GP = col("GP", "GP", "Games played", "whole", { plain: true })
 const MIN = col("MIN_PG", "MPG", "Average minutes on the court per game", "one", { plain: true })
@@ -50,13 +53,12 @@ const onCourt = from("advanced")
 const shooting: Section[] = [
   { name: "Field goals", columns: [
     box("FGM", "FGM", "Shots made, twos and threes"), box("FGA", "FGA", "Shots taken, twos and threes"),
-    col("FG_PCT", "FG%", "Share of shots made", "share"), EFG, TS] },
+    FG, EFG, TS] },
   { name: "Threes", columns: [
     box("FG3M", "3PM", "Threes made"), box("FG3A", "3PA", "Threes taken"),
-    col("FG3_PCT", "3P%", "Share of threes made", "share"),
-    col("FG3A_RATE", "3PAr", "Share of shots that are threes", "share")] },
+    FG3, col("FG3A_RATE", "3PAr", "Share of shots that are threes", "share")] },
   { name: "Free throws", columns: [
-    box("FTA", "FTA", "Free throws taken"), col("FT_PCT", "FT%", "Share of free throws made", "share")] },
+    box("FTA", "FTA", "Free throws taken"), FT] },
   { name: "Shot type, per game", columns: [
     catchShoot("CATCH_SHOOT_FGA", "C&S FGA", "Jump shots taken straight after a catch, without dribbling"),
     catchShoot("CATCH_SHOOT_EFG_PCT", "C&S eFG%", "Share of catch-and-shoot jump shots made, with threes counting 1.5 times", "share"),
@@ -111,7 +113,7 @@ export const CATEGORIES: Record<Kind, Category[]> = {
       { name: "Playing time", columns: [GP, MIN] },
       { name: "Box score", columns: [PTS, box("REB", "REB", "Missed shots collected"), box("AST", "AST", "Passes that led straight to a teammate's basket"),
         box("STL", "STL", "Times the ball was taken from an opponent"), box("BLK", "BLK", "Opponents' shots blocked"), box("TOV", "TOV", "Times the ball was lost to the other team", { low: true })] },
-      { name: "Efficiency", columns: [TS, USG] },
+      { name: "Efficiency", columns: [FG, FG3, FT, TS, USG] },
       { name: "Impact", columns: [col("PER", "PER", "Everything in the box score as one number per minute, 15 is average", "one"),
         col("BPM", "BPM", "Points added per 100 possessions compared to an average player", "signed"),
         col("VORP", "VORP", "Value added this season over an easily found replacement, from BPM and minutes", "one"), col("WS", "WS", "Number of the team's wins the player has earned", "one")] }] },
