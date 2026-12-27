@@ -317,6 +317,7 @@ it("shows a finished game on one line with who scored the most for both teams", 
   expect(finished.textContent).toMatch(/^Final\/OTT2Team 299–101T1Team 1/)
   const tops = within(finished).getAllByTitle(/^Most points/).map((e) => e.textContent)
   expect(tops).toEqual(["T2Bo Berg, Cy Young24 pts", "T1Ann Čapek31 pts"])
+  expect(within(finished).getAllByTitle(/^Most points/)[0].title).toMatch(/: Bo Berg, Cy Young$/) // when there is no room for both
   expect(within(finished).getByRole("link", { name: "Ann Čapek" }).getAttribute("href")).toBe("/players/11")
   expect(within(next).queryAllByTitle(/^Most points/)).toEqual([])
   expect(next.textContent).toContain("@")

@@ -97,7 +97,7 @@ export function ComparePage({ kind }: { kind: Kind }) {
                           const percentile = s?.percentile ?? s?.would_be
                           const tier = c.plain || percentile == null ? undefined : tierOfStat(c.stat, s?.value, percentile)
                           const place = s?.rank ? `${s.rank} of ${s.of}`
-                            : s?.would_be == null ? "not ranked" : `better than ${Math.round(s.would_be)}% of ranked players, but has too few minutes to be ranked`
+                            : c.plain || s?.would_be == null ? "not ranked" : `better than ${Math.floor(s.would_be)}% of ranked players, but has too few minutes to be ranked`
                           return (
                             <span key={d.id} role="cell" title={`${d.name}: ${place}`} className="flex items-center justify-end gap-3">
                               {!c.plain && <span aria-hidden className="h-2 flex-1 overflow-hidden rounded-full bg-raised max-sm:hidden">

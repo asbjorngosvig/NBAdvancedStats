@@ -25,7 +25,7 @@ function TopScorer({ side }: { side: Side }) {
   const top = side.top_scorers ?? []
   if (!top.length) return <span />
   return (
-    <span className="flex min-w-0 items-baseline gap-1.5 text-[14px] lg:max-[85rem]:gap-1 lg:max-[96rem]:text-[13px]" title={`Most points for ${side.name}`}>
+    <span className="flex min-w-0 items-baseline gap-1.5 text-[14px] lg:max-[85rem]:gap-1 lg:max-[96rem]:text-[13px]" title={`Most points for ${side.name}: ${top.map((p) => p.name).join(", ")}`}>
       <span className="w-8 shrink-0 text-[12px] text-soft">{side.team}</span>
       <span className="truncate">{top.map((p, i) => <span key={p.id}>{i > 0 && ", "}<NameLink kind="players" id={p.id}>{p.name}</NameLink></span>)}</span>
       <span className="shrink-0"><strong className="tabular-nums">{top[0].points}</strong> pts</span>
