@@ -23,6 +23,7 @@ version of the website work. It is not online yet.
 - [x] Website: leaderboards, and comparison of players or teams
 - [x] Website: earlier regular seasons, and the last ten games
 - [x] Website: diagrams of players and teams, which can be downloaded as images
+- [x] Website: scores of games being played, up to about ten minutes old
 - [ ] Website: playoffs
 - [ ] Automatic updates after games
 - [ ] Deployment
@@ -157,6 +158,7 @@ http://localhost:8000/api/docs shows every option and lets you try it out.
 | `/api/groups` | The groups of stats and the stats in each |
 | `/api/schedule` | Upcoming and played games, by date, team or status, with the top scorers of finished games |
 | `/api/games/{id}` | One game: points per quarter, records, team stats and everyone who played |
+| `/api/live` | The scores of games being played, each with the time it is from |
 | `/api/standings` | Both conferences |
 | `/api/search?q=jokic` | Teams and players by name, accents optional, the highest rated first |
 | `/api/teams`, `/api/players` | Everyone with their stats. Can be sorted and filtered, for tables and leaderboards, with `percentiles=true` for the percentile of every stat, `award_eligible_only=true` for players on pace for season awards, and `conference`, `min_age` and `max_age` for this season |
@@ -172,7 +174,7 @@ http://localhost:8000/api/docs shows every option and lets you try it out.
 To put another database in place, such as a backup, first stop the API and all jobs. Then delete
 `nba.sqlite-wal` and `nba.sqlite-shm` if they exist, or SQLite may mix them with the new file.
 
-Every address except `/api/status`, `/api/schedule` and `/api/games/{id}` takes `season` and `season_type`, by
+Every address except `/api/status`, `/api/schedule`, `/api/live` and `/api/games/{id}` takes `season` and `season_type`, by
 default the latest regular season. The schedule covers the whole season, starting from today
 unless you ask for other dates. Stats have the same names and units as in the database.
 
@@ -394,8 +396,11 @@ failed, incomplete or outdated datasets. It exits with code 1 if the data has er
   keeps its own rank columns.
 - Points per quarter are only saved when they add up to the final score. Other games are asked for again on the next run, and
   `validate` warns about them. Preseason games and the NBA Cup final have quarters, but no player or team stats.
-- The schedule is downloaded again on every run, because games are moved. It has no live scores:
-  a game shows as `live` if it was being played during the last run.
+- The schedule is downloaded again on every run, because games are moved. A game is `live` in the
+  database if it was being played during the last run.
+- The scores of games being played are not saved. While a game is on and somebody has the website open, the API asks for
+  NBA.com's scoreboard, at most once a minute for everybody together, and less often after failures. NBA.com only makes a new one
+  about every ten minutes, so the website shows the time of the score. Without an answer it says "In progress".
 
 ## Calculated stats
 

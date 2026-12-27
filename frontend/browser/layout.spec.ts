@@ -70,6 +70,29 @@ test("a game being played is readable in both themes", async ({ page }) => {
   }
 })
 
+test("the score of a game being played fits and is readable", async ({ page }) => {
+  const at = new Date().toISOString()
+  const games: { id: string }[] = []
+  await page.route("**/api/schedule?*", async (route) => {
+    const response = await route.fetch(), body = await response.json()
+    const rows = body.rows.map((g: { id: string }) => ({ ...g, status: "scheduled", start: new Date(Date.now() - 7_200_000).toISOString() }))
+    games.push(...rows)
+    await route.fulfill({ response, json: { ...body, rows } })
+  })
+  await page.route("**/api/live", (route) => route.fulfill({ json: { games: games.map((g) => ({
+    id: g.id, status: "live", status_text: "End of 3rd Qtr", updated_at: at, home: { score: 101, periods: [40, 30, 31] }, away: { score: 99, periods: [33, 33, 33] } })) } }))
+  for (const width of [360, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto("/schedule")
+    await ready(page, "/schedule")
+    const boxes = page.getByRole("list", { name: /^Games on/ }).getByRole("listitem")
+    await expect(boxes.first()).toContainText(/End of 3rd Qtr at \d+:\d\d [AP]M/)
+    expect(await boxes.evaluateAll((all) => all.filter((b) => b.scrollWidth > b.clientWidth).length)).toBe(0)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
+    expect.soft((await unreadable(page)).slice(0, 3), String(width)).toEqual([])
+  }
+})
+
 test("the bars of a player fit from phone to desktop, also with a long career", async ({ page }) => {
   await page.route("**/api/players/101", async (route) => {
     const response = await route.fetch(), body = await response.json()
