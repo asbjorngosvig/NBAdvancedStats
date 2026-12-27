@@ -72,6 +72,7 @@ it("shows the last ten games of a player, without the parts that are about the w
   expect(bar.textContent).toContain("41.0")
   expect(screen.getByRole("region", { name: "Career" })).toBeTruthy()
   expect(await screen.findByRole("region", { name: "Game log" })).toBeTruthy()
+  expect(screen.getByRole("region", { name: "Recent games" }).textContent).toContain("120-111") // of the last ten, the latest five
   expect(screen.getByText("Shot zones, play types and on/off are only for the whole season.")).toBeTruthy()
   expect(screen.queryByRole("region", { name: "Shot zones" })).toBeNull()
   expect(asked().filter((u) => !u.includes("last_10=true"))).toEqual([])
@@ -83,6 +84,7 @@ it("shows a player in an earlier season, and says when there was nothing", async
   expect((await screen.findByRole("region", { name: "2025-26" })).textContent).toContain("41.0")
   expect(screen.getByRole("region", { name: "Career through 2025-26" })).toBeTruthy()
   expect(screen.queryByRole("region", { name: "Next game" })).toBeNull()
+  expect(screen.queryByRole("region", { name: "Recent games" })).toBeNull()
   expect(asked().filter((u) => u.includes("/games") || !u.includes("season=2025-26"))).toEqual([])
 })
 

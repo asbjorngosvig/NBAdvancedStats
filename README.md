@@ -246,8 +246,10 @@ B from 50, C from 40, D from 30 and F below, so that S is rare and S+ very rare.
 places in a tier. The colours of single stats use the same limits on the percentile instead, so S+ is the top
 3%, S the top 10% and so on.
 
-Player and team pages show the next game of the team, with the day, time and channel. Team pages also have the last five
-results, and a bar that scrolls to the stats, schedule, roster and game log.
+Player and team pages show the last five results, and the next game of the team with the day, time and channel, but not
+when an earlier season is chosen. Team pages
+also have a bar that scrolls to the stats, schedule, roster and game log. On the page of a game, pressing a stat in a box
+score sorts the players of that team by it.
 
 The bar at the top has a box for every game of a day, with the score or the start and the records. The arrows go
 a day back or forward, and the day opens a calendar. All days and times are in the visitor's own time zone, also in the game logs. The API has

@@ -279,6 +279,15 @@ it.each([
   for (const [name, to] of links) expect(await leadsTo(name)).toEqual([to])
 })
 
+it.each(["/", "/players", "/leaders/players", "/compare/players?ids=11,12", "/teams/1", `/schedule?day=${addDays(today, -1)}`, `/games/g-${addDays(today, -1)}`])("writes the names of players in bold on %s", async (page) => {
+  open(page)
+  await screen.findAllByRole("link", { name: /Čapek/ })
+  const players = screen.getAllByRole("link").filter((l) => /^\/players\/\d+$/.test(l.getAttribute("href")!) && /[a-z]{2}/.test(l.textContent!))
+  expect(players.length).toBeGreaterThan(0)
+  for (const link of players) expect(link.className.split(" "), link.textContent!).toContain("font-bold")
+  expect(players.filter((l) => /font-(medium|normal|semibold)/.test(l.className))).toEqual([])
+})
+
 it("shows a team that is not known as plain text", async () => {
   open("/players/11")
   const log = within(await screen.findByRole("region", { name: "Game log" }))
@@ -345,11 +354,19 @@ it("splits the name of a team in city and nickname", () => {
     .toEqual([["Portland", "Trail Blazers"], ["Golden State", "Warriors"], ["", "Heat"], ["", ""]])
 })
 
-it("shows the last games of a team in short, with the winner's points first", async () => {
-  open("/teams/1")
+it.each(["/teams/1", "/players/11"])("shows the last games in short on %s, with the winner's points first", async (page) => {
+  open(page)
   const lines = within(await screen.findByRole("region", { name: "Recent games" })).getAllByRole("listitem")
-  expect(lines.map((l) => [...l.children].map((c) => c.textContent).join(" "))).toEqual(["vs T2 W 31-19", "@ T3 L 18-10"])
+  expect(lines.map((l) => [...l.children].map((c) => c.textContent).join(" "))).toEqual(["vs T2 W 113-104", "@ T3 L 98-90"])
   await waitFor(() => expect(within(lines[0]).getByRole("link", { name: "T2" }).getAttribute("href")).toBe("/teams/2"))
+})
+
+it.each(["/teams/1", "/players/11"])("gives the numbers on %s the whole width while no score is known", async (page) => {
+  fake.noScores = true
+  open(page)
+  await screen.findByRole("region", { name: "Game log" })
+  expect(screen.queryByRole("region", { name: "Recent games" })).toBeNull()
+  expect(document.querySelector('[class*="grid-cols-[232px"]')).toBeNull()
 })
 
 it("shows more of the schedule with a button, skips days without games, and stops at the last game", async () => {

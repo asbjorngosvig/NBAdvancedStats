@@ -7,6 +7,7 @@ import { played, PlayerBars, ProfilePanel } from "../components/Profile"
 import { GameLog, OnOff, PlayTypes, ShotZones, type GameRow } from "../components/Sections"
 import { NameLink } from "../components/Names"
 import { NextGame } from "../components/NextGame"
+import { RecentGames } from "../components/RecentGames"
 import { useApi, type Player } from "../lib/api"
 import { usePeriod } from "../lib/period"
 
@@ -34,8 +35,10 @@ export default function PlayerPage() {
       : !player ? <Loading /> : <>
         <PlayerCard player={player} />
         {!has && <NotPlayed player={player} when={period.earlier ? `did not play in ${player.season}` : "has not played this season"} />}
-        <PlayerBars player={player} />
-        {!period.earlier && player.team_id && <NextGame team={player.team_id} />}
+        <RecentGames rows={games.data?.rows}>
+          <div><PlayerBars player={player} /></div>
+          {!period.earlier && player.team_id && <NextGame team={player.team_id} />}
+        </RecentGames>
         {has && <ProfilePanel kind="players" stats={player.stats} note={player.qualified ? undefined
           : period.last10 ? "No percentiles. They need at least 100 minutes in ten games."
           : period.complete ? "No rating or percentiles yet. They need at least 10 minutes per team game."

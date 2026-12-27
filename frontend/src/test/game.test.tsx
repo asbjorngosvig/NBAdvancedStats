@@ -23,10 +23,32 @@ it("shows the score, the records and the points of every period, with the visiti
 it("shows the players of each team, with the team in the last row", async () => {
   open(page)
   const box = within(await screen.findByRole("region", { name: "Box score of Team 1" })).getAllByRole("row").map(texts)
-  expect(box[0].slice(0, 3)).toEqual(["Player", "MIN", "PTS"])
+  expect(box[0].slice(0, 3)).toEqual(["Player", "MIN▼", "PTS"])
   expect(box.slice(1)).toEqual([["Ann Čapek", "30", "31", "9", "4", "1", "0", "3", "10-20", "3-8", "0-0", "2", "7", "2", "55.0", "25.5", "+6"],
     ["Team", "", "101", "9", "4", "1", "0", "9", "10-20", "3-8", "0-0", "2", "7", "2", "55.0", "–", "+2"]])
   expect(screen.getByRole("link", { name: "Bo Berg" }).getAttribute("href")).toBe("/players/12")
+})
+
+it("sorts the players of one team by the stat that is pressed, with the team still last", async () => {
+  const player = (id: number, name: string, REB: number, TS_PCT: number | null, FG3M: number) => ({ id, name, stats: { ...PLAYED.home.players[0].stats, REB, TS_PCT, FG3M, FG3A: 9 - FG3M } })
+  fake.game = { ...PLAYED, home: { ...PLAYED.home, players: [player(1, "Ann", 5, null, 0), player(2, "Bo", 11, 0.4, 4), player(3, "Cy", 5, 0.7, 2)] } }
+  open(page)
+  const box = within(await screen.findByRole("region", { name: "Box score of Team 1" }))
+  const names = () => box.getAllByRole("rowheader").map((r) => r.textContent)
+  const press = (name: string) => userEvent.click(box.getByRole("button", { name }))
+  const direction = (name: string) => box.getByRole("columnheader", { name }).getAttribute("aria-sort")
+  expect([names(), direction("MIN")]).toEqual([["Ann", "Bo", "Cy", "Team"], "descending"])
+  await press("REB")
+  expect([names(), direction("REB"), direction("MIN")]).toEqual([["Bo", "Ann", "Cy", "Team"], "descending", null])
+  await press("REB")
+  expect([names(), direction("REB")]).toEqual([["Ann", "Cy", "Bo", "Team"], "ascending"])
+  await press("TS%")
+  expect(names()).toEqual(["Cy", "Bo", "Ann", "Team"])
+  await press("TS%")
+  expect(names()).toEqual(["Bo", "Cy", "Ann", "Team"]) // without a percentage still last
+  await press("3P")
+  expect(names()).toEqual(["Bo", "Cy", "Ann", "Team"]) // by those made, not by those taken
+  expect(within(screen.getByRole("region", { name: "Box score of Team 2" })).getByRole("columnheader", { name: "MIN" }).getAttribute("aria-sort")).toBe("descending")
 })
 
 it("compares the teams, where the better number is bold and fewer turnovers are better", async () => {

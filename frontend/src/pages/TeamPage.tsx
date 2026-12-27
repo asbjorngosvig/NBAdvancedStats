@@ -31,7 +31,7 @@ function Roster({ id }: { id: number }) {
     <Panel title="Roster" className="mb-4" note={last10 && "The last ten games of each player"}>
       <SmallTable label="Roster" head={[["Player", ""], ...ROSTER.map(([c, label]): [string, string] => [label, titleOf("players", c === "MIN_PG" ? c : c.replace("_PG", ""))])]} rows={data.rows.map((r) => ({
         key: r.id,
-        cells: [<><NameLink kind="players" id={r.id} className="font-semibold">{r.name}</NameLink> <span className="font-normal text-soft">{r.position}</span></>,
+        cells: [<><NameLink kind="players" id={r.id}>{r.name}</NameLink> <span className="font-normal text-soft">{r.position}</span></>,
           ...ROSTER.map(([c, , as]) => c === "GP" || c === "MIN_PG" ? format(r[c], as)
             : <Rated percentile={r.percentiles?.[c]}>{format(r[c], as)}</Rated>)],
       }))} />
@@ -94,11 +94,10 @@ export function TeamPage() {
       : !team ? <Loading /> : <>
         <TeamCard team={team} />
         <SectionBar key={team.id} names={["Stats", ...(period.earlier ? [] : ["Schedule"]), "Roster", ...(withGames ? ["Game log"] : [])]} />
-        <div className={games.data?.rows.length ? "lg:grid lg:grid-cols-[232px_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-4" : ""}>
+        <RecentGames rows={games.data?.rows}>
           <Headline stats={team.stats} />
           {!period.earlier && <NextGame team={team.id} />}
-          <RecentGames rows={games.data?.rows} />
-        </div>
+        </RecentGames>
         <Section id="stats"><ProfilePanel kind="teams" stats={team.stats} /></Section>
         {!period.earlier && <Section id="schedule"><Upcoming id={team.id} /></Section>}
         <Section id="roster"><Roster id={team.id} /></Section>
