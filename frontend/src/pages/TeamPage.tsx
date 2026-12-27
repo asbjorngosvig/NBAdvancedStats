@@ -29,8 +29,8 @@ function Roster({ id }: { id: number }) {
   if (!data?.rows.length) return null
   return (
     <Panel title="Roster" className="mb-4" note={last10 && "The last ten games of each player"}>
-      <SmallTable label="Roster" head={[["Player", ""], ...ROSTER.map(([c, label]): [string, string] => [label, titleOf("players", c === "MIN_PG" ? c : c.replace("_PG", ""))])]} rows={data.rows.map((r) => ({
-        key: r.id,
+      <SmallTable label="Roster" sorted="MIN" head={[["Player", ""], ...ROSTER.map(([c, label]): [string, string] => [label, titleOf("players", c === "MIN_PG" ? c : c.replace("_PG", ""))])]} rows={data.rows.map((r) => ({
+        key: r.id, values: [null, ...ROSTER.map(([c]) => r[c] as number | null)],
         cells: [<><NameLink kind="players" id={r.id}>{r.name}</NameLink> <span className="font-normal text-soft">{r.position}</span></>,
           ...ROSTER.map(([c, , as]) => c === "GP" || c === "MIN_PG" ? format(r[c], as)
             : <Rated percentile={r.percentiles?.[c]}>{format(r[c], as)}</Rated>)],
@@ -73,9 +73,9 @@ function Lineups({ id }: { id: number }) {
   if (!data?.rows.length) return null
   return (
     <Panel title="Most used lineups" note="Per 100 possessions">
-      <SmallTable label="Lineups" head={[["Players", ""], ["MIN", "Minutes the five have played together in the season"], ["ORTG", "Points scored per 100 possessions with these five"],
+      <SmallTable label="Lineups" sorted="MIN" low={["DRTG"]} head={[["Players", ""], ["MIN", "Minutes the five have played together in the season"], ["ORTG", "Points scored per 100 possessions with these five"],
         ["DRTG", "Points allowed per 100 possessions with these five"], ["NET", "Points better than opponents per 100 possessions with these five"]]} rows={data.rows.map((r) => ({
-        key: String(r.GROUP_ID),
+        key: String(r.GROUP_ID), values: [null, ...[r.MIN, r.OFF_RATING, r.DEF_RATING, r.NET_RATING].map(Number)],
         cells: [<span className="block max-w-[320px] font-normal whitespace-normal"><LineupNames id={String(r.GROUP_ID)} names={String(r.GROUP_NAME).split(" - ")} /></span>,
           format(r.MIN, "whole"), format(r.OFF_RATING, "one"), format(r.DEF_RATING, "one"), <strong>{format(r.NET_RATING, "signed")}</strong>],
       }))} />

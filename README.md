@@ -247,8 +247,8 @@ places in a tier. The colours of single stats use the same limits on the percent
 3%, S the top 10% and so on.
 
 Player and team pages show the last five results, and the next game of the team with the day, time and channel, but not
-when an earlier season is chosen. Team pages also have a bar that scrolls to the stats, schedule, roster and game log. The schedule has two weeks and a button for more. The page of a game compares the leaders of both teams in points, assists, rebounds and stocks, and has the last five games between them. Pressing a stat in a box
-score sorts the players of that team by it.
+when an earlier season is chosen. Team pages also have a bar that scrolls to the stats, schedule, roster and game log. The schedule has two weeks and a button for more. The page of a game compares the leaders of both teams in points, assists, rebounds and stocks, and has the last five games between them. Every list with stats of players, games, lineups, plays or shots can be
+sorted by pressing the name of a stat: in tables, box scores, and on player and team pages.
 
 #### Photos of players
 

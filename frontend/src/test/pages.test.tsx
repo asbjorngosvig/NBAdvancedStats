@@ -27,7 +27,7 @@ it("shows the best in several parts of the game on the front page, and the stand
 it.each(["/teams/1", "/players/11", "/standings"])("explains every column of %s", async (path) => {
   open(path)
   await screen.findAllByRole("columnheader", { name: path === "/standings" ? "GB" : "Diff" })
-  const silent = screen.getAllByRole("columnheader").filter((h) => !h.title).map((h) => h.textContent)
+  const silent = screen.getAllByRole("columnheader").filter((h) => !h.title && !h.querySelector("button[title]")).map((h) => h.textContent)
   expect([...new Set(silent)].filter((name) => !["Player", "Players", "Team", "Date", "Day"].includes(name!))).toEqual([])
 })
 

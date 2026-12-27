@@ -37,6 +37,7 @@ const EXTRA = [{ id: 12, name: "Bo Berg", team_id: 2, team: "T2", position: "C",
 export const fake = {
   asked: [] as string[], down: false, extraGames: [] as Game[], noGames: false, ranks: [1],
   broken: /^$/, // addresses that fail
+  replies: {} as Record<string, unknown>, // instead of the usual answer of an address
   game: null as GameDetails | null, noScores: false, // games that are in the log but not in the schedule yet
 }
 
@@ -65,6 +66,7 @@ function answer(url: string): unknown {
   const { pathname: path, searchParams: q } = new URL(url, "http://site")
   const season = { season: "2026-27", season_type: "Regular Season" }
   if (path === `/api/games/${fake.game?.id}`) return fake.game
+  if (path in fake.replies) return fake.replies[path]
   if (path === "/api/status") return { seasons: SEASONS }
   const last = q.get("last_10") === "true", asked = q.get("season")
   if (path.startsWith("/api/schedule") || path.startsWith("/api/standings")) { if (last || asked) return undefined }
@@ -139,7 +141,7 @@ beforeAll(() => import("../pages/PlayerPage"), 60_000)
 
 beforeEach(() => {
   clearAnswers()
-  Object.assign(fake, { asked: [], down: false, extraGames: [], noGames: false, ranks: [1], broken: /^$/, game: PLAYED, noScores: false })
+  Object.assign(fake, { asked: [], down: false, extraGames: [], noGames: false, ranks: [1], broken: /^$/, game: PLAYED, noScores: false, replies: {} })
   window.scrollTo = () => {}
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
   vi.stubGlobal("fetch", async (url: string) => {
