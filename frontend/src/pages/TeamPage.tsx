@@ -29,7 +29,7 @@ function Roster({ id }: { id: number }) {
   if (!data?.rows.length) return null
   return (
     <Panel title="Roster" className="mb-4" note={last10 && "The last ten games of each player"}>
-      <SmallTable label="Roster" sorted="MIN" head={[["Player", ""], ...ROSTER.map(([c, label]): [string, string] => [label, titleOf("players", c === "MIN_PG" ? c : c.replace("_PG", ""))])]} rows={data.rows.map((r) => ({
+      <SmallTable pin label="Roster" sorted="MIN" head={[["Player", ""], ...ROSTER.map(([c, label]): [string, string] => [label, titleOf("players", c === "MIN_PG" ? c : c.replace("_PG", ""))])]} rows={data.rows.map((r) => ({
         key: r.id, values: [null, ...ROSTER.map(([c]) => r[c] as number | null)],
         cells: [<><NameLink kind="players" id={r.id}>{r.name}</NameLink> <span className="font-normal text-soft">{r.position}</span></>,
           ...ROSTER.map(([c, , as]) => c === "GP" || c === "MIN_PG" ? format(r[c], as)
