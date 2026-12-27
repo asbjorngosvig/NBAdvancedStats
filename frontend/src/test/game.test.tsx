@@ -122,6 +122,27 @@ it("has a preview before the game: the chances, the teams and the injured", asyn
   expect(screen.queryByText(/The stats will be here/)).toBeNull()
 })
 
+it("has no chances for a game that has begun, also when there is no live score", async () => {
+  fake.replies = { "/api/compare/teams": strengths }
+  fake.game = unplayed({ home_chance: 0.61, start: new Date(Date.now() - 3_600_000).toISOString() })
+  open(page)
+  expect(await screen.findByRole("table", { name: "The teams this season" })).toBeTruthy()
+  expect(screen.queryByRole("group", { name: "Chance of winning" })).toBeNull()
+})
+
+it("keeps the chances when the teams cannot be loaded, and says what is missing", async () => {
+  fake.broken = /compare|injuries/
+  fake.game = unplayed({ home_chance: 0.61 })
+  open(page)
+  expect((await screen.findByRole("group", { name: "Chance of winning" })).textContent).toContain("61%")
+  expect(await screen.findByText(/The stats of the teams could not be loaded/)).toBeTruthy()
+  expect(await screen.findAllByText(/^Could not be loaded/)).toHaveLength(2) // the injuries of both
+  fake.broken = /^$/
+  fake.replies = { "/api/compare/teams": strengths }
+  await userEvent.click(within((await screen.findByRole("heading", { name: "Preview" })).closest("section")!).getByRole("button", { name: "Try again" }))
+  expect(await screen.findByRole("table", { name: "The teams this season" })).toBeTruthy()
+})
+
 it("has a preview without chances for a preseason game", async () => {
   fake.replies = { "/api/compare/teams": strengths }
   fake.game = unplayed({ type: "Preseason", home_chance: null })

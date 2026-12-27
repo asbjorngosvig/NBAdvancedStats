@@ -58,10 +58,11 @@ function Strengths({ away, home, stats, last10, named }: { named: boolean; away:
 }
 
 function Hurt({ side }: { side: GameSide }) {
-  const { data } = useApi<{ updated: string | null; rows: Injured[] }>(`/teams/${side.id}/injuries`)
+  const { data, error, retry } = useApi<{ updated: string | null; rows: Injured[] }>(`/teams/${side.id}/injuries`)
   return (
     <div className="min-w-0">
       <h3 className="mb-1 text-[15px]"><TeamMark team={side.team} /></h3>
+      {error && <p role="alert" className="border-t border-row py-2 text-soft">Could not be loaded. <button className="control ml-1 text-ink" onClick={retry}>Try again</button></p>}
       {data && (!data.rows.length ? <p className="border-t border-row py-2 text-soft">{data.updated ? "No injured players" : "No injury report yet"}</p>
         : <ul aria-label={`Injuries of ${side.name}`}>{data.rows.map((p) => (
           <li key={p.name} className="flex items-baseline justify-between gap-3 border-t border-row py-1.5">
@@ -78,12 +79,14 @@ export function Preview({ game }: { game: GameDetails }) {
   const teams = useApi<{ rows: { id: number; stats: Stats }[] }>(`/compare/teams?ids=${away.id},${home.id}`)
   const standings = useApi<{ rows: StandingRow[] }>("/standings")
   const [a, b] = [away, home].map((t) => teams.data?.rows.find((r) => r.id === t.id)?.stats)
-  const shown = chance != null && game.status === "scheduled" // not when it has begun
-  if (teams.error) return <PanelFailed title="Preview" error={teams.error} retry={teams.retry} />
+  const begun = game.status !== "scheduled" || (game.start != null && Date.parse(game.start) <= Date.now())
+  const shown = chance != null && !begun
+  if (teams.error && !shown) return <PanelFailed title="Preview" error={teams.error} retry={teams.retry} />
   if (!shown && !(a && b)) return null
   return (
     <Panel title="Preview" className="mb-4" note={<Link to={`/compare/teams?ids=${away.id},${home.id}`} className="underline hover:text-ink">Compare the teams</Link>}>
       {shown && <Chances away={away} home={home} chance={chance} />}
+      {teams.error && <p role="alert" className="text-soft">The stats of the teams could not be loaded. <button className="control ml-1 text-ink" onClick={teams.retry}>Try again</button></p>}
       {a && b && <Strengths named={shown} away={away} home={home} stats={[a, b]} last10={[away, home].map((t) => standings.data?.rows.find((r) => r.id === t.id)?.last_10)} />}
     </Panel>
   )

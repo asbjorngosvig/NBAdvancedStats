@@ -644,7 +644,7 @@ def game_page(database: OpenDatabase, id: Annotated[str, Path(pattern=r"^[A-Za-z
                         for p in squad]}
     chance = None
     if g["STATUS"] == "scheduled":
-        found = cache.get(database.version, ("strengths", g["SEASON"], g["GAME_DATE"]),
+        found = cache.get(database.version, ("strengths", g["GAME_DATE"], g["SEASON"]),
                           lambda: chances.at(con, g["SEASON"], g["GAME_DATE"]))
         chance = chances.of_home_team(g, found)
     return JSONResponse({"season": g["SEASON"], **result, "meetings": meetings(con, g),
