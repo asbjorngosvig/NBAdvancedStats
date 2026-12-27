@@ -121,7 +121,8 @@ export function StatsPage({ kind }: { kind: Kind }) {
       {error ? <Failed error={error} retry={retry} missing="There are no stats for this part of the season yet." />
         : !data || (loading && !rows.length && !name) ? <Loading />
         : <div className={loading ? "opacity-60" : ""} aria-busy={loading}>
-            <StatsTable key={kind} kind={kind} rows={rows} category={category} mode={mode} sorting={sorting} numbers={numbers} everyone={everyone}
+            <StatsTable key={kind} kind={kind} rows={rows} category={category} mode={mode} sorting={sorting} numbers={numbers}
+              hidden={isPlayers ? [...(everyone ? [] : ["Regulars only"]), ...(awards ? ["Award eligible only"] : [])] : []}
               onSort={([s]) => set({ sort: s.id, order: s.desc ? "desc" : "asc" })} />
           </div>}
         <div className="border-t border-line px-4 py-3"><TierLegend /></div>

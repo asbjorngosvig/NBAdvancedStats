@@ -23,9 +23,10 @@ export function join(rows: Row[], extra: Row[][]): Row[] {
 
 const number = (row: Row, stat: string) => (typeof row[stat] === "number" ? row[stat] : undefined)
 
-export function StatsTable({ kind, rows, category, mode, sorting, onSort, numbers, everyone = false }: {
+/** `hidden`: the names of the switches that hide players, for when nobody is left. */
+export function StatsTable({ kind, rows, category, mode, sorting, onSort, numbers, hidden = [] }: {
   kind: Kind; rows: Row[]; category: Category; mode: Mode; sorting: SortingState
-  onSort: (s: SortingState) => void; numbers: boolean; everyone?: boolean
+  onSort: (s: SortingState) => void; numbers: boolean; hidden?: string[]
 }) {
   const [shown, setShown] = useState(PAGE)
   const columns = useMemo<ColumnDef<Row>[]>(() => columnsOf(category).map((c) => ({
@@ -116,7 +117,7 @@ export function StatsTable({ kind, rows, category, mode, sorting, onSort, number
             ))}
           </tbody>
         </table>
-        {!rows.length && <p className="px-4 py-16 text-center text-soft">Nobody matches these filters.{kind === "players" && !everyone && " Players with few minutes only show when “Regulars only” is off."}</p>}
+        {!rows.length && <p className="px-4 py-16 text-center text-soft">Nobody matches these filters.{hidden.length > 0 && ` ${hidden.map((name) => `“${name}”`).join(" and ")} may be hiding players.`}</p>}
       </div>
       {sorted.length > shown && (
         <button className="control mx-auto my-3 block" onClick={() => setShown(sorted.length)}>Show all {sorted.length}</button>

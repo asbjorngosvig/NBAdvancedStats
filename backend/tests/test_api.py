@@ -243,6 +243,17 @@ def test_only_players_who_can_win_awards(get, con):
     assert len(get("/teams", award_eligible_only=True)["rows"]) == 4  # not for teams
 
 
+def test_awards_do_not_hide_anyone_in_the_playoffs(get, con):
+    team_games, player_games, _ = make_league([(1, 2)] * 4)
+    player_games["MIN"] = 10  # too short to count
+    for table, frame in (("team_games", team_games), ("player_games", player_games)):
+        rows = frame.to_dict("records")
+        db.save_slice(con, table, list(rows[0]), [list(r.values()) for r in rows], S, "Playoffs", {})
+    assert calculate.run(con, S, "Playoffs", lambda m: None)
+    everyone = get("/players", season_type="Playoffs")["rows"]
+    assert everyone and get("/players", season_type="Playoffs", award_eligible_only=True)["rows"] == everyone
+
+
 def test_overall_rating(get, con):
     players = get("/players", columns="RATING", sort="RATING", percentiles=True)["rows"]
     rated = [r["RATING"] for r in players if r["RATING"] is not None]
