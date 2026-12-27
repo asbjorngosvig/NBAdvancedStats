@@ -20,7 +20,7 @@ from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
-from . import db, nicknames, rating
+from . import awards, db, nicknames, rating
 from .datasets import SCHEDULE, WHOLE_SEASON, build_catalog
 
 SeasonType = Literal["Regular Season", "PlayIn", "Playoffs"]
@@ -210,6 +210,13 @@ def current(database: OpenDatabase,
 
 CurrentSeason = Annotated[Season, Depends(current)]
 Id = Annotated[int, Path(ge=1, le=MAX_ID)]
+
+
+def award_eligible(season: Season) -> set[int]:
+    def load():
+        games = {t["TEAM_ID"]: t["GP"] for t in season.table("calc_team")}
+        return awards.eligible(season.rows("player_games"), season.table("calc_player"), games)
+    return season.cached("awards", "calc_player", load)
 
 
 def group_table(kind: Kind, group: str) -> str:
@@ -464,6 +471,8 @@ def table(season: CurrentSeason, kind: KindName, group: str = "calculated",
           order: Annotated[Literal["best", "asc", "desc"],
                            Query(description="best: lowest first for DRTG and the like")] = "best",
           qualified: Annotated[bool, Query(description="Only players with enough minutes and shots")] = False,
+          award_eligible_only: Annotated[bool, Query(
+              description="Only players on pace for the 65 games that most season awards need")] = False,
           team_id: Annotated[int | None, Query(ge=1, le=MAX_ID)] = None,
           position: Annotated[Literal["G", "F", "C"] | None, Query()] = None,
           min_games: Annotated[int, Query(ge=0, le=200)] = 0,
@@ -483,12 +492,16 @@ def table(season: CurrentSeason, kind: KindName, group: str = "calculated",
 
     base = {r[k.id]: r for r in season.table(k.groups["calculated"])}
     counts = qualifier(season, k) if qualified else None
+    # Awards are for the regular season and for players.
+    awarded = (award_eligible(season) if award_eligible_only and kind == "players"
+               and season.season_type == "Regular Season" else None)
 
     def keep(r):
         b = base.get(r[k.id], {})
         return ((team_id is None or (b or r).get("TEAM_ID") == team_id)
                 and (position is None or position in (b.get("POSITION") or "").split("-"))
                 and (b.get("GP") or 0) >= min_games and (b.get("MIN") or 0) >= min_minutes
+                and (awarded is None or r[k.id] in awarded)
                 and (counts is None or counts(r[k.id], sort, r)))
 
     rows = [r for r in rows if keep(r)]

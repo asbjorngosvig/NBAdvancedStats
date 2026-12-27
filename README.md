@@ -121,7 +121,7 @@ http://localhost:8000/api/docs shows every option and lets you try it out.
 | `/api/schedule` | Upcoming and played games, by date, team or status |
 | `/api/standings` | Both conferences |
 | `/api/search?q=jokic` | Teams and players by name, accents optional |
-| `/api/teams`, `/api/players` | Everyone with their stats. Can be sorted and filtered, for tables and leaderboards, with `percentiles=true` for the percentile of every stat |
+| `/api/teams`, `/api/players` | Everyone with their stats. Can be sorted and filtered, for tables and leaderboards, with `percentiles=true` for the percentile of every stat, and `award_eligible_only=true` for players on pace for season awards |
 | `/api/compare/players?ids=1,2` | Two to ten players, or `teams`, side by side |
 | `/api/teams/{id}`, `/api/players/{id}` | Details and calculated stats |
 | `/api/players/{id}/stats/{group}` | Another group, such as `shot_zones` or `track_drives`. Also for teams |
@@ -141,6 +141,12 @@ percentile is the share of others that are worse. Players are ranked when they a
 10 minutes per team game, and in `FG_PCT`, `EFG_PCT`, `TS_PCT`, `FG3_PCT` and `FT_PCT` when they are also on
 pace for the NBA's minimum number of made shots: 300 field goals, 82 threes or 125 free throws
 in 82 games. Percentages for one kind of shot, such as `DRIVE_FG_PCT`, need one attempt per team game.
+
+MVP, Defensive Player of the Year, Most Improved Player, All-NBA and All-Defense need 65 games of at least 20
+minutes, where two games of 15 to 20 minutes also count. `award_eligible_only` leaves out players who can't reach
+that anymore, or won't if they keep missing games as often as so far. It uses the whole minutes of the game log. It
+does not know the exception for injuries that end a season after 62 games. Rookie and Sixth Man of the Year don't
+have the rule.
 
 Players get three ratings and teams one, from 0 to 100, where 50 is average: `OFFENSE_RATING`, `DEFENSE_RATING`
 and `RATING`, which for players is 75% offense and 25% defense. For each part, the distance from the
@@ -240,6 +246,7 @@ failed, incomplete or outdated datasets. It exits with code 1 if the data has er
 | `backend/nbastats/api.py` | The API |
 | `backend/nbastats/nicknames.py` | Nicknames of teams and players, for the search |
 | `backend/nbastats/rating.py` | The ratings of players and teams |
+| `backend/nbastats/awards.py` | Who can still win season awards |
 | `backend/nbastats/validate.py` | Data checks |
 | `backend/check.py` | Runs all code checks, also for the website |
 | `backend/tests/` | Tests |

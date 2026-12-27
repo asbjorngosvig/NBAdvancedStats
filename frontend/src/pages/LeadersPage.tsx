@@ -1,5 +1,6 @@
 import { Link } from "react-router"
 import { useAddress } from "../lib/address"
+import { AwardsToggle } from "../components/AwardsToggle"
 import { Choices } from "../components/Choices"
 import { Failed, Loading, PageHead, usePageTitle } from "../components/Page"
 import { TeamMark } from "../components/TeamMark"
@@ -9,11 +10,11 @@ import { boardsFor, leaders, type Board } from "../lib/leaders"
 import { formatOf, MODES, MODES_FOR, statName, type Mode } from "../lib/stats"
 import { teamColor } from "../lib/teams"
 
-function BoardCard({ kind, board, rows, mode, position }: { kind: Kind; board: Board; rows: Row[]; mode: Mode; position: string }) {
+function BoardCard({ kind, board, rows, mode, position, awards }: { kind: Kind; board: Board; rows: Row[]; mode: Mode; position: string; awards: boolean }) {
   const { column } = board
   const top = leaders(rows, column, mode, 5)
   const show = (value: number) => format(value, formatOf(column, mode)) + unit(column.format)
-  const all = new URLSearchParams({ view: board.category, sort: column.stat, ...(mode === "game" ? {} : { mode }), ...(position && { position }) })
+  const all = new URLSearchParams({ view: board.category, sort: column.stat, ...(mode === "game" ? {} : { mode }), ...(position && { position }), ...(awards && { awards: "1" }) })
   return (
     <section className="panel flex min-w-0 flex-col overflow-hidden" aria-label={board.title}>
       {top.slice(0, 1).map(({ row, value }) => (
@@ -53,9 +54,10 @@ export function LeadersPage({ kind }: { kind: Kind }) {
   const [params, set] = useAddress()
   const mode = MODES_FOR[kind].find((m) => m === params.get("mode")) ?? "game"
   const position = /^[GFC]$/.test(params.get("position") ?? "") ? params.get("position")! : ""
+  const awards = kind === "players" && params.get("awards") === "1"
   const boards = boardsFor(kind)
   const columns = [...new Set(boards.map((b) => statName(b.column, mode)))].join(",")
-  const { data, error, retry } = useApi<Table>(`/${kind}?columns=${columns}&percentiles=true${kind === "players" ? "&qualified=true" : ""}${kind === "players" && position ? `&position=${position}` : ""}`)
+  const { data, error, retry } = useApi<Table>(`/${kind}?columns=${columns}&percentiles=true${kind === "players" ? "&qualified=true" : ""}${kind === "players" && position ? `&position=${position}` : ""}${awards ? "&award_eligible_only=true" : ""}`)
   return (
     <>
       <PageHead title="Leaders"
@@ -67,10 +69,11 @@ export function LeadersPage({ kind }: { kind: Kind }) {
       <div className="mb-4 flex flex-wrap gap-2">
         <Choices<Mode> label="Box score numbers" options={MODES_FOR[kind].map((m) => [m, MODES[m].label])} value={mode} onChange={(m) => set({ mode: m === "game" ? null : m })} />
         {kind === "players" && <Choices label="Position" options={[["", "All"], ["G", "Guards"], ["F", "Forwards"], ["C", "Centers"]]} value={position} onChange={(p) => set({ position: p || null })} />}
+        {kind === "players" && <AwardsToggle on={awards} change={(value) => set({ awards: value })} />}
       </div>
       {error ? <Failed error={error} retry={retry} missing="There are no stats for this part of the season yet." /> : !data ? <Loading /> : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {boards.map((b) => <BoardCard key={b.title} kind={kind} board={b} rows={data.rows} mode={mode} position={kind === "players" ? position : ""} />)}
+          {boards.map((b) => <BoardCard key={b.title} kind={kind} board={b} rows={data.rows} mode={mode} position={kind === "players" ? position : ""} awards={awards} />)}
         </div>
       )}
     </>

@@ -41,7 +41,8 @@ function answer(url: string): unknown {
     case "/api/status": return { seasons: [{ ...season, games: 452, updated_at: "2026-12-25T17:00:00Z" }] }
     case "/api/players": {
       const rows = q.get("group") && q.get("group") !== "calculated" ? EXTRA : PLAYERS
-      return { ...season, rows: rows.filter((r) => !q.get("position") || ("position" in r && r.position === q.get("position"))) }
+      return { ...season, rows: rows.filter((r) => !q.get("position") || ("position" in r && r.position === q.get("position")))
+        .filter((r) => q.get("award_eligible_only") !== "true" || r.id !== 12) }
     }
     case "/api/teams": if (q.get("group") === "track_defense") return { ...season, rows: [1, 2].map((id) => ({ ...side(id), DEF_RIM_FG_PCT: 0.5 + id / 10, percentiles: { DEF_RIM_FG_PCT: 100 * (2 - id) } })) }
       return { ...season, rows: [{ ...side(1), NETRTG: 4.2, DRTG: 115, W: 9 }, { ...side(2), NETRTG: -3, DRTG: 105, W: 6 }] }
