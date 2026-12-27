@@ -22,7 +22,7 @@ beforeEach(() => {
   const share = (x: number | null) => x == null ? null : x / 100
   fake.replies = {
     "/api/players": { season: "2026-27", rows: rows((r, n) => ({ id: 20 + r, name: NAMES[r], team_id: 1, team: "T1", position: "G", MIN_PG: 30 - r, GP: n(1), PTS_PG: n(2), REB_PG: n(3), AST_PG: n(4), TS_PCT: share(n(5)), USG_PCT: n(6), BPM: n(7)! - 15, VORP: n(8), percentiles: {} })) },
-    "/api/teams/1/lineups": { rows: rows((r) => ({ GROUP_ID: `-${r}-`, GROUP_NAME: NAMES[r], MIN: 90 - r, OFF_RATING: 100 + (r * 3) % 4, DEF_RATING: 100 + (r * 3 + 2) % 4, NET_RATING: [2, -4, 1, -1][r] })) },
+    "/api/teams/1/lineups": { rows: rows((r) => ({ GROUP_ID: `-${r}-`, PLAYERS: [{ id: r + 1, name: NAMES[r] }], MIN: 90 - r, OFF_RATING: 100 + (r * 3) % 4, DEF_RATING: 100 + (r * 3 + 2) % 4, NET_RATING: [2, -4, 1, -1][r] })) },
     "/api/teams/1/on-off": { rows: rows((r, n) => ({ team_id: 1, team: "T1", player_id: 20 + r, name: NAMES[r], on: { MIN: 500 + r, NET_RATING: 5 - 3 * r }, off: r === 2 ? null : { MIN: 90, NET_RATING: n(1) }, net_difference: n(2), rank: n(3), of: 300 })) },
     "/api/teams/1/play-types": { rows: rows((r, n) => ({ PLAY_TYPE: ["Cut", "Postup", "Misc", "Handoff"][r], TYPE_GROUPING: "offensive", TEAM_ID: 1, PERCENTILE: null, POSS: 9 - r, POSS_PCT: share(n(1)), PPP: share(n(2)), RANK: n(3), OF: 30, EFG_PCT: share(n(4)) })) },
     "/api/teams/1/stats/shot_zones": { stats: Object.fromEntries(["RESTRICTED_AREA", "MID_RANGE", "CORNER_3"].flatMap((zone, r) => [[`${zone}_FGM`, 5 + r], [`${zone}_FGA`, 40 - 9 * r], [`${zone}_FG_PCT`, 0.2 + 0.1 * ((r * 2) % 3)]]

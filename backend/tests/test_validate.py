@@ -35,9 +35,9 @@ def con(tmp_path):
         db.save_slice(c, table, ["PLAYER_ID", "GP", "PTS"],
                       [[10 * t + i, 1, 50 if t % 2 else 40] for t in range(1, 31) for i in (0, 1)], S, ST, {})
     db.save_slice(c, "schedule", ["GAME_ID", "GAME_DATE", "STATUS", "HOME_TEAM_ID", "HOME_SCORE",
-                                    "AWAY_TEAM_ID", "AWAY_SCORE"],
-                  [[g, "2026-12-01", "final", 2 * g + 2, 80, 2 * g + 1, 100] for g in range(15)]
-                  + [[99, "2026-12-02", "scheduled", 1, None, 2, None]], S, "All", {})
+                                    "AWAY_TEAM_ID", "AWAY_SCORE", "GAME_TYPE"],
+                  [[g, "2026-12-01", "final", 2 * g + 2, 80, 2 * g + 1, 100, ST] for g in range(15)]
+                  + [[99, "2026-12-02", "scheduled", 1, None, 2, None, ST]], S, "All", {})
     db.save_slice(c, "game_periods", ["GAME_ID", "TEAM_ID", "PERIOD", "PTS"],
                   [[g, t, p, 25 if t % 2 else 20] for g in range(15) for t in (2 * g + 1, 2 * g + 2)
                    for p in (1, 2, 3, 4)], S, "All", {})
@@ -46,6 +46,7 @@ def con(tmp_path):
         db.save_slice(c, "injury_reports", ["GAME_DATE", "REPORTED_AT"], [["2026-12-01", "2026-12-01T23:00:00+00:00"]],
                       S, "All", {"TEAM_ID": t})
     db.set_status(c, "injuries", S, "All", row_count=0)
+    db.save_slice(c, "starters", ["GAME_ID", "PLAYER_ID"], [[g, 1] for g in range(15)], S, "All", {})
     db.set_status(c, calculate.STATUS, S, ST, 15)
     have = {"team_games": 30, "player_games": 60, "standings": 30, "team_base_totals": 30}
     for d in build_catalog(list(range(1, 31))):
@@ -180,7 +181,14 @@ def test_old_injury_reports_are_a_warning(con, sql, message):
 
 def test_guests_from_other_leagues_need_no_injury_report(con):
     db.save_slice(con, "schedule", ["GAME_ID", "GAME_DATE", "STATUS", "HOME_TEAM_ID", "HOME_SCORE", "AWAY_TEAM_ID",
-                                    "AWAY_SCORE"], [["pre", "2026-10-05", "final", 50015, 80, 1, 100]], S, "Guests", {})
+                                    "AWAY_SCORE", "GAME_TYPE"],
+                  [["pre", "2026-10-05", "final", 50015, 80, 1, 100, "Preseason"]], S, "Guests", {})
     db.save_slice(con, "game_periods", ["GAME_ID", "TEAM_ID", "PERIOD", "PTS"],
                   [["pre", 50015, 1, 80], ["pre", 1, 1, 100]], S, "Guests", {})
     assert validate(con, S, ST) == ([], [])
+
+
+def test_games_without_starters_are_a_warning(con):
+    with con:
+        con.execute("DELETE FROM starters WHERE GAME_ID < 2")
+    assert validate(con, S, ST) == ([], ["starters: 2 finished games have no starters"])

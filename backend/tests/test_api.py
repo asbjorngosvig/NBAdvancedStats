@@ -717,14 +717,20 @@ def test_game_log_has_the_score_from_the_side_of_the_team(get, con, games):
 
 
 def test_lineups(get, con):
-    base = [{"GROUP_ID": g, "GROUP_NAME": "x", "GP": 1, "MIN": m}
-            for g, m in (("-1-2-", 10), ("-3-4-", 30), ("-5-6-", 20))]
+    base = [{"GROUP_ID": g, "GROUP_NAME": n, "GP": 1, "MIN": m}
+            for g, n, m in (("-1-2-", "A - B", 10), ("-101-102-", "J - D", 30), ("-5-6-", "x", 20))]
     save(con, "lineups_base", base, const={"TEAM_ID": 1})
-    save(con, "lineups_advanced", [{"GROUP_ID": "-3-4-", "MIN": 999, "NET_RATING": 5.0}], const={"TEAM_ID": 1})
+    save(con, "lineups_advanced", [{"GROUP_ID": "-101-102-", "MIN": 999, "NET_RATING": 5.0}], const={"TEAM_ID": 1})
     result = get("/teams/1/lineups", min_minutes=15, limit=1)
     assert result["total"] == 2 and len(result["rows"]) == 1
     row = result["rows"][0]
-    assert (row["PLAYER_IDS"], row["MIN"], row["NET_RATING"]) == ([3, 4], 30, 5.0)
+    assert (row["MIN"], row["NET_RATING"]) == (30, 5.0)
+    with con:
+        con.execute("UPDATE calc_player SET BPM_POSITION = CASE PLAYER_ID WHEN 101 THEN 5 ELSE 1 END")
+        db.new_data_version(con)
+    rows = get("/teams/1/lineups", min_minutes=15)["rows"]
+    assert [r["PLAYERS"] for r in rows] == [[{"id": 102, "name": "D"}, {"id": 101, "name": "J"}],  # guard to center
+                                            [{"id": None, "name": "x"}]]  # another number of names than of players
 
 
 def test_on_off(get, con):
