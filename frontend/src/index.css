@@ -6,10 +6,10 @@
    has a contrast of 3 and is heavier to make up for it. The other colours of numbers on white are the most vivid ones
    with a contrast of 4.5, and their red is towards pink, away from the orange. */
 :root {
-  --ground: #0d0f12; --surface: #15181d; --raised: #1d2128; --line: #272c34;
+  --ground: #07080b; --surface: #1a1e26; --raised: #272d37; --line: #3a424f;
   --ink: #eef0f4; --soft: #969eab; --accent: #a9a2ff; --on-accent: #14121f; --live: #58d08d; --bar: #6a7280;
   --tier-top: #f2bf49; --tier-s: #b98bf5; --tier-a: #58a9e6; --tier-b: #6f9c92; --tier-c: #7e8692; --tier-d: #565d67; --tier-f: #7d4448; --on-tier-d: #ffffff;
-  --text-top: #ffc53d; --weight-top: 700; --text-s: #b794ff; --text-a: #5cb3ff; --text-b: var(--ink); --text-c: #b9bfca; --text-d: var(--soft); --text-f: #f4777b; --good: #5ccb8a; --bad: #f4777b; --row: #3b424e;
+  --text-top: #ffc53d; --weight-top: 700; --text-s: #b794ff; --text-a: #5cb3ff; --text-b: var(--ink); --text-c: #b9bfca; --text-d: var(--soft); --text-f: #f4777b; --good: #5ccb8a; --bad: #f4777b; --row: #434b59;
   --badge-top: linear-gradient(135deg, #fff0b8, #f2bf49 45%, #ee8a3c);
   --glow-1: #4d3fae; --glow-2: #8a5a1c; --glow: 26%;
   color-scheme: dark;
