@@ -17,12 +17,12 @@ export function Matchups({ game }: { game: GameDetails }) {
         <ul aria-label="Recent matchups" className="flex flex-1 flex-col">
           {meetings.map((m) => {
             const day = localDay(m.start, m.date)
-            const kind = [m.season !== game.season && m.season, m.type !== "Regular Season" && m.type.replace("PlayIn", "Play-In")].filter(Boolean).join(" ")
+            const kind = m.type !== "Regular Season" && m.type.replace("PlayIn", "Play-In")
             const score = (side: Side, other: Side) => <span className={`w-9 text-center text-[17px] ${won(side, other) ? "font-extrabold" : "text-soft"}`}>{side.score}</span>
             return (
-              <li key={m.id} className="relative -mx-4 flex min-h-12 flex-1 items-center gap-2 border-t border-row px-4 py-2 tabular-nums hover:bg-raised">
+              <li key={m.id} className="relative -mx-4 flex min-h-12 flex-1 items-center gap-2 max-sm:gap-1.5 border-t border-row px-4 py-2 tabular-nums hover:bg-raised">
                 <GameLink id={m.id} label={`${m.away.team} ${m.away.score}, ${m.home.team} ${m.home.score}, ${showDay(day, { month: "long", day: "numeric", year: "numeric" })}`} className="mr-auto min-w-0">
-                  <span className="block text-[14px]">{showDay(day, { month: "short", day: "numeric" })}</span>
+                  <span className="block text-[14px] min-[360px]:whitespace-nowrap max-sm:text-[13px]">{showDay(day, { month: "short", day: "numeric", year: "numeric" })}</span>
                   {kind && <span className="block text-[12px] text-soft">{kind}</span>}
                 </GameLink>
                 <TeamMark team={m.away.team} id={m.away.id} />{score(m.away, m.home)}

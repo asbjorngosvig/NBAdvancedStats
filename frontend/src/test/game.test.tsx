@@ -73,7 +73,7 @@ it("puts the leaders of both teams beside each other, with those who have as man
 it("shows the latest games between the two teams, which lead to their pages", async () => {
   open(page)
   const card = within(await screen.findByRole("list", { name: "Recent matchups" }))
-  expect(card.getAllByRole("listitem").map(texts)).toEqual([["Nov 2", "T1", "110", "at", "90", "T2"], ["May 12025-26 Playoffs", "T2", "80", "at", "88", "T1"]])
+  expect(card.getAllByRole("listitem").map(texts)).toEqual([["Nov 2, 2026", "T1", "110", "at", "90", "T2"], ["May 1, 2026Playoffs", "T2", "80", "at", "88", "T1"]])
   expect(screen.getByText("T1 won 2 of 2")).toBeTruthy()
   await userEvent.click(card.getByRole("link", { name: "T1 110, T2 90, November 2, 2026" }))
   expect(address).toBe("/games/g-2026-11-02")
