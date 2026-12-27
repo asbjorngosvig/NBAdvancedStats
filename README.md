@@ -315,7 +315,7 @@ includes team rebounds in rebound percentages. The calculated versions are box s
 
 ## Workflow
 
-Each task gets its own branch, must pass the automated checks, is reviewed by a QA agent,
+Each task gets its own branch, must pass the automated checks, is reviewed by a QA agent if it is more than a small change,
 and is merged into `main` once approved. See [CLAUDE.md](CLAUDE.md).
 
 ## Data source and terms
