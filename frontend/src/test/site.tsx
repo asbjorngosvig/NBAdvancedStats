@@ -70,8 +70,8 @@ function answer(url: string): unknown {
     case "/api/teams/1": return { ...side(1), standing: { conference: "East", division: "Atlantic", conference_rank: 2, record: "9-6", home: "5-2", road: "4-4", last_10: "6-4", streak: "W 2" },
       stats: { W: stat(9, 80), NETRTG: stat(4.2, 80) } }
     case "/api/players/11/games": case "/api/teams/1/games": return { rows: [
-      { GAME_ID: "2", GAME_DATE: "2026-12-23", START_UTC: "2026-12-23T17:00:00Z", MATCHUP: "T1 vs. T2", WL: "W", PTS: 31, MIN: 30, FGM: 10, FGA: 20, PLUS_MINUS: 12 },
-      { GAME_ID: "1", GAME_DATE: "2026-12-21", START_UTC: null, MATCHUP: "T1 @ T3", WL: "L", PTS: 10, MIN: 30, FGM: 4, FGA: 20, PLUS_MINUS: -8 }] }
+      { GAME_ID: "2", GAME_DATE: "2026-12-23", START_UTC: "2026-12-23T17:00:00Z", MATCHUP: "T1 vs. T2", WL: "W", TEAM_SCORE: 113, OPP_SCORE: 104, PTS: 31, MIN: 30, FGM: 10, FGA: 20, PLUS_MINUS: 12 },
+      { GAME_ID: "1", GAME_DATE: "2026-12-21", START_UTC: null, MATCHUP: "T1 @ T3", WL: "L", TEAM_SCORE: 90, OPP_SCORE: 98, PTS: 10, MIN: 30, FGM: 4, FGA: 20, PLUS_MINUS: -8 }] }
     case "/api/players/11/play-types": case "/api/teams/1/play-types": return { rows: [
       { PLAY_TYPE: "PRBallHandler", TYPE_GROUPING: "offensive", TEAM_ID: 1, PERCENTILE: 0.9, POSS: 5, POSS_PCT: 0.4, PPP: 1.02, EFG_PCT: 0.5, RANK: 21, OF: 213 },
       { PLAY_TYPE: "Postup", TYPE_GROUPING: "defensive", TEAM_ID: 1, PERCENTILE: 0.1, POSS: 5, POSS_PCT: 0.4, PPP: 0.9, EFG_PCT: 0.5 }] }

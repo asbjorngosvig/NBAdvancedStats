@@ -80,7 +80,7 @@ export function StatsPage({ kind }: { kind: Kind }) {
             <span className="caps block">{sorted.plain ? (sorting[0].desc ? "Highest" : "Lowest") : sorting[0].desc === !sorted.low ? "Best in" : "Last in"} {sorted.label}</span>
             <span className="mt-1 flex items-center gap-2.5">
               <TeamMark team={first.team} id={kind === "teams" ? first.id : first.team_id} />
-              <NameLink row kind={kind} id={first.id} className="font-semibold">{first.name}</NameLink>
+              <NameLink row kind={kind} id={first.id} className="font-bold">{first.name}</NameLink>
               <strong className="text-[22px] leading-none tabular-nums">{format(first[statName(sorted, mode)], formatOf(sorted, mode))}{unit(sorted.format)}</strong>
             </span>
           </div>

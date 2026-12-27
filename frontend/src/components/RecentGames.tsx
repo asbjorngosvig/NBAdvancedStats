@@ -3,10 +3,10 @@ import type { GameRow } from "./Sections"
 import { GameLink } from "./Names"
 import { TeamMark } from "./TeamMark"
 
-/** The last five games of a team, as short as possible: "vs LAL W 113-104". The winner's points come first. */
+/** The last five games of a team or a player, as short as possible: "vs LAL W 113-104". The winner's points come first. */
 export function RecentGames({ rows }: { rows: GameRow[] | undefined }) {
   const { data: teams } = useApi<Table>("/teams?columns=W")
-  const played = rows?.filter((r) => r.WL && r.PTS != null && r.PLUS_MINUS != null).slice(0, 5)
+  const played = rows?.filter((r) => r.WL && r.TEAM_SCORE != null && r.OPP_SCORE != null).slice(0, 5)
   if (!played?.length) return null
   return (
     <section aria-label="Recent games" className="panel mb-4 flex flex-col overflow-hidden lg:col-start-1 lg:row-span-2 lg:row-start-1">
@@ -14,7 +14,7 @@ export function RecentGames({ rows }: { rows: GameRow[] | undefined }) {
       <ul className="flex flex-1 flex-col">
         {played.map((r) => {
           const [, , where, other] = r.MATCHUP.match(/^(\S+) (vs\.|@) (\S+)$/) ?? ["", "", "", r.MATCHUP]
-          const points = Number(r.PTS), theirs = points - Number(r.PLUS_MINUS), score = `${Math.max(points, theirs)}-${Math.min(points, theirs)}`
+          const points = Number(r.TEAM_SCORE), theirs = Number(r.OPP_SCORE), score = `${Math.max(points, theirs)}-${Math.min(points, theirs)}`
           return (
             <li key={r.GAME_ID} className="relative flex flex-1 items-center gap-2 border-t border-row px-4 py-2 tabular-nums hover:bg-raised">
               <span className="w-5 text-soft">{where.replace(".", "")}</span>

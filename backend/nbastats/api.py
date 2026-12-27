@@ -669,11 +669,19 @@ def group_stats(season: CurrentSeason, kind: KindName, id: Id, group: str):
 def games(season: CurrentSeason, kind: KindName, id: Id):
     """The game log, latest game first. WL is empty while a game is being played.
 
-    GAME_DATE is in US Eastern time. START_UTC is the exact start, and empty if the schedule does not have it.
+    GAME_DATE is in US Eastern time. START_UTC is the exact start. TEAM_SCORE and OPP_SCORE are the
+    final score. They are empty if the schedule does not have them.
     """
     schedule = Season(season.database, season.season, WHOLE_SEASON).table(SCHEDULE.table)
-    starts = {g["GAME_ID"]: g["START_UTC"] for g in schedule}
-    rows = [{**r, "START_UTC": starts.get(r["GAME_ID"])}
+    known = {g["GAME_ID"]: g for g in schedule}
+
+    def with_game(r):
+        g = known.get(r["GAME_ID"], {})
+        scores = [g.get("HOME_SCORE"), g.get("AWAY_SCORE")]
+        ours, theirs = scores if g.get("HOME_TEAM_ID") == r["TEAM_ID"] else reversed(scores)
+        return {**r, "START_UTC": g.get("START_UTC"), "TEAM_SCORE": ours, "OPP_SCORE": theirs}
+
+    rows = [with_game(r)
             for r in season.rows(f"{kind.removesuffix('s')}_games", f"AND {KINDS[kind].id} = ?", (id,))]
     return season.answer(rows=sorted(rows, key=lambda r: r["GAME_DATE"], reverse=True))
 

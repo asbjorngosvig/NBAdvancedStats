@@ -3,10 +3,11 @@ import { Link } from "react-router"
 import { useApi, type Kind, type Table } from "../lib/api"
 
 /** The name of a player or team, which always leads to their page and is underlined under the mouse.
+ *  Players are always bold.
  *
  *  With `row` the whole row leads there. The row must be `relative`, and other links in it need `relative z-1`. */
 export function NameLink({ kind, id, row = false, className = "", children }: { kind: Kind; id: number | string; row?: boolean; className?: string; children: React.ReactNode }) {
-  return <Link to={`/${kind}/${id}`} className={`hover:underline ${row ? "after:absolute after:inset-0" : ""} ${className}`}>{children}</Link>
+  return <Link to={`/${kind}/${id}`} className={`hover:underline ${kind === "players" ? "font-bold" : ""} ${row ? "after:absolute after:inset-0" : ""} ${className}`}>{children}</Link>
 }
 
 /** Makes the whole row or box around it lead to the page of a game. That must be `relative`, and other links in it need `relative z-1`. */

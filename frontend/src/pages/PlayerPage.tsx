@@ -5,6 +5,7 @@ import { PlayerCard } from "../components/PlayerCard"
 import { PlayerBars, ProfilePanel } from "../components/Profile"
 import { GameLog, OnOff, PlayTypes, ShotZones, type GameRow } from "../components/Sections"
 import { NextGame } from "../components/NextGame"
+import { RecentGames } from "../components/RecentGames"
 import { useApi, type Player } from "../lib/api"
 
 export default function PlayerPage() {
@@ -17,8 +18,11 @@ export default function PlayerPage() {
   return (
     <>
       <PlayerCard player={player} />
-      <PlayerBars player={player} />
-      {player.team_id && <NextGame team={player.team_id} />}
+      <div className={games.data?.rows.length ? "lg:grid lg:grid-cols-[232px_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-4" : ""}>
+        <div><PlayerBars player={player} /></div>
+        {player.team_id && <NextGame team={player.team_id} />}
+        <RecentGames rows={games.data?.rows} />
+      </div>
       <ProfilePanel kind="players" stats={player.stats}
         note={player.qualified ? undefined : "No rating or percentiles yet. They need at least 10 minutes per team game."} />
       {games.error && <div className="mb-4"><PanelFailed title="Games" error={games.error} retry={games.retry} /></div>}
