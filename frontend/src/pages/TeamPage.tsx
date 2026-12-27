@@ -6,6 +6,7 @@ import { GameLog, OnOff, PlayTypes, ShotZones, type GameRow } from "../component
 import { gameState } from "../components/GamesBar"
 import { NameLink } from "../components/Names"
 import { NextGame, useNextGames } from "../components/NextGame"
+import { RecentGames } from "../components/RecentGames"
 import { SectionBar } from "../components/SectionBar"
 import { SmallTable } from "../components/SmallTable"
 import { TeamCard } from "../components/TeamCard"
@@ -90,8 +91,11 @@ export function TeamPage() {
     <>
       <TeamCard team={team} />
       <SectionBar key={team.id} names={["Stats", "Schedule", "Roster", "Game log"]} />
-      <Headline stats={team.stats} />
-      <NextGame team={team.id} />
+      <div className={games.data?.rows.length ? "lg:grid lg:grid-cols-[232px_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-4" : ""}>
+        <Headline stats={team.stats} />
+        <NextGame team={team.id} />
+        <RecentGames rows={games.data?.rows} />
+      </div>
       <Section id="stats"><ProfilePanel kind="teams" stats={team.stats} /></Section>
       <Section id="schedule"><Upcoming id={team.id} /></Section>
       <Section id="roster"><Roster id={team.id} /></Section>

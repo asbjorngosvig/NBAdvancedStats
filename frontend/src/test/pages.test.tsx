@@ -344,3 +344,10 @@ it("splits the name of a team in city and nickname", () => {
   expect(["Portland Trail Blazers", "Golden State Warriors", "Heat", null].map(teamName))
     .toEqual([["Portland", "Trail Blazers"], ["Golden State", "Warriors"], ["", "Heat"], ["", ""]])
 })
+
+it("shows the last games of a team in short, with the winner's points first", async () => {
+  open("/teams/1")
+  const lines = within(await screen.findByRole("region", { name: "Recent games" })).getAllByRole("listitem")
+  expect(lines.map((l) => [...l.children].map((c) => c.textContent).join(" "))).toEqual(["vs T2 W 31-19", "@ T3 L 18-10"])
+  await waitFor(() => expect(within(lines[0]).getByRole("link", { name: "T2" }).getAttribute("href")).toBe("/teams/2"))
+})

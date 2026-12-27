@@ -113,7 +113,7 @@ test("small tables fit beside each other and on phones", async ({ page }) => {
   await ready(page, "/teams/1")
   for (const width of [375, 1024]) {
     await page.setViewportSize({ width, height: 800 })
-    for (const name of ["Schedule", "Roster", "Lineups", "On and off court", "Play types", "Shot zones"]) {
+    for (const name of ["Recent games", "Schedule", "Roster", "Lineups", "On and off court", "Play types", "Shot zones"]) {
       const cut = await page.getByRole("region", { name }).evaluate((e) => e.scrollWidth - e.clientWidth)
       expect(cut, `${name} at ${width}`).toBeLessThanOrEqual(0)
     }
