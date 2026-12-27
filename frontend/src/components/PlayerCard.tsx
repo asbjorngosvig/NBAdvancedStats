@@ -51,8 +51,8 @@ export function PlayerCard({ player }: { player: Player }) {
   ].filter(Boolean)
   return (
     <header className="panel mb-4 grid grid-cols-[104px_minmax(0,1fr)] gap-x-4 overflow-hidden sm:grid-cols-[210px_minmax(0,1fr)] sm:gap-x-6 lg:grid-cols-[200px_minmax(0,1fr)_auto] lg:gap-x-5 xl:grid-cols-[250px_minmax(0,1fr)_auto] xl:gap-x-7">
-      <div className="grid sm:row-span-3 lg:row-span-2"><Jersey player={player} /></div>
-      <div className="min-w-0 self-center py-4 pr-4 sm:self-end sm:pt-5 sm:pb-0">
+      <div className="col-start-1 row-start-1 grid sm:row-span-3 lg:row-span-2"><Jersey player={player} /></div>
+      <div className="col-start-2 row-start-1 min-w-0 self-center py-4 pr-4 sm:self-end sm:pt-5 sm:pb-0">
         <h1 className="text-[22px] leading-[1.05] tracking-tight uppercase sm:text-[36px]">
           {last && <span className="block font-normal">{first} </span>}<span className="block font-extrabold wrap-break-word">{last || first}</span>
         </h1>
@@ -61,12 +61,13 @@ export function PlayerCard({ player }: { player: Player }) {
         </p>
         {earlier.length > 0 && <p className="mt-1 text-[14px] text-soft">Also played for <TeamNames teams={earlier} /> this season</p>}
       </div>
+      {/* In the empty space beside the first name, and on phones beside the facts. */}
+      <Link to={`/compare/players?ids=${player.id}`} className="col-start-2 row-start-1 mt-5 inline-flex h-9 self-start justify-self-end items-center rounded-full bg-accent px-6 font-bold text-on-accent hover:brightness-110 max-sm:row-start-3 max-sm:mt-3.5 max-sm:mr-4 sm:max-lg:mr-4">Compare</Link>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-3 max-sm:col-span-full max-sm:border-t max-sm:border-line max-sm:px-4 max-sm:py-3 sm:self-start sm:pt-4 sm:pr-4 sm:pb-5">
-        <Link to={`/compare/players?ids=${player.id}`} className="inline-flex h-9 items-center rounded-full bg-accent px-6 font-bold text-on-accent hover:brightness-110">Compare</Link>
         <OverallRating stat={player.stats[RATING]} />
         <RatingParts offense={player.stats.OFFENSE_RATING} defense={player.stats.DEFENSE_RATING} />
       </div>
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] content-center gap-x-4 gap-y-2 border-line text-[14.5px] max-lg:border-t max-lg:py-3.5 max-lg:pr-4 max-sm:col-span-full max-sm:px-4 lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:my-5 lg:border-l lg:px-5 xl:px-8">
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] content-center gap-x-4 gap-y-2 border-line text-[14.5px] max-lg:border-t max-lg:py-3.5 max-lg:pr-4 max-sm:col-span-full max-sm:row-start-3 max-sm:px-4 lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:my-5 lg:border-l lg:px-5 xl:px-8">
         {facts(player).map(([name, value]) => [
           <dt key={name} className="caps self-center">{name}</dt>, <dd key={`${name} value`} className="font-semibold">{value}</dd>,
         ])}

@@ -51,9 +51,7 @@ export function RatingParts({ offense, defense }: { offense: Stat | undefined; d
 /** A number in the colour of its tier. The middle tiers are plain, so that good and bad ones stand out. */
 export function Rated({ percentile, tier = tierOf(percentile), children }: { percentile?: number | null; tier?: Tier; children: ReactNode }) {
   if (!tier) return <>{children}</>
-  // The shadow makes the mark wider than the number without moving it.
-  const mark = tier.name === "Z" ? { background: "var(--mark-z)", boxShadow: "0 0 0 3px var(--mark-z)", borderRadius: 2 } : {}
-  return <span className={tier.from >= 70 ? "font-bold" : "font-medium"} style={{ color: tier.text, ...mark }}>{children}</span>
+  return <span className={tier.from >= 70 ? "font-bold" : "font-medium"} style={{ color: tier.text, fontWeight: tier.name === "Z" ? "var(--weight-z)" : undefined }}>{children}</span>
 }
 
 /** What the colours of single stats mean. Numbers have other shades than bars, because they must be easy to read. */
@@ -62,7 +60,7 @@ export function TierLegend({ of = "bars" }: { of?: "bars" | "numbers" }) {
     <ul aria-label="Colours of the stats" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-soft">
       {TIERS.map((t, i) => (
         <li key={t.name} className="flex items-center gap-1.5">
-          <span aria-hidden className="size-2.5 rounded-[3px]" style={{ background: of !== "numbers" ? t.color : t.name === "Z" ? "var(--swatch-z)" : t.text }} />
+          <span aria-hidden className="size-2.5 rounded-[3px]" style={{ background: of === "numbers" ? t.text : t.color }} />
           <strong className="text-ink">{t.name}</strong> {t.from ? `top ${100 - t.from}%` : `bottom ${TIERS[i - 1].from}%`}
         </li>
       ))}

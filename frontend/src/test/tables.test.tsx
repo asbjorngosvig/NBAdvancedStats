@@ -213,7 +213,7 @@ it("colours the numbers by how good they are, with the same colours in the legen
   const color = (player: RegExp, stat: RegExp) => within(screen.getByRole("row", { name: player })).getByTitle(stat).querySelector("span")!.style.color
   expect([color(/Ann/, /^PTS /), color(/Bo Berg/, /^PTS /), color(/Ann/, /^TOV /)]).toEqual(["var(--text-z)", "var(--text-b)", "var(--text-f)"])
   const legend = within(screen.getByRole("list", { name: "Colours of the stats" })).getAllByRole("listitem").slice(0, 7)
-  expect(legend.map((l) => (l.firstElementChild as HTMLElement).style.background)).toEqual(["var(--swatch-z)", ..."sabcdf".split("").map((t) => `var(--text-${t})`)])
+  expect(legend.map((l) => (l.firstElementChild as HTMLElement).style.background)).toEqual([..."zsabcdf"].map((t) => `var(--text-${t})`))
 })
 
 it("shows how well players shoot in the overview, next to true shooting", async () => {
