@@ -98,8 +98,23 @@ def test_search(get, q, expected):
     assert [p["id"] for p in get("/search", q=q)["players"]] == expected
 
 
-def test_search_puts_the_most_used_players_first_and_finds_teams(get):
-    assert [p["id"] for p in get("/search", q="p 1", limit=3)["players"]] == [105, 103, 104]
+def test_search_puts_the_highest_rated_first(get, con):
+    rated = {kind: {r["id"]: r["RATING"] or 0 for r in get(f"/{kind}", columns="RATING", limit=500)["rows"]}
+             for kind in ("players", "teams")}
+    for last_10 in (False, True):  # the last ten games have no ratings of their own
+        found = get("/search", q="p 1", limit=50, last_10=last_10)["players"]
+        ratings = [rated["players"].get(p["id"], 0) for p in found]
+        assert ratings == sorted(ratings, reverse=True) and ratings[0] > ratings[1] > 0 == ratings[-1]
+        teams = [rated["teams"][t["id"]] for t in get("/search", q="team", last_10=last_10)["teams"]]
+        assert len(teams) == 4 and teams == sorted(teams, reverse=True) and teams[0] > teams[-1]
+
+
+def test_search_orders_those_without_a_rating_by_minutes(get, con):
+    edit(con, "UPDATE calc_player SET MIN = PLAYER_ID - 100, GP = 1")  # nobody plays enough
+    assert [p["id"] for p in get("/search", q="p 1", limit=3)["players"]] == [108, 107, 106]
+
+
+def test_search_finds_teams(get):
     assert [t["id"] for t in get("/search", q="team 2")["teams"]] == [2]
 
 

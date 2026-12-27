@@ -417,7 +417,7 @@ def plain(text: str) -> str:
 @app.get("/api/search")
 def search(season: CurrentSeason, q: Annotated[str, Query(min_length=1, max_length=50)],
            limit: Annotated[int, Query(ge=1, le=50)] = 10):
-    """Teams and players by the start of any part of their name or nickname, the most used players first.
+    """Teams and players by the start of any part of their name or nickname, the highest rated first.
     If nobody matches, small typing mistakes are forgiven."""
     found = find(season, plain(q).split(), str.startswith)
     if not any(found):
@@ -441,7 +441,8 @@ def people(season: Season) -> list[dict]:
 
 
 def find(season: Season, words: list[str], same) -> tuple[list[dict], list[dict]]:
-    """Teams and players, first those with exactly this nickname, and then those who play the most."""
+    """Teams and players, first those with exactly this nickname, and then the highest rated.
+    Players without a rating come last, by minutes."""
     def matches(*names):
         parts = plain(" ".join(n for n in names if n)).split()
         return bool(words) and all(any(same(p, w) for p in parts) for w in words)
@@ -449,16 +450,20 @@ def find(season: Season, words: list[str], same) -> tuple[list[dict], list[dict]
     def nickname(*names):
         return bool(words) and set(words) <= set(plain(" ".join(n for n in names if n)).split())
 
-    minutes = {p["PLAYER_ID"]: p["MIN"] for p in season.table("calc_player")}
+    def order(table, key):
+        return {r[key]: (-(r.get("RATING") or 0), -(r.get("MIN") or 0)) for r in season.whole.table(table)}
+
+    best = order("calc_player", "PLAYER_ID")
     players = [{"id": p["PERSON_ID"], "name": full_name(p), "team": p["TEAM_ABBREVIATION"], "position": p["POSITION"],
                 "nickname": nickname(nicknames.PLAYERS.get(plain(full_name(p))))}
                for p in people(season) if matches(full_name(p), nicknames.PLAYERS.get(plain(full_name(p))))]
-    players.sort(key=lambda p: (not p["nickname"], -minutes.get(p["id"], 0), p["name"]))
+    players.sort(key=lambda p: (not p["nickname"], best.get(p["id"], (0, 0)), p["name"]))
     teams = [{"id": t["TEAM_ID"], "name": t["TEAM_NAME"], "team": t["TEAM_ABBREVIATION"],
               "nickname": nickname(t["TEAM_ABBREVIATION"], nicknames.TEAMS.get(t["TEAM_ABBREVIATION"]))}
              for t in season.table("calc_team")
              if matches(t["TEAM_NAME"], t["TEAM_ABBREVIATION"], nicknames.TEAMS.get(t["TEAM_ABBREVIATION"]))]
-    teams.sort(key=lambda t: not t["nickname"])
+    best = order("calc_team", "TEAM_ID")
+    teams.sort(key=lambda t: (not t["nickname"], best[t["id"]], t["name"]))
     return teams, players
 
 
