@@ -28,7 +28,7 @@ export type GameSide = Side & {
   record: { wins: number; losses: number }; periods: number[]; stats: Record<string, number | null> | null
   players: { id: number; name: string; stats: Record<string, number | null> }[]
 }
-export type GameDetails = Omit<Game, "home" | "away"> & { season: string; home: GameSide; away: GameSide; meetings: (Game & { season: string })[] }
+export type GameDetails = Omit<Game, "home" | "away"> & { season: string; home: GameSide; away: GameSide; meetings: (Game & { season: string })[]; home_chance?: number | null }
 export type Schedule = { season: string; updated_at: string; total: number; rows: Game[] }
 /** Regular seasons until this one, with plain numbers instead of ranks. */
 export type Career = { seasons: number; games: number; stats: Record<string, number | null> }
@@ -47,6 +47,8 @@ export type Standing = {
   last_10: string; streak: string; games_back: number | null
 }
 export type Team = { id: number; name: string; team: string; season: string; standing: Standing | null; stats: Stats }
+/** From the NBA's own report, which has the players whose status is not certain or who are out. */
+export type Injured = { id: number | null; name: string; position: string | null; status: string; injury: string | null }
 export type StandingRow = Standing & { id: number; name: string; team: string; wins: number; losses: number }
 
 export class ApiError extends Error {

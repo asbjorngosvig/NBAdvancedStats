@@ -102,7 +102,56 @@ it("compares the teams, where the better number is bold and fewer turnovers are 
   expect(texts(table.getByRole("rowheader", { name: "Free throws" }).closest("tr")!)[0]).toBe("–0-0")
 })
 
-it.each([[{}, "The stats will be here after the game."], [{ status: "postponed" }, "This game is postponed."],
+const stat = (value: number, rank: number) => ({ value, rank, of: 30, percentile: 50 })
+const strengths = { rows: [{ id: 1, stats: { ORTG: stat(118, 3), DRTG: stat(110, 5), PACE: stat(99, 9) } }, { id: 2, stats: { ORTG: stat(112, 21), DRTG: stat(108, 2), PACE: stat(101, 4) } }] }
+
+it("has a preview before the game: the chances, the teams and the injured", async () => {
+  fake.replies = { "/api/compare/teams": strengths, "/api/teams/2/injuries": { updated: null, rows: [] } }
+  fake.game = unplayed({ home_chance: 0.61 })
+  open(page)
+  const preview = within((await screen.findByRole("heading", { name: "Preview" })).closest("section")!)
+  expect(preview.getByRole("group", { name: "Chance of winning" }).textContent).toBe("Chance of winningT239%T161%")
+  const table = within(await preview.findByRole("table"))
+  const row = (name: string) => table.getByRole("rowheader", { name }).closest("tr")!
+  const bold = (name: string) => [...row(name).querySelectorAll("td.font-bold")].map((c) => c.textContent)
+  expect(texts(row("Points per 100"))).toEqual(["112.021st", "Points per 100", "118.03rd"])
+  expect([bold("Points per 100"), bold("Allowed per 100"), bold("Pace")]).toEqual([["118.03rd"], ["108.02nd"], []])
+  const hurt = screen.getByRole("heading", { name: "Injuries" }).closest("section")!
+  await waitFor(() => expect(hurt.textContent).toBe("InjuriesT2No injury report yetT1Ann ČapekOutNew ManQuestionable"))
+  expect(preview.getByRole("link", { name: "Compare the teams" }).getAttribute("href")).toBe("/compare/teams?ids=2,1")
+  expect(screen.queryByText(/The stats will be here/)).toBeNull()
+})
+
+it("has no chances for a game that has begun, also when there is no live score", async () => {
+  fake.replies = { "/api/compare/teams": strengths }
+  fake.game = unplayed({ home_chance: 0.61, start: new Date(Date.now() - 3_600_000).toISOString() })
+  open(page)
+  expect(await screen.findByRole("table", { name: "The teams this season" })).toBeTruthy()
+  expect(screen.queryByRole("group", { name: "Chance of winning" })).toBeNull()
+})
+
+it("keeps the chances when the teams cannot be loaded, and says what is missing", async () => {
+  fake.broken = /compare|injuries/
+  fake.game = unplayed({ home_chance: 0.61 })
+  open(page)
+  expect((await screen.findByRole("group", { name: "Chance of winning" })).textContent).toContain("61%")
+  expect(await screen.findByText(/The stats of the teams could not be loaded/)).toBeTruthy()
+  expect(await screen.findAllByText(/^Could not be loaded/)).toHaveLength(2) // the injuries of both
+  fake.broken = /^$/
+  fake.replies = { "/api/compare/teams": strengths }
+  await userEvent.click(within((await screen.findByRole("heading", { name: "Preview" })).closest("section")!).getByRole("button", { name: "Try again" }))
+  expect(await screen.findByRole("table", { name: "The teams this season" })).toBeTruthy()
+})
+
+it("has a preview without chances for a preseason game", async () => {
+  fake.replies = { "/api/compare/teams": strengths }
+  fake.game = unplayed({ type: "Preseason", home_chance: null })
+  open(page)
+  expect(await screen.findByRole("table", { name: "The teams this season" })).toBeTruthy()
+  expect(screen.queryByRole("group", { name: "Chance of winning" })).toBeNull()
+})
+
+it.each([[{ status: "postponed" }, "This game is postponed."],
   [{ status: "final", type: "Preseason", home: without(PLAYED.home), away: without(PLAYED.away) }, "There are no player and team stats for this game."]] as [Partial<GameDetails>, string][],
 )("says why there are no stats, and leads to a comparison of the teams (%#)", async (changes, text) => {
   fake.game = unplayed(changes)
