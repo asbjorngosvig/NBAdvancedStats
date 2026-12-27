@@ -1,7 +1,8 @@
+import { teamName } from "../lib/teams"
 import { fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { expect, it } from "vitest"
-import { addDays } from "../lib/dates"
+import { addDays, showDay } from "../lib/dates"
 import { fake, address, game, open, cells, side, today } from "./site"
 
 it("shows the best in several parts of the game on the front page, and the standings", async () => {
@@ -95,7 +96,7 @@ it("gives the bars the colour of their tier", async () => {
 
 it.each([["/players/11", /^Points scored/, "102nd"], ["/teams/1", /^Points better than opponents/, "1st"]] as const)("shows the rank next to the percentile on %s", async (path, title, rank) => {
   open(path)
-  await screen.findByRole("heading", { name: "Compared to the league" }, { timeout: 5000 })
+  await screen.findByRole("heading", { name: "Stats" }, { timeout: 5000 })
   const row = (stat: RegExp) => screen.getAllByTitle(stat).find((e) => e.tagName === "LI")!
   const numbers = (stat: RegExp) => [...row(stat).children].slice(3).map((e) => e.textContent)
   expect(numbers(title)).toEqual([`Rank ${rank}`, `${path === "/teams/1" ? 80 : 97} percentile`])
@@ -120,8 +121,8 @@ it("shows a team", async () => {
   await screen.findByRole("heading", { name: "Team 1" })
   expect(screen.getByText("2nd in the East")).toBeTruthy()
   expect((await screen.findByRole("link", { name: "B. Berg" })).parentElement!.textContent).toBe("A. Čapek, B. Berg")
-  expect(await screen.findByRole("region", { name: "Next games" })).toBeTruthy()
-  expect(await screen.findByRole("region", { name: "Players" })).toBeTruthy()
+  expect(await screen.findByRole("region", { name: "Schedule" })).toBeTruthy()
+  expect(await screen.findByRole("region", { name: "Roster" })).toBeTruthy()
 })
 
 it("shows the leaders, with a link to the full list", async () => {
@@ -328,4 +329,40 @@ it("still finds the schedule at its old address, on the same day", async () => {
   open(`/games?day=${today}`)
   expect(await screen.findByRole("heading", { level: 1, name: "Schedule" })).toBeTruthy()
   expect(address).toBe(`/schedule?day=${today}`)
+})
+
+it("shows who a team is, how good, and its record at the top of its page", async () => {
+  open("/teams/1")
+  const card = (await screen.findByRole("heading", { level: 1, name: "Team 1" })).closest("header")!
+  expect(card.textContent).toContain("9-6•2nd in the East")
+  expect([...card.querySelectorAll("dl:last-child dt")].map((e) => `${e.textContent} ${e.nextElementSibling!.textContent}`))
+    .toEqual(["Division Atlantic", "Home 5-2", "Road 4-4", "Last ten 6-4", "Streak W 2"])
+  expect(within(card).getByRole("link", { name: "Compare" }).getAttribute("href")).toBe("/compare/teams?ids=1")
+})
+
+it("splits the name of a team in city and nickname", () => {
+  expect(["Portland Trail Blazers", "Golden State Warriors", "Heat", null].map(teamName))
+    .toEqual([["Portland", "Trail Blazers"], ["Golden State", "Warriors"], ["", "Heat"], ["", ""]])
+})
+
+it("shows the last games of a team in short, with the winner's points first", async () => {
+  open("/teams/1")
+  const lines = within(await screen.findByRole("region", { name: "Recent games" })).getAllByRole("listitem")
+  expect(lines.map((l) => [...l.children].map((c) => c.textContent).join(" "))).toEqual(["vs T2 W 31-19", "@ T3 L 18-10"])
+  await waitFor(() => expect(within(lines[0]).getByRole("link", { name: "T2" }).getAttribute("href")).toBe("/teams/2"))
+})
+
+it("shows more of the schedule with a button, skips days without games, and stops at the last game", async () => {
+  fake.extraGames = [game(addDays(today, 20), { id: "a" }), game(addDays(today, 27), { id: "b" })]
+  open(`/schedule?day=${today}`)
+  const day = (n: number) => screen.queryByRole("heading", { level: 2, name: new RegExp(showDay(addDays(today, n), { weekday: "long", month: "long", day: "numeric" })) })
+  const button = await screen.findByRole("button", { name: "Show more games" })
+  await waitFor(() => expect(day(2)).toBeTruthy())
+  expect([day(20), day(27)]).toEqual([null, null])
+  await userEvent.click(button)
+  await waitFor(() => expect(day(20)).toBeTruthy())
+  expect([!!day(2), day(27)]).toEqual([true, null]) // what was there stays
+  await userEvent.click(button)
+  await waitFor(() => expect(day(27)).toBeTruthy())
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Show more games" })).toBeNull())
 })

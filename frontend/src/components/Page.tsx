@@ -8,11 +8,11 @@ export function usePageTitle(title?: string) {
 }
 
 /** The panel at the top of a page: title, a short text, something to feature on the right, and tabs along the bottom. */
-export function PageHead({ title, text, feature, tabs, edge }: {
-  title: ReactNode; text?: ReactNode; feature?: ReactNode; tabs?: ReactNode; edge?: string
+export function PageHead({ title, text, feature, tabs }: {
+  title: ReactNode; text?: ReactNode; feature?: ReactNode; tabs?: ReactNode
 }) {
   return (
-    <header className="panel mb-4 overflow-hidden" style={edge ? { backgroundImage: `linear-gradient(100deg, color-mix(in oklab, ${edge} 26%, transparent), transparent 46%)` } : undefined}>
+    <header className="panel mb-4 overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 px-5 py-5 sm:px-7">
         <div className="min-w-0 max-w-[720px] flex-1 basis-[200px]"><h1>{title}</h1>{text && <div className="mt-1.5 text-soft">{text}</div>}</div>
         {feature}
@@ -35,7 +35,7 @@ export function Page({ title, text, children }: { title: string; text?: ReactNod
 export const Loading = () => <p className="py-16 text-center text-soft" role="status">Loading…</p>
 
 /** The address leads nowhere, so trying again is useless. */
-const isMissing = (error: Error) => error instanceof ApiError && [404, 422].includes(error.status)
+export const isMissing = (error: Error) => error instanceof ApiError && [404, 422].includes(error.status)
 
 export function Failed({ error, retry, missing }: { error: Error; retry: () => void; missing: string }) {
   if (isMissing(error)) return <p className="py-16 text-center text-soft">{missing}</p>

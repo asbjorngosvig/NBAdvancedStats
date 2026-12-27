@@ -116,7 +116,7 @@ it("shows the next games of a team on the visitor's own day, and says when one i
   const start = new Date(Date.now() + 40 * 3_600_000).toISOString()
   fake.extraGames = [game(today, { id: "now", start: new Date(Date.now() - 3_600_000).toISOString() }), game(addDays(today, 1), { id: "late", start })]
   open("/teams/1")
-  const rows = within(within(await screen.findByRole("region", { name: "Next games" })).getByRole("table")).getAllByRole("row").slice(1)
+  const rows = within(within(await screen.findByRole("region", { name: "Schedule" })).getByRole("table")).getAllByRole("row").slice(1)
   expect(rows[0].textContent).toContain("In progress")
   expect(rows[1].textContent).toContain(showDay(localDay(start, today), { weekday: "short", month: "short", day: "numeric" }))
   expect(rows.some((r) => r.textContent!.includes("Final"))).toBe(false)

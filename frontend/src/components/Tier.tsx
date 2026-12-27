@@ -2,7 +2,7 @@ import type { ReactNode } from "react"
 import { Link } from "react-router"
 import type { Stat } from "../lib/api"
 import { ordinal } from "../lib/format"
-import { tierOf, TIERS, type Tier } from "../lib/tiers"
+import { tierOf, type Tier } from "../lib/tiers"
 
 const SIZES = { small: "h-6 w-7 text-[12px]", big: "h-14 w-14 text-[24px]" }
 
@@ -54,17 +54,10 @@ export function Rated({ percentile, tier = tierOf(percentile), children }: { per
   return <span className={tier.from >= 70 ? "font-bold" : "font-medium"} style={{ color: tier.text, fontWeight: tier.name === "S+" ? "var(--weight-top)" : undefined }}>{children}</span>
 }
 
-/** What the colours of single stats mean. Numbers have other shades than bars, because they must be easy to read. */
-export function TierLegend({ of = "bars" }: { of?: "bars" | "numbers" }) {
-  return (
-    <ul aria-label="Colours of the stats" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-soft">
-      {TIERS.map((t, i) => (
-        <li key={t.name} className="flex items-center gap-1.5">
-          <span aria-hidden className="size-2.5 rounded-[3px]" style={{ background: of === "numbers" ? t.text : t.color }} />
-          <strong className="text-ink">{t.name}</strong> {t.from ? `top ${100 - t.from}%` : `bottom ${TIERS[i - 1].from}%`}
-        </li>
-      ))}
-      <li className="ml-auto flex gap-4"><Link to="/glossary" className="underline hover:text-ink">What the stats mean</Link><Link to="/ratings" className="underline hover:text-ink">How badges and ratings work</Link></li>
-    </ul>
-  )
-}
+/** Below the tables: where to read more. */
+export const ReadMore = () => (
+  <p className="flex flex-wrap justify-end gap-x-4 gap-y-1 text-[12.5px] text-soft">
+    <Link to="/glossary" className="underline hover:text-ink">What the stats mean</Link>
+    <Link to="/ratings" className="underline hover:text-ink">How the ratings work</Link>
+  </p>
+)

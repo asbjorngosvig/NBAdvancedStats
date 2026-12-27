@@ -1,31 +1,32 @@
-import { Fragment } from "react"
-import { Link, useParams } from "react-router"
-import { Failed, Loading, PageHead, Panel, PanelFailed, usePageTitle } from "../components/Page"
+import { Fragment, type ReactNode } from "react"
+import { useParams } from "react-router"
+import { Failed, Loading, Panel, PanelFailed, usePageTitle } from "../components/Page"
 import { Headline, ProfilePanel } from "../components/Profile"
 import { GameLog, OnOff, PlayTypes, ShotZones, type GameRow } from "../components/Sections"
 import { gameState } from "../components/GamesBar"
 import { NameLink } from "../components/Names"
 import { NextGame, useNextGames } from "../components/NextGame"
+import { RecentGames } from "../components/RecentGames"
+import { SectionBar } from "../components/SectionBar"
 import { SmallTable } from "../components/SmallTable"
+import { TeamCard } from "../components/TeamCard"
 import { TeamMark } from "../components/TeamMark"
 import { useApi, type Game, type Table, type Team } from "../lib/api"
 import { showDay, showTime } from "../lib/dates"
-import { format, ordinal, type Format } from "../lib/format"
+import { format, type Format } from "../lib/format"
 import { titleOf } from "../lib/stats"
-import { RATING } from "../lib/tiers"
-import { OverallRating, Rated } from "../components/Tier"
-import { teamColor } from "../lib/teams"
+import { Rated } from "../components/Tier"
 
 const ROSTER: [string, string, Format][] = [["GP", "GP", "whole"], ["MIN_PG", "MIN", "one"], ["PTS_PG", "PTS", "one"],
   ["REB_PG", "REB", "one"], ["AST_PG", "AST", "one"], ["TS_PCT", "TS%", "share"], ["USG_PCT", "USG%", "percent"], ["BPM", "BPM", "signed"], ["VORP", "VORP", "one"]]
 
 function Roster({ id }: { id: number }) {
   const { data, error, retry } = useApi<Table>(`/players?team_id=${id}&columns=${ROSTER.map(([c]) => c)}&sort=MIN_PG&percentiles=true`)
-  if (error) return <PanelFailed title="Players" error={error} retry={retry} />
+  if (error) return <PanelFailed title="Roster" error={error} retry={retry} />
   if (!data?.rows.length) return null
   return (
-    <Panel title="Players" className="mb-4">
-      <SmallTable label="Players" head={[["Player", ""], ...ROSTER.map(([c, label]): [string, string] => [label, titleOf("players", c === "MIN_PG" ? c : c.replace("_PG", ""))])]} rows={data.rows.map((r) => ({
+    <Panel title="Roster" className="mb-4">
+      <SmallTable label="Roster" head={[["Player", ""], ...ROSTER.map(([c, label]): [string, string] => [label, titleOf("players", c === "MIN_PG" ? c : c.replace("_PG", ""))])]} rows={data.rows.map((r) => ({
         key: r.id,
         cells: [<><NameLink kind="players" id={r.id} className="font-semibold">{r.name}</NameLink> <span className="font-normal text-soft">{r.position}</span></>,
           ...ROSTER.map(([c, , as]) => c === "GP" || c === "MIN_PG" ? format(r[c], as)
@@ -37,13 +38,17 @@ function Roster({ id }: { id: number }) {
 
 const upcoming = (g: Game) => g.status === "scheduled" && (!g.start || Date.parse(g.start) > Date.now())
 
+/** A part of the page that the bar can scroll to, below the bar itself. */
+const Section = ({ id, children }: { id: string; children: ReactNode }) => <div id={id} tabIndex={-1} className="scroll-mt-15 outline-none">{children}</div>
+
 function Upcoming({ id }: { id: number }) {
   const { games: left } = useNextGames(id) // the next game above this says when they cannot be loaded
   const games = left?.slice(0, 6)
-  if (!games?.length) return null
+  if (!games) return null
+  if (!games.length) return <Panel title="Schedule" className="mb-4"><p className="text-soft">No more games are planned right now.</p></Panel>
   return (
-    <Panel title="Next games">
-      <SmallTable label="Next games" head={[["Day", "In your own time zone"], ["Opponent", "Home games are written with vs., away games with at"], ["Record", "Games the opponent has won and lost"], ["Start", "In your own time zone"]]} rows={games.map((g) => {
+    <Panel title="Schedule" className="mb-4">
+      <SmallTable label="Schedule" head={[["Day", "In your own time zone"], ["Opponent", "Home games are written with vs., away games with at"], ["Record", "Games the opponent has won and lost"], ["Start", "In your own time zone"]]} rows={games.map((g) => {
         const home = g.home.id === id, other = home ? g.away : g.home
         return { key: g.id, cells: [showDay(g.date, { weekday: "short", month: "short", day: "numeric" }),
           <span>{home || g.neutral ? "vs." : "at"}{" "}<TeamMark className="ml-1.5" team={other.team} id={other.id} /></span>,
@@ -82,29 +87,28 @@ export function TeamPage() {
   usePageTitle(team?.name)
   if (error) return <Failed error={error} retry={retry} missing="There is no team here." />
   if (!team) return <Loading />
-  const s = team.standing
   return (
     <>
-      <PageHead title={team.name} edge={teamColor(team.team)}
-        feature={<div className="flex items-center gap-4"><Link to={`/compare/teams?ids=${team.id}`} className="control inline-flex items-center">Compare</Link><OverallRating stat={team.stats[RATING]} /></div>}
-        text={s && <p className="flex flex-wrap gap-x-4 gap-y-1">
-          <strong className="text-ink">{s.record}</strong>
-          <span>{ordinal(s.conference_rank)} in the {s.conference}</span>
-          <span>Home {s.home}</span><span>Road {s.road}</span><span>Last ten {s.last_10}</span><span>Streak {s.streak}</span>
-        </p>} />
-      <Headline stats={team.stats} />
-      <NextGame team={team.id} />
-      <ProfilePanel kind="teams" stats={team.stats} />
-      <Roster id={team.id} />
+      <TeamCard team={team} />
+      <SectionBar key={team.id} names={["Stats", "Schedule", "Roster", "Game log"]} />
+      <div className={games.data?.rows.length ? "lg:grid lg:grid-cols-[232px_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-4" : ""}>
+        <Headline stats={team.stats} />
+        <NextGame team={team.id} />
+        <RecentGames rows={games.data?.rows} />
+      </div>
+      <Section id="stats"><ProfilePanel kind="teams" stats={team.stats} /></Section>
+      <Section id="schedule"><Upcoming id={team.id} /></Section>
+      <Section id="roster"><Roster id={team.id} /></Section>
       <div className="gap-4 lg:columns-2 [&>*]:break-inside-avoid [&>*+*]:mt-4">
-        <Upcoming id={team.id} />
         <Lineups id={team.id} />
         <OnOff kind="teams" id={id} />
         <PlayTypes kind="teams" id={id} />
         <ShotZones kind="teams" id={id} />
       </div>
-      {games.error && <div className="mt-4"><PanelFailed title="Game log" error={games.error} retry={games.retry} /></div>}
-      {!!games.data?.rows.length && <GameLog rows={games.data.rows} kind="teams" />}
+      <Section id="game-log">
+        {games.error && <div className="mt-4"><PanelFailed title="Game log" error={games.error} retry={games.retry} /></div>}
+        {!!games.data?.rows.length && <GameLog rows={games.data.rows} kind="teams" />}
+      </Section>
     </>
   )
 }

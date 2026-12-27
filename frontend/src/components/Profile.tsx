@@ -4,7 +4,7 @@ import { careerTotal, HEADLINE, perGame, PROFILE } from "../lib/profile"
 import type { Column } from "../lib/stats"
 import { tierOfStat } from "../lib/tiers"
 import { Panel } from "./Page"
-import { TierLegend } from "./Tier"
+import { ReadMore } from "./Tier"
 
 const rankOf = (s?: Stat) => (s?.rank ? `${ordinal(s.rank)} of ${s.of}` : "Not ranked")
 
@@ -103,9 +103,9 @@ export function Percentiles({ kind, stats }: { kind: Kind; stats: Stats }) {
 
 export function ProfilePanel({ kind, stats, note }: { kind: Kind; stats: Stats; note?: string }) {
   return (
-    <Panel title="Compared to the league" className="mb-4" note={note ?? "Per game, with the rank in the league and the percentile, where 100 is best."}>
+    <Panel title="Stats" className="mb-4" note={note ?? "Per game, with the rank in the league and the percentile, where 100 is best."}>
       <Percentiles kind={kind} stats={stats} />
-      <div className="mt-5 border-t border-line pt-3"><TierLegend /></div>
+      <div className="mt-5 border-t border-line pt-3"><ReadMore /></div>
     </Panel>
   )
 }

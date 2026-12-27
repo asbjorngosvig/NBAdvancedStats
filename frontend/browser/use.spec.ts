@@ -58,7 +58,7 @@ test("late games have the visitor's own day", async ({ page }) => {
   const { rows } = await (await page.request.get("/api/schedule?team_id=1&status=scheduled&limit=10")).json()
   const next = rows.find((g: { start: string }) => Date.parse(g.start) > Date.now())
   const day = new Date(next.start).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "Europe/Copenhagen" })
-  await expect(page.getByRole("region", { name: "Next games" })).toContainText(day)
+  await expect(page.getByRole("region", { name: "Schedule" })).toContainText(day)
 })
 
 for (const [timezoneId, moves] of [["America/Los_Angeles", false], ["Europe/Copenhagen", true], ["Pacific/Auckland", true]] as const) {
@@ -105,4 +105,22 @@ test("the site opens in light mode, and remembers when dark is chosen", async ({
   await page.getByRole("button", { name: "Dark theme" }).click()
   await page.reload()
   await expect(theme).toHaveAttribute("data-theme", "dark")
+})
+
+test("the bar on a team's page scrolls to each section, and marks it", async ({ page }) => {
+  await page.goto("/teams/1")
+  await page.waitForLoadState("networkidle")
+  const bar = page.getByRole("navigation", { name: "On this page" }), marked = bar.locator("[aria-current]")
+  await expect(bar.getByRole("button")).toHaveText(["Stats", "Schedule", "Roster", "Game log"])
+  await expect(marked).toHaveText("Stats")
+  for (const width of [375, 1280]) {
+    await page.setViewportSize({ width, height: 700 })
+    for (const name of ["Game log", "Roster", "Schedule", "Stats"]) {
+      await bar.getByRole("button", { name }).click()
+      await expect(marked).toHaveText(name)
+      const title = page.getByRole("heading", { level: 2, name, exact: true })
+      await expect(title).toBeInViewport({ ratio: 1 })
+      await expect.poll(async () => (await title.boundingBox())!.y - (await bar.boundingBox())!.y - (await bar.boundingBox())!.height, `${name} is below the bar`).toBeGreaterThan(0)
+    }
+  }
 })

@@ -33,10 +33,6 @@ export function monthGrid(day: string): (string | null)[] {
 export const showDay = (day: string, options: Intl.DateTimeFormatOptions) =>
   utc(day).toLocaleDateString("en-US", { ...options, timeZone: "UTC" })
 
-/** For example "Dec 25, 18:09", in the visitor's own time zone. */
-export const showMoment = (moment: string) =>
-  `${new Date(moment).toLocaleDateString("en-US", { month: "short", day: "numeric" })}, ${showTime(moment)}`
-
 /** The start of a game in the visitor's own time zone. */
 export const showTime = (start: string | null) =>
   start ? new Date(start).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "Time TBD"

@@ -212,14 +212,15 @@ to the API and answer every other unknown address with `index.html`.
 | `/compare/players?ids=1,2`, `/compare/teams?ids=1,2` | Up to four side by side, with the best number in each row marked. Players with too few minutes also get bars |
 | `/glossary` | Every stat in plain words |
 | `/ratings` | How the ratings and the tiers work |
-| `/standings`, `/schedule` | Both conferences, and a week of games with the top scorers of finished ones |
+| `/standings`, `/schedule` | Both conferences, and a week of games with the top scorers of finished ones and a button for more |
 
 The badge next to a player or team comes from their overall rating: S+ from 97, S from 90, A from 70,
 B from 50, C from 40, D from 30 and F below, so that S is rare and S+ very rare. There is no fixed number of
 places in a tier. The colours of single stats use the same limits on the percentile instead, so S+ is the top
 3%, S the top 10% and so on.
 
-Player and team pages show the next game of the team, with the day, time and channel.
+Player and team pages show the next game of the team, with the day, time and channel. Team pages also have the last five
+results, and a bar that scrolls to the stats, schedule, roster and game log.
 
 The bar at the top has a box for every game of a day, with the score or the start and the records. The arrows go
 a day back or forward, and the day opens a calendar. All days and times are in the visitor's own time zone, also in the game logs. The API has

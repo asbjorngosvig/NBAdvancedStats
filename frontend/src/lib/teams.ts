@@ -7,3 +7,9 @@ const COLORS: Record<string, string> = {
   UTA: "#7b5ca8", WAS: "#d5394f",
 }
 export const teamColor = (team: string | null | undefined) => COLORS[team ?? ""] ?? "var(--bar)"
+
+/** "Portland Trail Blazers" as its city and its nickname. */
+export const teamName = (name: string | null | undefined): [city: string, nickname: string] => {
+  const [, city, nickname] = name?.match(/^(.+?) (Trail Blazers|\S+)$/) ?? ["", "", name ?? ""]
+  return [city, nickname]
+}
