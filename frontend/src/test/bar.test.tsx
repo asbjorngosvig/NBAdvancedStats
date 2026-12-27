@@ -13,6 +13,7 @@ it("unfolds the scores of a day in the bar", async () => {
   expect(bar.queryByRole("group", { name: "Scores" })).toBeNull() // folded until asked for
   await userEvent.click(yesterday)
   expect(bar.getByRole("link", { name: /T2 99 Final\/OT 101 T1/ }).getAttribute("href")).toBe(`/games?day=${addDays(today, -1)}`)
+  expect(["T2", "T1"].map((name) => bar.getByRole("link", { name }).getAttribute("href"))).toEqual(["/teams/2", "/teams/1"])
   await userEvent.click(yesterday)
   expect(bar.queryByRole("group", { name: "Scores" })).toBeNull()
   await userEvent.click(bar.getByRole("button", { name: label(today) }))
@@ -104,10 +105,11 @@ it("says in the bar what is played now, or else what is next", async () => {
     cleanup()
     clearAnswers()
     open("/players")
-    return (await gamesBar().findByRole("link", { name })).textContent
+    return (await gamesBar().findByRole("link", { name })).closest("p")!.textContent
   }
   fake.extraGames = [game(today, { id: "later", start: inHours(2), home: side(5) }), game(today, { id: "soon", start: inHours(1), home: side(4) })]
   expect(await shown(/^Next game/)).toContain("T2 at T4")
+  expect(gamesBar().getByRole("link", { name: "T4" }).getAttribute("href")).toBe("/teams/4")
   fake.extraGames.push(game(today, { id: "now", start: inHours(-1) }))
   expect(await shown(/^In progress/)).toBe("In progressT2 at T1")
   fake.extraGames.push(game(today, { id: "also now", start: inHours(-1) }))

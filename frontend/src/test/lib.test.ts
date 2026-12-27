@@ -187,3 +187,7 @@ it("changes the address with a function that stays the same", () => {
   act(() => set({ q: "a" }))
   expect(renders).toBe(before) // nothing changed
 })
+
+it.each(["players", "teams"] as const)("features true shooting in the shooting stats of %s", (kind) => {
+  expect(CATEGORIES[kind].find((c) => c.id === "shooting")!.sort).toBe("TS_PCT")
+})

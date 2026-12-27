@@ -70,7 +70,7 @@ function answer(url: string): unknown {
     case "/api/players/11/stats/shot_zones": case "/api/teams/1/stats/shot_zones": return { stats: {
       RESTRICTED_AREA_FGM: stat(30, 50), RESTRICTED_AREA_FGA: stat(60, 50), RESTRICTED_AREA_FG_PCT: stat(0.5, 50),
       MID_RANGE_FGM: stat(5, 50), MID_RANGE_FGA: stat(20, 50), MID_RANGE_FG_PCT: stat(0.25, 10) } }
-    case "/api/teams/1/lineups": return { rows: [{ GROUP_ID: "a", GROUP_NAME: "A. Čapek - B. Berg", MIN: 44, OFF_RATING: 110, DEF_RATING: 100, NET_RATING: 10 }] }
+    case "/api/teams/1/lineups": return { rows: [{ GROUP_ID: "-11-12-", GROUP_NAME: "A. Čapek - B. Berg", MIN: 44, OFF_RATING: 110, DEF_RATING: 100, NET_RATING: 10 }] }
   }
   return undefined
 }
@@ -87,7 +87,7 @@ function Address() {
 export const open = (path: string) => render(<MemoryRouter initialEntries={[path]}><App /><Address /></MemoryRouter>)
 /** The back button of the browser. */
 export let back = () => {}
-export const names = () => within(screen.getByRole("region", { name: /stats$/ })).getAllByRole("rowheader").map((r) => within(r).getByRole("link").textContent)
+export const names = () => within(screen.getByRole("region", { name: /stats$/ })).getAllByRole("rowheader").map((r) => within(r).getAllByRole("link").at(-1)!.textContent) // after the team
 export const cells = (name: RegExp) => within(screen.getByRole("row", { name })).getAllByRole("cell").map((c) => c.textContent)
 
 configure({ asyncUtilTimeout: 5000 }) // on a busy computer

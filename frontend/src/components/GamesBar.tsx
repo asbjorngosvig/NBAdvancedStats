@@ -4,6 +4,7 @@ import type { Game, Side } from "../lib/api"
 import { addDays, isDay, showDay, showStart, visitorDay } from "../lib/dates"
 import { useSchedule } from "../lib/schedule"
 import { Calendar } from "./Calendar"
+import { NameLink } from "./Names"
 import { TeamMark } from "./TeamMark"
 
 const GAME_MS = 3 * 3_600_000
@@ -28,13 +29,15 @@ function ScoreLine({ game }: { game: Game }) {
   )
   const state = gameState(game)
   return (
-    <Link to={`/games?day=${game.date}`} className="mx-auto grid w-full max-w-[300px] grid-cols-[42px_1fr_auto_1fr_42px] items-center gap-2 rounded-md px-2 py-1.5 tabular-nums hover:bg-raised">
-      <TeamMark team={game.away.team} />
+    <div className="relative mx-auto grid w-full max-w-[300px] grid-cols-[42px_1fr_auto_1fr_42px] items-center gap-2 rounded-md px-2 py-1.5 tabular-nums hover:bg-raised">
+      <Link to={`/games?day=${game.date}`} className="absolute inset-0 rounded-md"
+        aria-label={[game.away.team, game.away.score, state, game.home.score, game.home.team].filter((x) => x != null).join(" ")} />
+      <TeamMark team={game.away.team} id={game.away.id} />
       {number(game.away, game.home)}
       <span className={`min-w-[78px] text-center text-[12.5px] ${state === "In progress" ? "font-semibold text-live" : "text-soft"}`}>{state}</span>
       <span className="text-right">{number(game.home, game.away)}</span>
-      <TeamMark team={game.home.team} />
-    </Link>
+      <TeamMark team={game.home.team} id={game.home.id} />
+    </div>
   )
 }
 
@@ -47,15 +50,19 @@ function NowOrNext() {
     .sort((a, b) => Date.parse(a.start!) - Date.parse(b.start!))[0]
   const shown = playing[0] ?? next
   if (!shown) return null
+  const team = ({ id, team }: Side) => (id ? <NameLink kind="teams" id={id}>{team}</NameLink> : "TBD")
   return (
-    <Link to={`/games?day=${shown.date}`} className="ml-auto flex shrink-0 items-center gap-2 text-[13px] hover:underline max-lg:hidden">
-      {playing.length ? <span className="flex items-center gap-1.5 font-semibold text-live"><span aria-hidden className="size-2 rounded-full bg-live" />In progress</span>
-        : <span className="text-soft">Next game</span>}
-      {playing.length > 1 ? `${playing.length} games` : <>
-        <strong>{shown.away.team ?? "TBD"} at {shown.home.team ?? "TBD"}</strong>
+    <p className="ml-auto flex shrink-0 items-center gap-2 text-[13px] max-lg:hidden">
+      <Link to={`/games?day=${shown.date}`} className="flex items-center gap-2 hover:underline">
+        {playing.length ? <span className="flex items-center gap-1.5 font-semibold text-live"><span aria-hidden className="size-2 rounded-full bg-live" />In progress</span>
+          : <span className="text-soft">Next game</span>}
+        {playing.length > 1 && `${playing.length} games`}
+      </Link>
+      {playing.length < 2 && <>
+        <strong>{team(shown.away)} at {team(shown.home)}</strong>
         {!playing.length && <span className="text-soft">{showStart(shown.start, today)}</span>}
       </>}
-    </Link>
+    </p>
   )
 }
 

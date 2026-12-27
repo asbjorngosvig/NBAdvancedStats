@@ -1,6 +1,7 @@
-import { Link, useSearchParams } from "react-router"
+import { useSearchParams } from "react-router"
 import { gameState, won } from "../components/GamesBar"
 import { Failed, Loading, Page } from "../components/Page"
+import { NameLink } from "../components/Names"
 import { TeamMark } from "../components/TeamMark"
 import type { Game, Side } from "../lib/api"
 import { addDays, isDay, showDay, visitorDay } from "../lib/dates"
@@ -9,8 +10,8 @@ import { useSchedule } from "../lib/schedule"
 function Line({ side, other }: { side: Side; other: Side }) {
   return (
     <div className="flex items-baseline gap-3 text-[16px]">
-      <TeamMark team={side.team} />
-      {side.id ? <Link to={`/teams/${side.id}`} className="truncate font-semibold hover:underline">{side.name}</Link> : <span className="text-soft">To be decided</span>}
+      <TeamMark team={side.team} id={side.id} />
+      {side.id ? <NameLink kind="teams" id={side.id} className="truncate font-semibold">{side.name}</NameLink> : <span className="text-soft">To be decided</span>}
       {side.wins != null && <span className="text-[13px] text-soft">{side.wins}-{side.losses}</span>}
       {side.score != null && <span className={`ml-auto tabular-nums ${won(side, other) ? "font-bold" : "text-soft"}`}>{side.score}</span>}
     </div>

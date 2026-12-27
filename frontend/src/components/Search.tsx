@@ -74,8 +74,8 @@ export function Search({ big = false, kind, label = "Search for a player or team
           {results.map((r, i) => (
             <li key={r.to} id={`${list}-${i}`} role="option" aria-selected={i === active} onMouseEnter={() => setActive(i)}
               onMouseDown={(e) => { e.preventDefault(); go(r) }}
-              className={`flex cursor-pointer items-center justify-between gap-3 px-3 py-2 ${i === active ? "bg-raised" : ""}`}>
-              <span className="truncate font-semibold">{r.name}</span>
+              className={`group flex cursor-pointer items-center justify-between gap-3 px-3 py-2 ${i === active ? "bg-raised" : ""}`}>
+              <span className="truncate font-semibold group-hover:underline">{r.name}</span>
               <span className="flex shrink-0 gap-2 text-soft">{r.position}<TeamMark team={r.team} className="text-ink" /></span>
             </li>
           ))}

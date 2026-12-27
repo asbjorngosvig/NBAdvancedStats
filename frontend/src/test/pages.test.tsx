@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { expect, it } from "vitest"
-import { fake, address, open, cells } from "./site"
+import { fake, address, open, cells, today } from "./site"
 
 it("shows the best in several parts of the game on the front page, and the standings", async () => {
   open("/")
@@ -14,9 +14,9 @@ it("shows the best in several parts of the game on the front page, and the stand
   expect(links).toEqual(["view=overview&sort=RATING", "view=overview&sort=OFFENSE_RATING", "view=overview&sort=DEFENSE_RATING", "view=overview&sort=PTS", "view=overview&sort=AST", "view=overview&sort=REB"])
   const best = (name: string) => within(screen.getByRole("heading", { name: new RegExp(name) }).closest("section")!).getAllByRole("listitem").map((l) => l.textContent)
   expect(["^Rating", "Offensive rating", "Defensive rating"].map(best)).toEqual([["T1Ann ČapekS92"], ["T1Ann ČapekS95"], ["T1Ann ČapekS84"]]) // the badge is for both combined
-  expect(await screen.findByRole("link", { name: /1 T1 Team 1 9-6/ })).toBeTruthy()
+  await waitFor(() => expect(screen.getAllByRole("listitem").some((l) => l.textContent === "1T1Team 19-6")).toBe(true))
   await userEvent.click(screen.getByRole("tab", { name: "West" }))
-  expect(screen.getByRole("link", { name: /1 T2 Team 2 9-6/ })).toBeTruthy()
+  expect(screen.getAllByRole("listitem").some((l) => l.textContent === "1T2Team 29-6")).toBeTruthy()
   expect(fake.asked.filter((u) => u.startsWith("/api/players"))).toEqual([expect.stringContaining("qualified=true")]) // one request for all
 })
 
@@ -80,7 +80,7 @@ it("shows a team", async () => {
   open("/teams/1")
   await screen.findByRole("heading", { name: "Team 1" })
   expect(screen.getByText("2nd in the East")).toBeTruthy()
-  expect(await screen.findByText("A. Čapek, B. Berg")).toBeTruthy()
+  expect((await screen.findByRole("link", { name: "B. Berg" })).parentElement!.textContent).toBe("A. Čapek, B. Berg")
   expect(await screen.findByRole("region", { name: "Next games" })).toBeTruthy()
   expect(await screen.findByRole("region", { name: "Players" })).toBeTruthy()
 })
@@ -91,13 +91,13 @@ it("shows the leaders, with a link to the full list", async () => {
   await waitFor(points)
   expect(address).toMatch(/^\/leaders\/players/)
   await userEvent.click(screen.getByRole("button", { name: "Per game" }))
-  await waitFor(() => expect(within(points()).getAllByRole("link")[0].textContent).toContain("Bo Berg30.0"))
-  expect(within(points()).getAllByRole("link")[1].textContent).toContain("2T1Ann Čapek20.0")
+  await waitFor(() => expect(points().textContent).toContain("Bo Berg30.0"))
+  expect(within(points()).getAllByRole("listitem")[0].textContent).toContain("2T1Ann Čapek20.0")
   expect(within(points()).getByRole("link", { name: /Full list/ }).getAttribute("href")).toBe("/players?view=overview&sort=PTS")
   expect(within(screen.getByRole("region", { name: "Blocks" })).getByText("Nobody has played enough yet.")).toBeTruthy()
   expect(fake.asked.filter((u) => u.startsWith("/api/players")).every((u) => u.includes("qualified=true"))).toBe(true)
   await userEvent.click(screen.getByRole("button", { name: "Guards" }))
-  await waitFor(() => expect(within(screen.getByRole("region", { name: "Points" })).getAllByRole("link")[0].textContent).toContain("Ann Čapek"))
+  await waitFor(() => expect(screen.getByRole("region", { name: "Points" }).textContent).toContain("Ann Čapek"))
   expect(address).toContain("position=G")
   expect(within(screen.getByRole("region", { name: "Points" })).getByRole("link", { name: /Full list/ }).getAttribute("href")).toBe("/players?view=overview&sort=PTS&position=G")
 })
@@ -111,9 +111,9 @@ it("keeps the numbers chosen among the leaders in the link to the full list", as
 it("hides players who can't win awards among the leaders, also in the full list", async () => {
   open("/leaders/players")
   const points = () => screen.getByRole("region", { name: "Points" })
-  await waitFor(() => expect(within(points()).getAllByRole("link")[0].textContent).toContain("Bo Berg"))
+  await waitFor(() => expect(points().textContent).toContain("Bo Berg"))
   await userEvent.click(screen.getByLabelText("Award eligible only"))
-  await waitFor(() => expect(within(points()).getAllByRole("link")[0].textContent).toContain("Ann Čapek"))
+  await waitFor(() => expect(points().textContent).toContain("Ann Čapek"))
   expect(address).toBe("/leaders/players?awards=1")
   expect(within(points()).getByRole("link", { name: /Full list/ }).getAttribute("href")).toBe("/players?view=overview&sort=PTS&awards=1")
 })
@@ -206,4 +206,26 @@ it.each([["plus minus", "+/−"], ["box plus minus", "BPM"], ["last 10", "L10"]]
   open("/glossary")
   await userEvent.type(screen.getByLabelText("Find a stat"), text)
   expect(screen.getAllByRole("term").map((t) => t.textContent)).toContain(stat)
+})
+
+/** The links with this text, and where they lead. */
+const leadsTo = async (name: string) => [...new Set((await screen.findAllByRole("link", { name })).map((l) => l.getAttribute("href")))]
+
+it.each([
+  ["/", ["Ann Čapek", "/players/11"], ["Team 2", "/teams/2"]], ["/players", ["Ann Čapek", "/players/11"], ["T1", "/teams/1"]],
+  ["/teams", ["Team 1", "/teams/1"], ["T1", "/teams/1"]], ["/leaders/players", ["Bo Berg", "/players/12"], ["T2", "/teams/2"]],
+  ["/compare/players?ids=11", ["Ann Čapek", "/players/11"], ["T1", "/teams/1"]], ["/compare/teams?ids=1,2", ["Team 2", "/teams/2"], ["T2", "/teams/2"]],
+  ["/standings", ["Team 1", "/teams/1"], ["T1", "/teams/1"]], [`/games?day=${today}`, ["Team 1", "/teams/1"], ["T2", "/teams/2"]],
+  ["/players/11", ["T1", "/teams/1"], ["T2", "/teams/2"]], ["/teams/1", ["Ann Čapek", "/players/11"], ["B. Berg", "/players/12"], ["T2", "/teams/2"]],
+] as [string, ...[string, string][]][])("leads from every name on %s to the player or team", async (page, ...links) => {
+  open(page)
+  for (const [name, to] of links) expect(await leadsTo(name)).toEqual([to])
+})
+
+it("shows a team that is not known as plain text", async () => {
+  open("/players/11")
+  const log = within(await screen.findByRole("region", { name: "Game log" }))
+  await log.findAllByRole("link", { name: "T1" })
+  expect(log.getByRole("row", { name: /T1 @ T3/ })).toBeTruthy()
+  expect(screen.queryByRole("link", { name: "T3" })).toBeNull()
 })

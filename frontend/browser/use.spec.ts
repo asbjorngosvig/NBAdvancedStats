@@ -34,7 +34,7 @@ test("the bar shows games with the keyboard, and gives the focus back", async ({
   const day = page.getByRole("region", { name: "Games by day" }).getByRole("button", { name: /, 3 games/ }).nth(2) // near the middle, so the days stay where they are
   await day.focus()
   await page.keyboard.press("Enter")
-  await expect(page.getByRole("group", { name: "Scores" }).getByRole("link")).toHaveCount(4)
+  await expect(page.getByRole("group", { name: "Scores" }).getByRole("link", { name: /Final|:|\d-\d|\d\d/ })).toHaveCount(3)
   await page.keyboard.press("Tab")
   await page.keyboard.press("Escape")
   await expect(day).toBeFocused()
