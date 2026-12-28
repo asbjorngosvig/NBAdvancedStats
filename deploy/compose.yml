@@ -13,7 +13,7 @@ services:
   api:
     <<: *common
     image: ${IMAGE:-thestatsmerchant}-api
-    build: { context: .., dockerfile: deploy/Dockerfile, target: api }
+    build: { context: .., dockerfile: deploy/Dockerfile, target: api, labels: [thestatsmerchant] }
     volumes: ["data:/data"]
     mem_limit: 512m
     healthcheck:
@@ -26,7 +26,7 @@ services:
   web:
     <<: *common
     image: ${IMAGE:-thestatsmerchant}-web
-    build: { context: .., dockerfile: deploy/Dockerfile, target: web }
+    build: { context: .., dockerfile: deploy/Dockerfile, target: web, labels: [thestatsmerchant] }
     depends_on: [api]
     mem_limit: 96m
     networks:
@@ -39,7 +39,7 @@ services:
       start_period: 30s
       start_interval: 2s
 
-  # Not a service that keeps running: update.sh starts it.
+  # Not a service that keeps running. publish.py starts it to put new data in place.
   job:
     <<: *common
     image: ${IMAGE:-thestatsmerchant}-api
@@ -47,7 +47,7 @@ services:
     restart: "no"
     volumes: ["data:/data"]
     mem_limit: 512m
-    command: ["python", "-m", "nbastats.update"]
+    command: ["python", "-m", "nbastats.load"]
 
 networks:
   # Where the shared Caddy finds this website.

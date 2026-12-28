@@ -3,13 +3,16 @@
 Everything it makes has a name of its own and is removed again, so it can run beside the real website."""
 import json
 import os
-import shutil
+import sqlite3
 import subprocess
 import sys
 import tempfile
 import urllib.error
 import urllib.request
+from contextlib import closing
 from pathlib import Path
+
+import publish
 
 HERE = Path(__file__).parent
 NAME = "thestatsmerchant-test"
@@ -71,6 +74,21 @@ def api():
         "con.execute(\"UPDATE dataset_status SET updated_at = '2099-01-01T00:00:00+00:00'\"); con.commit()")
     check("what a job saves shows without a restart",
           "2099" in json.dumps(status()) and "2099" not in json.dumps(before))
+    # The way publish.py sends it, with a database that has one game more.
+    with tempfile.TemporaryDirectory() as folder:
+        copy = Path(folder) / "copy.sqlite"
+        run(*COMPOSE, "cp", "api:/data/nba.sqlite", str(copy), capture_output=True)
+        with closing(sqlite3.connect(copy)) as con:
+            con.execute("""INSERT INTO team_games (SEASON, SEASON_TYPE, GAME_ID, TEAM_ID, WL)
+                           VALUES ('2026-27', 'Regular Season', 'more', 1, 'W')""")
+            con.execute("UPDATE dataset_status SET updated_at = '2098-01-01T00:00:00+00:00'")
+            con.commit()
+        publish.snapshot(copy, Path(folder) / "sent.sqlite")
+        with (Path(folder) / "sent.sqlite").open("rb") as sent:
+            loaded = run(*COMPOSE, *publish.LOAD.split("docker compose ")[1].split(), stdin=sent, check=False)
+    check("data that is sent shows without a restart", loaded.returncode == 0 and "2098" in json.dumps(status()))
+    refused = run(*COMPOSE, "run", "--rm", "-T", "job", input="nonsense", check=False, capture_output=True)
+    check("nonsense is refused and changes nothing", refused.returncode == 1 and "2098" in json.dumps(status()))
     user = run(*COMPOSE, "exec", "-T", "api", "id", "-u", capture_output=True).stdout.strip()
     check("the API is not root", user == "10001")
     run(*COMPOSE, "stop", "api")
@@ -88,33 +106,6 @@ def shared_caddy():
           found.returncode == 0 and "thestatsmerchant-web:8080" in found.stdout)
 
 
-def update_script():
-    """With a pretended docker, so that nothing is downloaded."""
-    if not shutil.which("flock"):
-        print("skip update.sh: needs flock, which this computer does not have")
-        return
-    with tempfile.TemporaryDirectory() as folder:
-        calls = Path(folder) / "calls"
-        fake = Path(folder) / "docker"
-        fake.write_text(f'#!/bin/sh\necho "$*" >> "{calls}"\ncase "$*" in *"$FAIL"*) exit 1;; esac\n')
-        fake.chmod(0o755)
-        lock = str(Path(folder) / "lock")
-
-        def update(*options, fail="nothing", before=()):
-            calls.write_text("")
-            env = {**os.environ, "PATH": f"{folder}:{os.environ['PATH']}", "FAIL": fail, "LOCK": lock}
-            code = subprocess.run([*before, str(HERE / "update.sh"), *options], env=env, capture_output=True).returncode
-            return code, calls.read_text().splitlines()
-
-        code, called = update("--force")
-        check("update.sh downloads with its options, then checks", code == 0 and len(called) == 2
-              and called[0].endswith("nbastats.update --force") and called[1].endswith("nbastats.validate"))
-        code, called = update(fail="nbastats.update")
-        check("a failed download is still checked, and reported", code == 1 and len(called) == 2)
-        check("failed checks are reported", update(fail="nbastats.validate")[0] == 1)
-        check("two updates never run at once", update(before=["flock", lock]) == (0, []))
-
-
 def main() -> int:
     if subprocess.run(["docker", "info"], capture_output=True).returncode:
         print("Docker is not running")
@@ -124,7 +115,6 @@ def main() -> int:
     run("docker", "network", "create", "--internal", NAME, check=False, capture_output=True)
     try:
         shared_caddy()
-        update_script()
         run(*COMPOSE, "build", "--quiet")
         job("import demo; demo.fill(con)")
         run(*COMPOSE, "up", "-d", "--wait", "--wait-timeout", "90")

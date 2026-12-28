@@ -34,7 +34,7 @@ version of the website work. Everything needed to put it online is ready, at htt
 - [x] Website: a blind test, a game of picking the better of two players without their names
 - [x] Website: scores of games being played, up to about ten minutes old
 - [ ] Website: playoffs
-- [x] Automatic updates after games, with cron on the server
+- [ ] Automatic updates after games
 - [x] Deployment with Docker Compose
 
 Later: RAPM, which needs play-by-play data that is not downloaded yet.
@@ -67,7 +67,7 @@ EPM, LEBRON and DARKO belong to their creators and are not included.
 | Calculated stats | pandas | In use |
 | API | FastAPI | In use |
 | Website | React, TypeScript, Vite, TanStack Table, Recharts, Tailwind CSS | In use |
-| Deployment | Docker Compose, Caddy, cron | In use |
+| Deployment | Docker Compose, Caddy | In use |
 
 ## Getting started
 
@@ -372,31 +372,34 @@ Two containers run on the server: `api`, and `web` with the finished website, wh
 In front is a Caddy that all websites on the server share. It gets the HTTPS certificates, and reaches `web` through the Docker network
 `web`, or the one in `SHARED_NETWORK`. The database is in the volume `thestatsmerchant-data`. The API may use 512 MB of memory and the website 96 MB.
 
+NBA.com does not answer the server, probably because of where it is. So your own computer downloads the data, and sends the finished database to the
+server, where visitors see it at once. For the same reason the scores of games being played are missing online.
+
 The first time, on a server with Docker, that Caddy, and the domain pointing at it:
 
 ```sh
 git clone https://github.com/asbjorngosvig/TheStatsMerchant.git ~/thestatsmerchant
 cd ~/thestatsmerchant/deploy
 docker compose build
-docker compose run --rm job                              # the current season
-docker compose run --rm job python -m nbastats.history   # earlier seasons
-docker compose up -d --wait
 ```
 
-Instead of downloading everything again, a database can be copied into the volume while nothing runs. Make the copy with
-`sqlite3.Connection.backup` in Python, not by copying the file while a job uses it, and let user 10001 own it.
+Then send the data from your own computer, which must be able to log in with an SSH key. Write the server in `deploy/.env`, which is not in git, as
+`DEPLOY_HOST=user@server`:
 
-Then copy `deploy/site.caddy` to where the shared Caddy reads its sites, and reload it. It expects shared settings there called `common`.
-Last, add the lines of `deploy/crontab` with `crontab -e`, and make the folder `~/logs`.
+```powershell
+backend\.venv\Scripts\python deploy\publish.py
+```
+
+It downloads what is new, checks it and sends it. Data with errors is not sent, and the server refuses a damaged database or one with fewer games
+than it has. `--no-download` only sends what is there, and other options, such as `--force`, go to the download job.
+
+Last, on the server, start it with `docker compose up -d --wait`. Copy `deploy/site.caddy` to where the shared Caddy reads its sites, and
+reload that. It expects shared settings there called `common`.
 
 | Command on the server, in `~/thestatsmerchant` | Effect |
 |---|---|
 | `deploy/deploy.sh` | Puts the newest `main` online. If the build fails, the running version stays |
-| `deploy/update.sh` | Downloads new data now and checks it, with the options of the download job. Never two at once |
-| `tail ~/logs/thestatsmerchant.log` | What the updates did |
 | `cd deploy && docker compose logs api` | Messages of the API |
-
-cron updates the data at 01:30, 04:30, 05:45, 07:45, 18:30 and 23:30 Danish time, and once with `--force` at 13:00.
 
 ## Testing
 
@@ -449,6 +452,7 @@ failed, incomplete or outdated datasets. It exits with code 1 if the data has er
 | `backend/nbastats/rating.py` | The ratings of players and teams |
 | `backend/nbastats/awards.py` | Who can still win season awards |
 | `backend/nbastats/validate.py` | Data checks |
+| `backend/nbastats/load.py` | Puts a database that was sent to the server in place |
 | `backend/check.py` | Runs all code checks, also for the website |
 | `backend/tests/` | Tests |
 | `frontend/src/lib/stats.ts` | The categories and columns of the stats tables |
@@ -463,7 +467,7 @@ failed, incomplete or outdated datasets. It exits with code 1 if the data has er
 | `frontend/src/components/`, `frontend/src/pages/` | The parts of the site and its pages |
 | `frontend/src/test/` | Website tests. `groups.json` lists the stats the API really offers, and where low is good |
 | `frontend/browser/` | Tests of the finished website in Chrome, with the made-up league in `backend/tests/demo.py` |
-| `deploy/` | Everything for the server, see [Deployment](#deployment). `test.py` starts it with the made-up league and checks it |
+| `deploy/` | Everything for the server, see [Deployment](#deployment). `publish.py` sends the data to it. `test.py` starts it with the made-up league and checks it |
 | `data/` | The database, not in git |
 | `.github/`, `.githooks/` | Automatic checks on GitHub, quick ones before pushes, and suggested package updates |
 | `.claude/launch.json` | Lets the Claude app start the API and the website |
