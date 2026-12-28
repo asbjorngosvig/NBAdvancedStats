@@ -112,6 +112,29 @@ test("the score of a game being played fits and is readable", async ({ page }) =
   }
 })
 
+test("a direct profile keeps its first stats until the interactive page is ready", async ({ page }) => {
+  const pending = Promise.withResolvers<void>()
+  await page.route("**/players/101", async route => {
+    if (!route.request().isNavigationRequest()) {
+      await pending.promise
+      await route.continue()
+      return
+    }
+    const response = await route.fetch()
+    const body = (await response.text()).replace('<div id="root"></div>',
+      '<div id="root"><div id="profile-summary"><h1>Initial name</h1><table><tbody><tr><td>25.5</td></tr></tbody></table></div></div>')
+    await route.fulfill({ response, body })
+  })
+  try {
+    const request = page.waitForRequest("**/api/players/101")
+    await page.goto("/players/101")
+    await request
+    await expect(page.getByRole("status").getByRole("cell", { name: "25.5" })).toBeVisible()
+  } finally { pending.resolve() }
+  await expect(page.locator("#profile-summary")).toHaveCount(0)
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
+})
+
 test("loading a profile keeps the footer below the screen", async ({ page }) => {
   const pending = Promise.withResolvers<void>()
   await page.route("**/api/players/101", async route => {

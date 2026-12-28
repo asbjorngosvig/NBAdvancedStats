@@ -43,9 +43,9 @@ def document(kind: str, ident: int, name: str, season: str, stats: dict, history
     table = (f'<div class="overflow-x-auto"><table class="tabular-nums"><caption>NBA regular season</caption>'
              f'<thead><tr><th scope="col">Season</th>{headings}</tr></thead><tbody>{"".join(rows)}</tbody>'
              '</table></div>') if rows else ""
-    content = (f'<main class="wrap py-5"><h1>{label}</h1>{table}'
+    content = (f'<main class="wrap py-5"><div id="profile-summary"><h1>{label}</h1>{table}'
                f'<nav class="flex gap-4"><a href="/{kind}">{kind.title()}</a>'
-               f'<a href="/leaders/{kind}">Leaders</a><a href="/glossary">What the stats mean</a></nav></main>')
+               f'<a href="/leaders/{kind}">Leaders</a><a href="/glossary">What the stats mean</a></nav></div></main>')
     shell = SHELL.read_text(encoding="utf-8")
     return shell.replace("<title>TheStatsMerchant</title>", tags).replace(
         '<div id="root"></div>', f'<div id="root">{content}</div>')
