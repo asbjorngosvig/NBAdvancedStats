@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { around, dayTicks, inside, mean, nameOf, placeLabels, show, single, textWidth, ticks, tickTexts, wrap, type Box, type CareerPoint, type LogPoint, type LogStat } from "../lib/diagram"
+import { around, dayTicks, fitNames, inside, mean, nameOf, placeLabels, show, single, textWidth, ticks, tickTexts, wrap, type Box, type CareerPoint, type LogPoint, type LogStat } from "../lib/diagram"
 import { localDay, showDay, visitorDay } from "../lib/dates"
 import { format, unit, type Format } from "../lib/format"
 import { formatOf, type Column, type Mode } from "../lib/stats"
@@ -9,8 +9,8 @@ import { hasLogo } from "../lib/teams"
 // The image is made without the style sheets of the page. So everything is in attributes, and colours are the site's variables.
 
 /** Something to point at, with what to say about it. `also` is a second place for it, and `area` a part that belongs to it.
- *  `id` is the player or team, and `game` the game it is about. */
-export type Spot = { x: number; y: number; name: string; text: string[]; also?: { x: number; y: number }; area?: Box; id?: number; game?: string }
+ *  `id` is the player or team, and `game` the game it is about. With `row` the whole area is marked. */
+export type Spot = { x: number; y: number; name: string; text: string[]; also?: { x: number; y: number }; area?: Box; id?: number; game?: string; row?: boolean }
 export type Drawn = { height: number; body: ReactNode; spots: Spot[] }
 export type Draw = (width: number) => Drawn
 
@@ -289,11 +289,69 @@ export function careers({ lines, column, mode, title, unfinished }: { lines: Car
   }
 }
 
-export type Picture = { title: string; subtitle: string; notes: string[]; draw: Draw }
+export type DuelSide = { name: string; team: string }
+export type DuelRow = { column: Column; values: (number | null)[]; percentiles: (number | null)[]; ahead: 0 | 1 | null }
+/** Two players facing each other, with the name of each stat between their numbers. The one who is ahead has the colour and a
+ *  box around the number. The bars of a stat start at zero, and the longest is as long as there is room. Below zero there is
+ *  none. On a phone they are below the numbers, where they can be longer. */
+export function duel({ sides, rows, mode }: { sides: DuelSide[]; rows: DuelRow[]; mode: Mode }): Draw {
+  return (width) => {
+    const tight = small(width), cx = width / 2, size = tight ? 16 : 18, step = tight ? 56 : 44, thick = tight ? 10 : 18
+    const head = fitNames(sides.map((s) => s.name), cx - 12, tight ? [18, 16, 15, 14] : [26, 23, 20]), line = Math.round(head.size * 1.2)
+    const under = line * Math.max(...head.lines.map((l) => l.length)) + 6, judged = rows.some((r) => r.ahead !== null), top = under + (judged ? 50 : 26) + 12
+    const texts = rows.map((r) => r.values.map((v) => show(v, r.column, mode))), wide = (text: string) => textWidth(text, size) + 12, room = Math.max(...texts.flat().map(wide)) + 2
+    const half = tight ? cx - room : 100, from = tight ? 2 : half + room + 12, long = cx - from // of the names, and where the bars start
+    return {
+      height: top + rows.length * step,
+      spots: rows.map((r, i) => ({ x: cx, y: top + (i + 0.5) * step, row: true, area: { x: 0, y: top + i * step, w: width, h: step }, name: nameOf(r.column, mode),
+        text: sides.map((s, n) => `${s.name}: ${texts[i][n]}${r.percentiles[n] === null ? "" : `, better than ${Math.floor(r.percentiles[n])}%`}`) })),
+      body: <>
+        {sides.map((s, n) => {
+          const edge = n ? width : 0, anchor = n ? "end" : "start", logo = hasLogo(s.team)
+          return (
+            <g key={n}>
+              {head.lines[n].map((t, i) => <Text key={i} x={edge} y={head.size * 0.85 + i * line} size={head.size} weight={800} fill={INK} anchor={anchor}>{t}</Text>)}
+              {logo && <image href={`/logos/${s.team}.svg`} x={n ? width - 22 : 0} y={under} width={22} height={22} />}
+              <Text x={edge + (logo ? (n ? -28 : 28) : 0)} y={under + 16} size={14} weight={650} anchor={anchor}>{s.team}</Text>
+              {judged && <Text x={edge} y={under + 42} size={14} weight={650} fill={INK} anchor={anchor}>{`Ahead in ${rows.filter((r) => r.ahead === n).length} of ${rows.length}`}</Text>}
+            </g>
+          )
+        })}
+        {rows.map((r, i) => {
+          const start = top + i * step, y = start + (tight ? 22 : step / 2), bar = tight ? start + 45 : y, most = Math.max(...r.values.map((v) => v ?? 0))
+          const full = nameOf(r.column, "total"), low = r.column.low ? " (low is good)" : "", place = 2 * half - 8
+          const label = tight ? [[full + low, r.column.label + low].find((t) => textWidth(t, 13) <= place) ?? r.column.label] : wrap(full, 14, place)
+          const first = y + 5 - (label.length - (low && !tight ? 0 : 1)) * 7.5
+          return (
+            <g key={r.column.stat}>
+              <line x1={0} x2={width} y1={start} y2={start} stroke={LINE} />
+              {label.map((t, n) => <Text key={n} x={cx} y={first + n * 15} size={tight ? 13 : 14} anchor="middle" weight={650} fill={INK}>{t}</Text>)}
+              {low && !tight && <Text x={cx} y={first + label.length * 15 - 1} anchor="middle">low is good</Text>}
+              {r.values.map((v, n) => {
+                const way = n ? 1 : -1, ahead = r.ahead === n, w = v !== null && v > 0 ? Math.max(2, (v / most) * long) : 0, box = wide(texts[i][n])
+                const outside = tight && !ahead, at = tight ? (n ? width - (ahead ? box / 2 : 0) : ahead ? box / 2 : 0) : cx + way * (half + room / 2)
+                return (
+                  <g key={n}>
+                    {w > 0 && <rect x={cx + way * from - (n ? 0 : w)} y={bar - thick / 2} width={w} height={thick} rx={Math.min(4, w / 2)} fill={ahead ? ACCENT : "var(--bar)"} />}
+                    {ahead && <rect x={at - box / 2} y={y - 14} width={box} height={28} rx={6} fill={ACCENT} />}
+                    <Text x={at} y={y + size * 0.36} size={size} anchor={outside ? (n ? "end" : "start") : "middle"} weight={ahead ? 800 : 550} fill={ahead ? "var(--on-accent)" : INK}>{texts[i][n]}</Text>
+                  </g>
+                )
+              })}
+            </g>
+          )
+        })}
+      </>,
+    }
+  }
+}
+
+/** With `named` the drawing has the names that the title would say, so the title is not in the image. */
+export type Picture = { title: string; subtitle: string; notes: string[]; draw: Draw; named?: boolean }
 export const FONT = '"Figtree Variable", system-ui, sans-serif'
 /** The whole image for the download: the title, the season and what it is about, the diagram, and where it comes from. */
-export function PictureSvg({ picture: { title, subtitle, notes, draw }, width, scale, colors }: { picture: Picture; width: number; scale: number; colors: Record<string, string> }) {
-  const pad = 28, room = width - 2 * pad, titles = wrap(title, 24, room), under = subtitle ? wrap(subtitle, 14, room) : [], small = notes.flatMap((n) => wrap(n, 12, room))
+export function PictureSvg({ picture: { title, subtitle, notes, draw, named }, width, scale, colors }: { picture: Picture; width: number; scale: number; colors: Record<string, string> }) {
+  const pad = 28, room = width - 2 * pad, titles = named ? [] : wrap(title, 24, room), under = subtitle ? wrap(subtitle, 14, room) : [], small = notes.flatMap((n) => wrap(n, 12, room))
   const top = pad + titles.length * 29 + under.length * 19 + 16, { height: tall, body } = draw(room), after = top + tall + 16
   const height = Math.round(after + small.length * 16 + 34)
   return (

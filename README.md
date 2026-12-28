@@ -30,6 +30,7 @@ see [Deployment](#deployment).
 - [x] Website: the record each team would be expected to have from its points
 - [x] Website: diagrams of players and teams, which can be downloaded as images
 - [x] Website: careers of players beside each other in a diagram
+- [x] Website: a graphic that compares two players, which can be downloaded and shared
 - [x] Website: my team, with its games first
 - [x] Website: a blind test, a game of picking the better of two players without their names
 - [x] Website: press a stat to see what it means, and what the number is worth
@@ -276,8 +277,8 @@ to the API and answer every other unknown address with `index.html`.
 | `/players`, `/teams` | Tables divided into categories, with tiers from S+ to F. The address holds the category, sorting and filters, so a view can be shared. The back button goes to the category before, as with the tabs of leaders and diagrams. Players can be filtered by position, conference, team and age |
 | `/players/{id}`, `/teams/{id}` | This season and the career of a player, with a table of all seasons where each leads to its page. Percentiles, games, shot zones, play types, on/off, for players season highs, and for teams lineups, players, injuries and depth |
 | `/leaders/players`, `/leaders/teams` | The five best in twelve stats, and in every stat of a category |
-| `/compare/players?ids=1,2`, `/compare/teams?ids=1,2` | Up to four side by side, two of them with the stats between them, and with the best number in each row marked. The names stay at the top, and on phones the cards are small so that the numbers start on the first screen. Players with too few minutes also get bars |
-| `/diagrams` | Make a diagram of players or teams: scatter plot, bars, radar, the trend of a stat through the season, or careers side by side. The address holds everything that is chosen |
+| `/compare/players?ids=1,2`, `/compare/teams?ids=1,2` | Up to four side by side, two of them with the stats between them, and with the best number in each row marked. The names stay at the top, and on phones the cards are small so that the numbers start on the first screen. Players with too few minutes also get bars. Two players have a link to a graphic of them |
+| `/diagrams` | Make a diagram of players or teams: scatter plot, bars, radar, the trend of a stat through the season, careers side by side, or two players against each other. The address holds everything that is chosen |
 | `/blind-test` | Two players without their names. Pick the better one, and see who they are and which one our rating prefers |
 | `/glossary` | Every stat in plain words |
 | `/ratings` | How the ratings and the tiers work |
@@ -334,6 +335,7 @@ game keeps it open with links, and the address can be shared with a button.
 | Type | Shows |
 |---|---|
 | Scatter plot | Two stats for the whole league with the averages. Teams are their logos, and up to ten players or teams are pointed out |
+| Two players | Two players facing each other in eight stats: all-round, scoring, defense or impact. The one who is ahead has the colour and a box around the number. Only players |
 | Bars | One stat, for the 5 to 30 highest or lowest, with the chosen ones pointed out. Those further down come after them with their place. Or only the chosen ones, up to 20 |
 | Radar | The percentiles of up to three in 3 to 10 stats. Those with too few minutes are placed where their numbers would be among the ranked |
 | Trend | One stat in every game, for up to three, with the average of the last 5, 10 or 20 games. Percentages are made shots through attempts in all of those games. Only for this season |
@@ -344,10 +346,14 @@ in all of the first year begins the year after. A season that is missed later is
 A traded player has one number for the whole season. The dashed end is the season that is not over yet. Our seasons begin with 2003-04, so players who came to the league before
 that, or whose first year is not known, get no line, and the page says so.
 
-Where a low number is good, the scatter plot turns the axis around, and the radar has it further out. The scatter plot
+The bars of two players start at zero, and the longer one of a stat is always as long as there is room. A number below zero has no bar. Nobody is ahead
+when the shown numbers are equal, when one is missing, or when only one of the two has enough minutes or shots to be ranked. The same goes for
+the best number on the comparison page. All of the stats are calculated, so every season and the last ten games have them.
+
+Where a low number is good, the scatter plot turns the axis around, the radar has it further out, and the graphic of two players says so. The scatter plot
 and the lists of the highest and lowest leave out players with too few minutes to be ranked, but the scatter plot can show everyone.
 
-"Download image" gives a PNG that is 1600 pixels wide, in the light or dark colours of the page, with the title, the season and the name of the site. It is
+"Download image" gives a PNG that is 1600 pixels wide, in the light or dark colours of the page, with the title or the names of the two players, the season and the name of the site. It is
 made in the browser. `Diagrams.tsx` draws both the page and the image, and `picture.tsx` makes the PNG.
 
 #### Logos of teams
