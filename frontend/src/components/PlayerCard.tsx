@@ -1,10 +1,11 @@
 import type { ReactNode } from "react"
 import { useApi, type Player, type Table } from "../lib/api"
 import { format, ordinal } from "../lib/format"
+import { useNarrow } from "../lib/narrow"
 import { usePeriod } from "../lib/period"
 import { RATING } from "../lib/tiers"
 import { NameLink, TeamNames } from "./Names"
-import { ProfileCard, type Photo } from "./ProfileCard"
+import { FactsPanel, ProfileCard, type Photo } from "./ProfileCard"
 import PHOTOS from "../lib/photos.json"
 import { TeamMark } from "./TeamMark"
 import { OverallRating, RatingParts } from "./Tier"
@@ -25,9 +26,14 @@ export function facts(p: Player): [name: string, value: string][] {
   return all.filter((f): f is [string, string] => !!f[1])
 }
 
-/** The top of a player's page: who it is, how good, and the facts. */
+const compare = (player: Player) => `/compare/players?ids=${player.id}`
+
+/** The facts on a phone, where they come after the numbers. */
+export const PlayerFacts = ({ player }: { player: Player }) => useNarrow() && <FactsPanel facts={facts(player)} compare={compare(player)} />
+
+/** The top of a player's page: who it is, how good, and on wider screens the facts. */
 export function PlayerCard({ player }: { player: Player }) {
-  const period = usePeriod()
+  const period = usePeriod(), narrow = useNarrow()
   const { data: teams } = useApi<Table>(period.path("/teams?columns=W"))
   const team = teams?.rows.find((t) => t.id === player.team_id)?.name
   const [first, ...rest] = player.name.split(" "), last = rest.join(" ")
@@ -41,7 +47,7 @@ export function PlayerCard({ player }: { player: Player }) {
   return (
     <ProfileCard photo={credit && { ...credit, src: `/photos/${player.id}.webp` }} team={player.team} mark={player.number ?? ""} behind={player.team ?? ""} name={last ? [first, last] : ["", first]} about={about}
       note={earlier.length > 0 && <>Also played for <TeamNames teams={earlier} /> {period.last10 ? "in these games" : period.earlier ? `in ${player.season}` : "this season"}</>}
-      compare={`/compare/players?ids=${player.id}`} facts={facts(player)}
+      compare={narrow ? undefined : compare(player)} facts={narrow ? [] : facts(player)}
       rating={<><OverallRating stat={player.stats[RATING]} /><RatingParts offense={player.stats.OFFENSE_RATING} defense={player.stats.DEFENSE_RATING} /></>} />
   )
 }

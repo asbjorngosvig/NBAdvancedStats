@@ -2,7 +2,7 @@ import { useParams } from "react-router"
 import GameChart from "../components/GameChart"
 import { Failed, Loading, PanelFailed, usePageTitle } from "../components/Page"
 import { PeriodBar } from "../components/PeriodChoice"
-import { PlayerCard } from "../components/PlayerCard"
+import { PlayerCard, PlayerFacts } from "../components/PlayerCard"
 import { played, PlayerBars, ProfilePanel } from "../components/Profile"
 import { GameLog, OnOff, PlayTypes, ShotZones, useHasShots, type GameRow } from "../components/Sections"
 import { NameLink } from "../components/Names"
@@ -42,7 +42,7 @@ export default function PlayerPage() {
         <PlayerCard player={player} />
         {!has && <NotPlayed player={player} when={period.earlier ? `did not play in ${player.season}` : "has not played this season"} />}
         {parts.length > 1 && <SectionBar key={player.id} names={parts} />}
-        <RecentGames rows={games.data?.rows}><div><PlayerBars player={player} /></div></RecentGames>
+        <RecentGames rows={games.data?.rows}><div><PlayerBars player={player} /><PlayerFacts player={player} /></div></RecentGames>
         {!period.earlier && player.team_id && <NextGame team={player.team_id} />}
         {has && <Section id="stats"><ProfilePanel kind="players" stats={player.stats} note={player.qualified ? undefined : "Too few minutes to be ranked"} /></Section>}
         <Section id="games">

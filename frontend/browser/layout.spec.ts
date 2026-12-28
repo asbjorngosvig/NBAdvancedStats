@@ -176,6 +176,17 @@ test("the games in a game log are not covered by the next column on a phone", as
   }
 })
 
+test("the numbers of a player are on the first screen of a phone, before the details", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 })
+  await ready(page, "/players/101")
+  const numbers = (await page.getByRole("region", { name: "2026-27", exact: true }).boundingBox())!, details = page.getByRole("region", { name: "Details" })
+  for (const name of ["PTS", "AST", "REB"]) await expect(page.getByRole("region", { name: "2026-27", exact: true }).locator("dl > div", { hasText: name })).toBeInViewport({ ratio: 1 })
+  expect((await details.boundingBox())!.y).toBeGreaterThan(numbers.y + numbers.height)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await expect(details).toHaveCount(0)
+  await expect(page.locator("header dl").filter({ hasText: "Draft" })).toBeVisible()
+})
+
 test("the button to compare covers no facts on a phone", async ({ page }) => {
   await page.route("**/api/players/101?*", async (route) => { // no age, as in earlier seasons, and a long school
     const response = await route.fetch(), body = await response.json()
@@ -184,7 +195,9 @@ test("the button to compare covers no facts on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 })
   await ready(page, "/players/101?season=2024-25")
   const button = (await page.getByRole("link", { name: "Compare" }).last().boundingBox())!
-  const covered = await page.locator("header dl dd").evaluateAll((all, b) => all.filter((e) => {
+  const facts = page.getByRole("region", { name: "Details" }).locator("dd")
+  await expect(facts).not.toHaveCount(0)
+  const covered = await facts.evaluateAll((all, b) => all.filter((e) => {
     const text = document.createRange()
     text.selectNodeContents(e)
     return [...text.getClientRects()].some((r) => r.right > b.x && r.left < b.x + b.width && r.bottom > b.y && r.top < b.y + b.height)

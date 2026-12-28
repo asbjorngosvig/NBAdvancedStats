@@ -261,7 +261,7 @@ to the API and answer every other unknown address with `index.html`.
 
 The tables, leaders, comparison, diagrams and the pages of players and teams have a choice of season: this one, the last ten games, or an
 earlier one. The address holds it as `season=2015-16` or `season=last-10`, and links between these pages keep it. Stats that
-don't exist for the choice are left out, and so are the filters for conference and age in earlier seasons. The page of a player offers the seasons in which that player played.
+don't exist for the choice are left out, and so are the filters for conference and age in earlier seasons. The page of a player offers the seasons in which that player played. On a phone it has the size, age, school and draft after the numbers.
 
 The badge next to a player or team comes from their overall rating: S+ from 97, S from 90, A from 70,
 B from 50, C from 40, D from 30 and F below, so that S is rare and S+ very rare. There is no fixed number of

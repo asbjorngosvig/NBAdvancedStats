@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { expect, it } from "vitest"
+import { expect, it, vi } from "vitest"
 import { seasonHighs } from "../components/SeasonHighs"
 import type { GameRow } from "../components/Sections"
 import { address, fake, open } from "./site"
@@ -96,4 +96,15 @@ it("has no bar when there is only one part to go to", async () => {
   await userEvent.click(screen.getByRole("link", { name: "See 2025-26" }))
   await screen.findByRole("region", { name: "2025-26" })
   expect(screen.queryByRole("navigation", { name: "On this page" })).toBeNull() // one season, with only its stats
+})
+
+it("has the details and the button to compare once, after the numbers on a phone", async () => {
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("639px"), addEventListener() {}, removeEventListener() {} }))
+  open("/players/11")
+  const details = await screen.findByRole("region", { name: "Details" }), numbers = screen.getByRole("region", { name: "2026-27" })
+  expect(numbers.compareDocumentPosition(details)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  expect(details.textContent).toContain("Denmark")
+  expect(screen.getAllByText("Denmark")).toHaveLength(1)
+  expect(within(details).getByRole("link", { name: "Compare" }).getAttribute("href")).toBe("/compare/players?ids=11")
+  expect(within(screen.getByRole("main")).getAllByRole("link", { name: "Compare" })).toHaveLength(1)
 })
