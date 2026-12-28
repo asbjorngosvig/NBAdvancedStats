@@ -6,9 +6,10 @@ a few games. Making more or fewer threes than usual is partly chance, so a part 
 team that also played the day before is a little weaker. How far results are from what is expected follows a normal
 curve.
 
-The numbers below were chosen on the 4,155 games of 2023-24 to December 2026. In every one of the four seasons the
-chances became more accurate than without threes and tired teams, though the favorite won as often as before: 67%.
-Counting blowouts for less helped in some seasons only. Injuries are not counted.
+The numbers below were chosen on the 4,155 games of 2023-24 to December 2026, so the gain may be smaller in new games.
+Together the changes made the chances more accurate in all four seasons. Alone, threes made no difference in 2023-24.
+The favorite won as often as before, 67%. Counting blowouts for less helped in some seasons only. Injuries are not
+counted.
 """
 import math
 from datetime import date, timedelta
