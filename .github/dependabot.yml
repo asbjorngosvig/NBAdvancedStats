@@ -12,6 +12,13 @@ updates:
     ignore:
       - dependency-name: jsdom # newer ones need a newer Node than 22.14
         update-types: ["version-update:semver-major"]
+  - package-ecosystem: docker
+    directory: /deploy
+    schedule: { interval: monthly }
+    groups: { images: { patterns: ["*"] } }
+    ignore:
+      - dependency-name: node # the version used in development
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }

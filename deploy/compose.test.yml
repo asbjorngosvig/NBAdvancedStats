@@ -1,0 +1,12 @@
+# Added by test.py: a port to test through, and the made-up league instead of real data.
+services:
+  web:
+    ports: ["127.0.0.1:${TEST_PORT:-8097}:8080"]
+    networks: { published: }
+  job:
+    volumes:
+      - ../backend/tests:/repo/backend/tests:ro
+      - ../frontend/src/test:/repo/frontend/src/test:ro
+
+networks:
+  published:

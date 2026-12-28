@@ -6,7 +6,7 @@ A free, non-commercial website for NBA team and player stats, from box scores to
 metrics, updated after games.
 
 **Status:** in development. The data download, the calculated stats, the API and a first
-version of the website work. It is not online yet.
+version of the website work. Everything needed to put it online is ready, at https://thestatsmerchant.com.
 
 > Unofficial project, not affiliated with or endorsed by the NBA. Statistics come from
 > [NBA.com](https://www.nba.com/stats).
@@ -34,8 +34,8 @@ version of the website work. It is not online yet.
 - [x] Website: a blind test, a game of picking the better of two players without their names
 - [x] Website: scores of games being played, up to about ten minutes old
 - [ ] Website: playoffs
-- [ ] Automatic updates after games
-- [ ] Deployment
+- [x] Automatic updates after games, with cron on the server
+- [x] Deployment with Docker Compose
 
 Later: RAPM, which needs play-by-play data that is not downloaded yet.
 
@@ -67,7 +67,7 @@ EPM, LEBRON and DARKO belong to their creators and are not included.
 | Calculated stats | pandas | In use |
 | API | FastAPI | In use |
 | Website | React, TypeScript, Vite, TanStack Table, Recharts, Tailwind CSS | In use |
-| Deployment | Docker Compose, cron | Planned |
+| Deployment | Docker Compose, Caddy, cron | In use |
 
 ## Getting started
 
@@ -366,16 +366,48 @@ a day back or forward, and the day opens a calendar. All days and times are in t
 American days, so the website asks for a day more at both ends and sorts the games into days itself. The best games on the front page
 are from the latest of these days.
 
+## Deployment
+
+Two containers run on the server: `api`, and `web` with the finished website, which sends `/api` to the first. Neither has a port of its own.
+In front is a Caddy that all websites on the server share. It gets the HTTPS certificates, and reaches `web` through the Docker network
+`web`, or the one in `SHARED_NETWORK`. The database is in the volume `thestatsmerchant-data`. The API may use 512 MB of memory and the website 96 MB.
+
+The first time, on a server with Docker, that Caddy, and the domain pointing at it:
+
+```sh
+git clone https://github.com/asbjorngosvig/NBAdvancedStats.git ~/thestatsmerchant
+cd ~/thestatsmerchant/deploy
+docker compose build
+docker compose run --rm job                              # the current season
+docker compose run --rm job python -m nbastats.history   # earlier seasons
+docker compose up -d --wait
+```
+
+Instead of downloading everything again, a database can be copied into the volume while nothing runs. Make the copy with
+`sqlite3.Connection.backup` in Python, not by copying the file while a job uses it, and let user 10001 own it.
+
+Then copy `deploy/site.caddy` to where the shared Caddy reads its sites, and reload it. It expects shared settings there called `common`.
+Last, add the lines of `deploy/crontab` with `crontab -e`, and make the folder `~/logs`.
+
+| Command on the server, in `~/thestatsmerchant` | Effect |
+|---|---|
+| `deploy/deploy.sh` | Puts the newest `main` online. If the build fails, the running version stays |
+| `deploy/update.sh` | Downloads new data now and checks it, with the options of the download job. Never two at once |
+| `tail ~/logs/thestatsmerchant.log` | What the updates did |
+| `cd deploy && docker compose logs api` | Messages of the API |
+
+cron updates the data at 01:30, 04:30, 05:45, 07:45, 18:30 and 23:30 Danish time, and once with `--force` at 13:00.
+
 ## Testing
 
 Run everything a change must pass (lint, tests and at least 90% coverage for the backend; lint,
-types, tests, coverage and build for the website; and the browser tests):
+types, tests, coverage and build for the website; the browser tests; and the containers for the server, which need Docker):
 
 ```powershell
 .venv\Scripts\python check.py
 ```
 
-`check.py backend`, `check.py website` and `check.py browser` run one part. All of it runs on
+`check.py backend`, `check.py website`, `check.py browser` and `check.py containers` run one part. All of it runs on
 GitHub for every branch. `check.py quick` runs before every push: the style of all code, and the types, tests and build of the website. Tests use fake data and cannot reach the network.
 
 The browser tests open the finished website in the Chrome that is installed, with a made-up league
@@ -431,6 +463,7 @@ failed, incomplete or outdated datasets. It exits with code 1 if the data has er
 | `frontend/src/components/`, `frontend/src/pages/` | The parts of the site and its pages |
 | `frontend/src/test/` | Website tests. `groups.json` lists the stats the API really offers, and where low is good |
 | `frontend/browser/` | Tests of the finished website in Chrome, with the made-up league in `backend/tests/demo.py` |
+| `deploy/` | Everything for the server, see [Deployment](#deployment). `test.py` starts it with the made-up league and checks it |
 | `data/` | The database, not in git |
 | `.github/`, `.githooks/` | Automatic checks on GitHub, quick ones before pushes, and suggested package updates |
 | `.claude/launch.json` | Lets the Claude app start the API and the website |

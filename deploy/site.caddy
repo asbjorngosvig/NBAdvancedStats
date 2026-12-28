@@ -1,0 +1,9 @@
+# For the shared Caddy in front of all websites on the server. It gets the certificates by itself.
+thestatsmerchant.com {
+	import common
+	reverse_proxy thestatsmerchant-web:8080
+}
+
+www.thestatsmerchant.com {
+	redir https://thestatsmerchant.com{uri} permanent
+}

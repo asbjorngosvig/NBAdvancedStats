@@ -1,0 +1,45 @@
+# Inside the `web` container: the finished website, and /api from the API. HTTPS, compression and the
+# domain belong to the Caddy in front, which all websites on the server share. See site.caddy.
+{
+	admin off
+	persist_config off
+	auto_https off
+}
+
+:8080 {
+	root * /srv
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		X-Frame-Options SAMEORIGIN
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+
+	# Their names change with their contents.
+	handle /assets/* {
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	@pictures path /logos/* /photos/* /icon.svg
+	handle @pictures {
+		header Cache-Control "public, max-age=86400"
+		file_server
+	}
+
+	# Every other address is a page, which the website itself finds.
+	handle {
+		header Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+
+	handle_errors {
+		header Cache-Control "no-store"
+		respond "{err.status_code} {err.status_text}" {err.status_code}
+	}
+}
