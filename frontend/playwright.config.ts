@@ -2,10 +2,12 @@ import { defineConfig } from "@playwright/test"
 
 // The finished website in a real browser, with a made-up league. Uses the Chrome that is already installed.
 const API = Number(process.env.TEST_API_PORT ?? 8099), SITE = Number(process.env.TEST_SITE_PORT ?? 4174)
+const [part, parts] = (process.env.BROWSER_PART ?? "1/1").split("/").map(Number) // such as 2/4, for GitHub
 export default defineConfig({
   testDir: "browser",
   fullyParallel: true,
   workers: 2,
+  shard: { current: part, total: parts },
   timeout: 60_000, // a busy computer is no mistake in the website
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? [["list"], ["github"], ["html", { open: "never" }]] : "list",
