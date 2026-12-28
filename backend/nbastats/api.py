@@ -34,6 +34,7 @@ from . import (
     periods,
     rating,
     starters,
+    trophies,
     watch,
 )
 from .calc import recent
@@ -915,7 +916,7 @@ def player(season: CurrentSeason, id: Id):
     """A player's details, calculated stats and career. Stats are empty for a player without games.
 
     The career covers the regular seasons until this one. It is empty if earlier seasons are not in the database.
-    `seasons` are those with stats of this player, the latest first.
+    `seasons` are those with stats of this player, the latest first. `trophies` are from the whole career.
     """
     info = next(iter(season.rows("players", "AND PERSON_ID = ?", (id,))), None)
     row = next((r for r in season.table("calc_player") if r["PLAYER_ID"] == id), None)
@@ -939,7 +940,7 @@ def player(season: CurrentSeason, id: Id):
         college=info.get("COLLEGE"), country=info.get("COUNTRY"),
         draft={"year": info.get("DRAFT_YEAR"), "round": info.get("DRAFT_ROUND"), "pick": info.get("DRAFT_NUMBER")},
         qualified=qualifier(season, k)(id), stats=player_stats(season, id) if row else {},
-        career=whole, seasons=seasons)
+        career=whole, seasons=seasons, trophies=trophies.of_player(season.con, id))
 
 
 SEASON_BY_SEASON = ("GP", "MIN_PG", "PTS_PG", "REB_PG", "AST_PG", "FG_PCT", "FG3_PCT", "TS_PCT", "BPM")

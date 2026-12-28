@@ -1,8 +1,10 @@
 import type { ReactNode } from "react"
 import { Link } from "react-router"
+import type { Trophy } from "../lib/api"
 import { usePeriodLink } from "../lib/period"
 import { hasLogo, teamColor } from "../lib/teams"
 import { TeamLogo } from "./TeamMark"
+import { Trophies } from "./Trophies"
 
 /** A photo with a free license, and what the license asks to be shown with it. */
 export type Photo = { src: string; by: string; license: string; license_url: string | null; page: string }
@@ -49,9 +51,9 @@ export const FactsPanel = ({ facts, compare }: { facts: [name: string, value: st
 )
 
 /** The top of the page of a player or a team: who it is, how good, and the facts. The last part of the name is bold. */
-export function ProfileCard({ team, mark, behind, name: [first, last], action, about, note, compare, rating, facts, photo }: {
+export function ProfileCard({ team, mark, behind, name: [first, last], action, about, note, compare, rating, facts, photo, trophies = [] }: {
   team: string | null; mark: string; behind?: string; name: [first: string, last: string]; action?: ReactNode; about: ReactNode[]; note?: ReactNode
-  compare?: string; rating: ReactNode; facts: [name: string, value: string][]; photo?: Photo
+  compare?: string; rating: ReactNode; facts: [name: string, value: string][]; photo?: Photo; trophies?: Trophy[]
 }) {
   return (
     <>
@@ -78,6 +80,7 @@ export function ProfileCard({ team, mark, behind, name: [first, last], action, a
         {facts.length > 0 && <dl className="grid grid-cols-[auto_minmax(0,1fr)] content-center gap-x-4 gap-y-2 border-line text-[14.5px] max-lg:border-t max-lg:py-3.5 max-lg:pr-4 max-md:col-span-full max-md:row-start-3 max-md:px-4 max-md:[&>dd:nth-of-type(-n+2)]:pr-30 lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:my-5 lg:border-l lg:px-5 xl:px-8">
           <Facts facts={facts} />
         </dl>}
+        <Trophies trophies={trophies} />
       </header>
       {photo && <p className="mb-3 px-1 text-right text-[11.5px] text-soft">
         Photo: <a href={photo.page} className="underline hover:text-ink">{photo.by}</a>, {photo.license_url

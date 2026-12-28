@@ -192,6 +192,14 @@ def test_schedule(get, games, monkeypatch, params, expected):
     assert [g["id"] for g in get("/schedule", **params)["rows"]] == [f"g{i}" for i in expected]
 
 
+def test_trophies_of_a_player(get, con):
+    assert get("/players/101")["trophies"] == []  # before they are downloaded
+    db.save_slice(con, "player_awards", ["AWARD", "AWARD_SEASON"], [["NBA Champion", "2022-23"]], "All", "All",
+                  {"PLAYER_ID": 101})
+    assert get("/players/101")["trophies"] == [{"name": "NBA champion", "seasons": ["2022-23"]}]
+    assert get("/players/102")["trophies"] == []
+
+
 def test_schedule_contents(get, games):
     result = get("/schedule", end="2026-12-23")
     game, = result["rows"]

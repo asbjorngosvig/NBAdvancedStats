@@ -41,12 +41,15 @@ export type Careers = {
   season: string; unfinished: string | null
   players: { id: number; name: string; began: string | null; complete: boolean; rows: SeasonRow[] }[]
 }
+/** An honor with the seasons it was won in, the latest first. */
+export type Trophy = { name: string; seasons: string[] }
 export type Player = {
   id: number; name: string; team_id: number | null; team: string | null; teams_this_season: string[]
   position: string | null; age: number | null; number: string | null; height: string | null; weight: string | null
   college: string | null; country: string | null; qualified: boolean; season: string; stats: Stats
   draft: { year: number | null; round: number | null; pick: number | null }
   last_10?: boolean; seasons?: string[] // those with stats of this player, the latest first
+  trophies?: Trophy[] // from the whole career, the most important first
   career?: Career | null // missing when earlier seasons are not in the database
 }
 export type Standing = {
