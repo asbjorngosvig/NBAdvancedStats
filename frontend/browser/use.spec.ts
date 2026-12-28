@@ -179,7 +179,7 @@ test("the filters of the players open and fit on a phone", async ({ page }) => {
   await expect(page).toHaveURL(/\/players$/)
 })
 
-for (const [name, address, width] of [["scatter plot", "/diagrams?of=teams", 1280], ["bars", "/diagrams?type=bars", 360], ["radar", "/diagrams?type=radar", 1280], ["trend", "/diagrams?type=line&of=teams", 360]] as const) {
+for (const [name, address, width] of [["scatter plot", "/diagrams?of=teams", 1280], ["bars", "/diagrams?type=bars", 360], ["radar", "/diagrams?type=radar", 1280], ["trend", "/diagrams?type=line&of=teams", 360], ["careers", "/diagrams?type=career&ids=101,203", 360]] as const) {
   test(`a diagram is downloaded as a large image with everything in it: ${name}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })
     await page.goto(address)

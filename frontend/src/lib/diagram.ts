@@ -1,15 +1,19 @@
 import type { GameRow } from "../components/Sections"
-import type { Kind, Row } from "./api"
+import type { Kind, Row, SeasonRow } from "./api"
 import { format, unit, type Format } from "./format"
 import { FULL_NAMES } from "./names"
 import { CATEGORIES, columnsOf, formatOf, statName, type Column, type Mode } from "./stats"
 
 // The numbers and the geometry of the diagrams, without any drawing.
 
-export type DiagramType = "scatter" | "bars" | "radar" | "line"
-export const TYPES: [DiagramType, string][] = [["scatter", "Scatter plot"], ["bars", "Bars"], ["radar", "Radar"], ["line", "Trend"]]
+export type DiagramType = "scatter" | "bars" | "radar" | "line" | "career"
+export const TYPES: [DiagramType, string][] = [["scatter", "Scatter plot"], ["bars", "Bars"], ["radar", "Radar"], ["line", "Trend"], ["career", "Careers"]]
+/** Only players have a career. */
+export const typesOf = (kind: Kind) => TYPES.filter(([id]) => kind === "players" || id !== "career")
 /** How many players or teams can be picked for each type. */
-export const MOST: Record<DiagramType, number> = { scatter: 10, bars: 20, radar: 3, line: 3 }
+export const MOST: Record<DiagramType, number> = { scatter: 10, bars: 20, radar: 3, line: 3, career: 4 }
+/** James, Durant, Curry and Dončić, the careers that are there before anyone is picked. */
+export const CAREERS = [2544, 201142, 201939, 1629029]
 export const MOST_STATS = 10, LEAST_STATS = 3
 export const COUNTS = ["5", "10", "15", "20", "30"], WINDOWS = ["1", "5", "10", "20"]
 
@@ -103,6 +107,20 @@ export function rolling(games: GameRow[], stat: LogStat, size: number): LogPoint
     return tried > 0 ? known.reduce((sum, g) => sum + g.made!, 0) / tried : null
   }
   return all.map((g, i) => ({ game: g.game, at: g.at, value: average([g]), average: i + 1 < size ? null : average(all.slice(i + 1 - size, i + 1)) }))
+}
+
+/** The seasons since a career began, where the first one with a game is number 1 and `value` is null without a number.
+ *  A season that was missed counts too, so the next one is not `joined` to the one before it. */
+export type CareerPoint = { number: number; season: string; teams: string[]; games: number | null; value: number | null; joined: boolean }
+/** One stat in every season, or with `total` everything until then. The rows come with the first season first. */
+export function careerLine(rows: SeasonRow[], stat: string, total = false): CareerPoint[] {
+  const first = parseInt(rows[0]?.season)
+  let sum = 0
+  const points = rows.map((r): CareerPoint => {
+    const raw = r.stats[stat] ?? null
+    return { number: parseInt(r.season) - first + 1, season: r.season, teams: r.teams, games: r.stats.GP ?? null, value: total ? (sum += raw ?? 0) : raw, joined: false }
+  })
+  return points.map((p, i) => ({ ...p, joined: i > 0 && p.value !== null && points[i - 1].value !== null && (total || p.number === points[i - 1].number + 1) }))
 }
 
 /** Round numbers from `low` to `high`, about `count` of them. */

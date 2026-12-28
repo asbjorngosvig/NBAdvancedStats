@@ -491,6 +491,48 @@ def compare(season: CurrentSeason, kind: KindName, ids: Annotated[str, Query(exa
         for i in wanted])
 
 
+MOST_CAREERS = 10
+
+
+@app.get("/api/careers")
+def careers(season: CurrentSeason, ids: Annotated[str, Query(examples=["2544,1629029"])],
+            columns: Annotated[str, Query(description="Comma separated calculated stats")] = "PTS_PG,GP"):
+    """Every season of up to ten players, the first one first, to compare them at the same point of their careers.
+
+    `began` is the player's first season in the league, or empty when it is not known. `complete` tells whether every
+    season since then is in the database. If not, the first row is not the start of the career. A season without games
+    has no row. `unfinished` is the season that still has games to play. Players without any season are left out.
+    """
+    wanted, chosen = parse_ids(ids), list(dict.fromkeys(columns.split(",")))
+    if len(wanted) > MOST_CAREERS or max(wanted) > MAX_ID:
+        raise HTTPException(422, f"Choose up to {MOST_CAREERS} ids")
+    if not periods.has_table(season.con, "calc_player"):
+        return season.answer(unfinished=None, players=[])
+    if unknown := [c for c in chosen if c not in season.columns("calc_player")]:
+        raise HTTPException(422, f"Unknown stats: {', '.join(unknown)[:200]}")
+    rows = defaultdict(list)
+    for r in season.con.execute(f"""SELECT * FROM calc_player WHERE SEASON_TYPE = ? AND GP > 0
+            AND PLAYER_ID IN ({', '.join('?' * len(wanted))}) ORDER BY SEASON""", (season.season_type, *wanted)):
+        rows[r["PLAYER_ID"]].append(r)
+    stored = {r["season"] for r in seasons(season.con) if r["season_type"] == season.season_type}
+
+    def of(id):
+        first = career.first_year(season.con, season.season, id)
+        return {"id": id, "name": rows[id][-1]["PLAYER_NAME"], "began": career.season_name(first) if first else None,
+                "complete": bool(first) and set(career.seasons_between(first, season.season)) <= stored,
+                "rows": [{"season": r["SEASON"], "teams": r["TEAMS"].split(", "), "stats": {c: r[c] for c in chosen}}
+                         for r in rows[id]]}
+    return season.answer(unfinished=season.season if to_play(season) else None,
+                         players=[of(id) for id in wanted if id in rows])
+
+
+def to_play(season: Season) -> bool:
+    """Whether games of this part of the season are left. Postponed ones have no new day yet, so they count too."""
+    return periods.has_table(season.con, SCHEDULE.table) and season.con.execute(
+        f"SELECT 1 FROM {SCHEDULE.table} WHERE SEASON = ? AND GAME_TYPE = ? AND STATUS <> 'final' LIMIT 1",
+        (season.season, season.season_type)).fetchone() is not None
+
+
 @app.get("/api/standings")
 def standings(season: CurrentSeason):
     """The regular season standings, best of each conference first."""

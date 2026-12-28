@@ -371,3 +371,80 @@ def test_conference_and_age_are_known_for_this_season_only(get):
     assert [r["id"] for r in get("/players", last_10=True, min_age=25)["rows"]] == [201]
     assert "not known" in get("/players", 422, season=OLD, conference="West")["detail"]
     assert "not known" in get("/players", 422, season=OLD, max_age=25)["detail"]
+
+
+# --- Careers beside each other ---
+
+def careers(get, ids, **params):
+    return {p["id"]: p for p in get("/careers", ids=ids, **params)["players"]}
+
+
+def test_careers_begin_with_the_first_season(get):
+    answer = get("/careers", ids="407,102,999,408", columns="PTS_PG,PTS,GP")
+    assert [p["id"] for p in answer["players"]] == [407, 102, 408]  # in this order, without the one who never played
+    rookie, both, left = answer["players"]
+    assert [r["season"] for r in both["rows"]] == [OLD, S] and (both["began"], both["complete"]) == (OLD, True)
+    assert [r["season"] for r in left["rows"]] == [OLD] and left["complete"]  # not in the league now
+    assert [r["season"] for r in rookie["rows"]] == [S]
+    for r in both["rows"]:
+        page = get("/players/102", season=r["season"])["stats"]
+        assert r["stats"] == {c: pytest.approx(page[c]["value"], abs=1e-3) for c in ("PTS_PG", "PTS", "GP")}
+    assert get("/careers", ids="102", season=OLD)["players"][0]["rows"][0]["season"] == OLD
+
+
+@pytest.mark.parametrize(("began", "expected"), [
+    ("2025", (OLD, True)), ("2026", (S, True)), ("2024", ("2024-25", False)), ("1996", ("1996-97", False)),
+    (None, (None, False)), ("", (None, False)), ("0", (None, False))])
+def test_careers_from_before_the_first_season_are_not_complete(get, began, expected):
+    con = db.connect()
+    with con:
+        con.execute("UPDATE players SET FROM_YEAR = ? WHERE PERSON_ID = 102", (began,))
+        con.execute("UPDATE all_players SET FROM_YEAR = ? WHERE PERSON_ID IN (102, 408)", (began,))
+        db.new_data_version(con)
+    con.close()
+    found = careers(get, "102,408")
+    assert (found[102]["began"], found[102]["complete"]) == expected
+    assert (found[408]["began"], found[408]["complete"]) == expected  # known from the list of everyone
+
+
+def test_careers_with_a_missed_season_and_two_teams(get):
+    con = db.connect()
+    for season, logs in (("2023-24", season_logs([10, 20, 33], traded=True)), ("2024-25", make_league(round_robin())),
+                         (OLD, season_logs([0, 0, 3], shots=0, threes=0, minutes=20))):
+        history.store(con, season, *calculate.season_stats(*logs, log=lambda m: None))
+    history.store_index(con, pd.DataFrame([{"PERSON_ID": 10, "PLAYER_FIRST_NAME": "A", "PLAYER_LAST_NAME": "B",
+                                            "FROM_YEAR": "2023"}]))
+    con.close()
+    player = careers(get, "10", columns="PTS,TS_PCT")[10]
+    assert player["complete"] and [(r["season"], r["teams"], r["stats"]["PTS"]) for r in player["rows"]] == [
+        ("2023-24", ["T1", "T2"], 63), (OLD, ["T1"], 3)]
+    assert player["rows"][1]["stats"]["TS_PCT"] is None  # no shots, and not 0%
+
+
+@pytest.mark.parametrize(("games", "unfinished"), [
+    ([], None), ([("Regular Season", "final")], None), ([("Regular Season", "final"), ("Playoffs", "scheduled")], None),
+    ([("Regular Season", "final"), ("Regular Season", "scheduled")], S), ([("Regular Season", "live")], S)])
+def test_a_season_with_games_left_is_not_finished(get, games, unfinished):
+    con = db.connect()
+    with con:
+        con.execute("DROP TABLE IF EXISTS schedule")
+    if games:
+        db.save_slice(con, "schedule", ["GAME_ID", "GAME_TYPE", "STATUS"],
+                      [[str(i), *g] for i, g in enumerate(games)], S, "All", {})
+    con.close()
+    assert get("/careers", ids="102")["unfinished"] == unfinished
+    assert get("/careers", ids="102", season=OLD)["unfinished"] is None
+
+
+def test_careers_of_nobody_and_wrong_questions(get):
+    assert get("/careers", ids="999")["players"] == []
+    get("/careers", 422)
+    for ids in ("", "a", ",".join(map(str, range(1, 12))), "999999999999999999"):
+        get("/careers", 422, ids=ids)
+    for columns in ("NOPE", "PLAYER_NAME", ""):
+        get("/careers", 422, ids="102", columns=columns)
+    con = db.connect()
+    with con:
+        con.execute("DROP TABLE calc_player")
+    con.close()
+    assert get("/careers", ids="102")["players"] == []
