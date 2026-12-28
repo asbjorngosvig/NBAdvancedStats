@@ -6,6 +6,7 @@ import { PeriodChoice } from "../components/PeriodChoice"
 import { Failed, Loading, PageHead, usePageTitle } from "../components/Page"
 import { join, StatsTable } from "../components/StatsTable"
 import { NameLink } from "../components/Names"
+import { Tabs } from "../components/Tabs"
 import { TeamMark } from "../components/TeamMark"
 import { useApi, useApiAll, type Kind, type StandingRow, type Table } from "../lib/api"
 import { useAddress } from "../lib/address"
@@ -114,11 +115,7 @@ export function StatsPage({ kind }: { kind: Kind }) {
             </span>
           </div>
         )}
-        tabs={<div role="tablist" aria-label="Category" className="flex gap-6">
-          {CATEGORIES[kind].map((c) => (
-            <button key={c.id} role="tab" aria-selected={c === chosen} className="tab" onClick={() => openTab(c.id)}>{c.name}</button>
-          ))}
-        </div>} />
+        tabs={<Tabs label="Category" options={CATEGORIES[kind].map((c) => [c.id, c.name])} value={chosen.id} onChange={openTab} />} />
       <div className="panel overflow-hidden">
       <div className="flex flex-wrap items-center gap-2 border-b border-line p-3">
         <input className="control placeholder:text-soft max-sm:min-w-0 max-sm:flex-1 sm:w-44" type="search" value={name} onChange={(e) => setName(e.target.value)}

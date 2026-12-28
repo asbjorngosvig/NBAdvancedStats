@@ -77,3 +77,6 @@
   .grow-bar { animation: grow 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; transform-origin: left; }
   @keyframes grow { from { transform: scaleX(0); } }
 }
+
+/* While the season of a player is being chosen, the parts above come and go, and the browser keeps the choice in its place. */
+.keep-choice:has([data-period]:focus-within) > :not(#stats) { overflow-anchor: none; }

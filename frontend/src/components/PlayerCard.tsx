@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 import { useApi, type Player, type Table } from "../lib/api"
-import { format, ordinal } from "../lib/format"
+import { ordinal } from "../lib/format"
 import { useNarrow } from "../lib/narrow"
 import { usePeriod } from "../lib/period"
 import { RATING } from "../lib/tiers"
@@ -14,14 +14,13 @@ const POSITIONS: Record<string, string> = { G: "Guard", F: "Forward", C: "Center
 
 /** What is known about a player, by name. Leaves out what is not. */
 export function facts(p: Player): [name: string, value: string][] {
-  const { year, round, pick } = p.draft, games = p.stats.GP?.value
+  const { year, round, pick } = p.draft
   const size = [p.height && `${p.height.replace("-", "′")}″`, p.weight && `${p.weight} lb`].filter(Boolean).join(", ")
   const all: [string, string | null | undefined | false][] = [
     ["Size", size], ["Age", p.age && `${p.age} years`],
     ["Country", p.country],
     ["Pre-NBA", p.college?.trim() !== "None" && p.college?.trim()], // a college, a club or a school, also for the undrafted
     ["Draft", pick && round ? `${ordinal(pick)} pick in ${year}` : year ? `Drafted ${year}` : "Undrafted"],
-    [p.last_10 ? "Last 10" : p.season, games ? `${games} ${games === 1 ? "game" : "games"}, ${format(p.stats.MIN_PG?.value, "one")} min per game` : "No games this season"],
   ] as [string, string][]
   return all.filter((f): f is [string, string] => !!f[1])
 }

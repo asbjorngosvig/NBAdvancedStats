@@ -32,7 +32,7 @@ LAST = ["Featherstonehaugh-Smith", "Bo", "Van der Westhuizen", "Čapek", "Okonkw
 def value(rng, stat: str) -> float:
     if stat.endswith("_FGA"):
         return round(rng.uniform(2, 9), 1)
-    return round(rng.random(), 3) if "PCT" in stat else round(rng.uniform(0, 30), 1)
+    return round(rng.random(), 3) if "PCT" in stat or stat == "PIE" else round(rng.uniform(0, 30), 1)
 
 
 def began(player: int) -> int:
