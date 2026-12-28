@@ -55,7 +55,8 @@ export default function PlayerPage() {
   usePageTitle(player && period.title(player.name))
   const has = !!player && played(player.stats)
   const rows = games.data?.rows ?? [], hasGames = has && withGames && (!games.data || rows.length > 0)
-  const hasShots = useHasShots("players", id, has && period.complete)
+  // While another season loads it is not known whether there are shots in it, so nothing is asked yet and the button stays.
+  const mayHaveShots = has && period.complete, found = useHasShots("players", id, mayHaveShots && !loading), hasShots = found || (mayHaveShots && loading)
   const parts = [has && "Stats", hasGames && "Games", hasShots && "Shots", (player?.seasons?.length ?? 0) > 1 && "Seasons", hasGames && !games.error && "Game log"].filter((part) => part !== false)
   return (
     <>
@@ -73,11 +74,11 @@ export default function PlayerPage() {
           {thisSeason && rows.length > 0 && <PlayerSeason key={player.id} player={player} rows={rows} />}
           {rows.length > 0 && <GameChart rows={rows} averageName={period.last10 ? "Average" : "Season average"} />}
         </Section>
-        {has && period.complete && <Section id="shots"><div className="gap-4 lg:columns-2 [&>*]:break-inside-avoid [&>*+*]:mt-4">
+        {mayHaveShots && <Section id="shots">{!loading && <div className="gap-4 lg:columns-2 [&>*]:break-inside-avoid [&>*+*]:mt-4">
           <ShotZones kind="players" id={id} />
           <PlayTypes kind="players" id={id} />
           <OnOff kind="players" id={id} />
-        </div></Section>}
+        </div>}</Section>}
         <Section id="seasons"><SeasonTable player={player} /></Section>
         {rows.length > 0 && <Section id="game-log"><GameLog rows={rows} kind="players" /></Section>}
       </div>}

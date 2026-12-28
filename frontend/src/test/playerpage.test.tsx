@@ -215,3 +215,14 @@ it.each([
   expect(within(box).getByRole("heading").nextSibling!.textContent).toBe(text)
   expect(screen.getAllByText(/min per game/)).toHaveLength(1)
 })
+
+it("does not ask for the shots of a season before it is known that the player played in it", async () => {
+  const seasons = ["2026-27", "2025-26"].map((season) => ({ season, season_type: "Regular Season", complete: true, last_10: false }))
+  fake.replies["/api/status"] = { seasons }
+  open("/players/14?season=2025-26")
+  await waitFor(() => expect(fake.asked).toContain(`${PLAYER}/stats/shot_zones?season=2025-26`))
+  await userEvent.click(await screen.findByRole("button", { name: "This season" }))
+  await screen.findByText(/has not played this season/)
+  expect(fake.asked).toContain(PLAYER)
+  expect(fake.asked.filter((u) => u.startsWith(`${PLAYER}/`) && !u.includes("season=") && !/\/(games|seasons)$/.test(u))).toEqual([])
+})
