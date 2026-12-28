@@ -3,6 +3,7 @@ import { Link, Navigate, Route, Routes, useLocation } from "react-router"
 import { GamesBar } from "./components/GamesBar"
 import { Header } from "./components/Header"
 import { Loading, Page } from "./components/Page"
+import { StatBox } from "./components/StatBox"
 import { OldGamesAddress, SchedulePage } from "./pages/SchedulePage"
 import { GamePage } from "./pages/GamePage"
 import { GlossaryPage } from "./pages/GlossaryPage"
@@ -25,8 +26,8 @@ function Forward({ to }: { to: string }) {
 }
 
 export function App() {
-  const { pathname } = useLocation()
-  useEffect(() => { window.scrollTo(0, 0) }, [pathname])
+  const { pathname, hash } = useLocation()
+  useEffect(() => { if (!hash) window.scrollTo(0, 0) }, [pathname, hash]) // the glossary goes to the stat in the address itself
   return (
     <>
       <a href="#main" className="sr-only focus:not-sr-only">Skip to the stats</a>
@@ -58,6 +59,7 @@ export function App() {
           </Routes>
         </Suspense>
       </main>
+      <StatBox />
       <footer className="px-6 py-8 text-center text-[13px] text-soft">
         <p className="mb-2 flex justify-center gap-5">
           <Link to="/glossary" className="underline hover:text-ink">What the stats mean</Link>

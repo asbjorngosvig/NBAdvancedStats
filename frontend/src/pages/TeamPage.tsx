@@ -135,11 +135,11 @@ export function TeamPage() {
         <TeamCard team={team} />
         <SectionBar key={team.id} names={["Stats", ...(period.earlier ? [] : ["Schedule", "Injuries", "Depth"]), "Roster", ...(withGames ? ["Game log"] : [])]} />
         <RecentGames rows={games.data?.rows}>
-          <Headline stats={team.stats} />
+          <Headline id={team.id} stats={team.stats} />
           {!period.earlier && <NextGame team={team.id} />}
         </RecentGames>
         {!period.earlier && !period.last10 && <TeamSeason key={`season ${team.id}`} id={team.id} rows={games.data?.rows} />}
-        <Section id="stats"><ProfilePanel kind="teams" stats={team.stats} /></Section>
+        <Section id="stats"><ProfilePanel kind="teams" id={team.id} stats={team.stats} /></Section>
         {!period.earlier && <Section id="schedule"><Upcoming key={team.id} id={team.id} /></Section>}
         {!period.earlier && <Section id="injuries"><Injuries key={team.id} id={team.id} /></Section>}
         {!period.earlier && <Section id="depth"><Depth key={team.id} id={team.id} /></Section>}

@@ -5,10 +5,12 @@ import { PeriodChoice } from "../components/PeriodChoice"
 import { played } from "../components/Profile"
 import { Search } from "../components/Search"
 import { NameLink } from "../components/Names"
+import { StatName, useStatGroup } from "../components/StatName"
 import { TeamLogo, TeamMark } from "../components/TeamMark"
 import { TierBadge } from "../components/Tier"
 import { usePeriod, usePeriodLink } from "../lib/period"
 import { useApiEach, type Kind, type Player, type Stats, type Team } from "../lib/api"
+import { explainNumbers } from "../lib/explain"
 import { format, unit } from "../lib/format"
 import { perGame, PLAYED, PROFILE } from "../lib/profile"
 import type { Column } from "../lib/stats"
@@ -37,7 +39,7 @@ export function bestOf(stats: Stats[], c: Column): boolean[] {
 }
 
 export function ComparePage({ kind }: { kind: Kind }) {
-  const period = usePeriod(), link = usePeriodLink()
+  const period = usePeriod(), link = usePeriodLink(), group = useStatGroup<HTMLDivElement>()
   usePageTitle(period.title(kind === "players" ? "Compare players" : "Compare teams"))
   const one = kind === "players" ? "player" : "team"
   const [params, setParams] = useSearchParams()
@@ -90,7 +92,7 @@ export function ComparePage({ kind }: { kind: Kind }) {
         : chosen.length < 2 ? <p className="py-16 text-center text-soft">{chosen.length ? <>Add another {one} to compare with <NameLink kind={kind} id={chosen[0].id}>{chosen[0].name}</NameLink>.</> : `Add two ${one}s to start.`}</p>
         : (
           <section className="panel overflow-clip" aria-busy={loading}>{/* not hidden, or the names would not stay at the top */}
-            <div role="table" aria-label="Comparison">
+            <div {...group} role="table" aria-label="Comparison">
               <div role="row" className={`sticky top-0 z-10 border-b border-line bg-raised py-2.5 ${layout}`} style={columns}>
                 {inRow(<span key="stat" role="columnheader" className={`caps ${two ? "text-center" : ""}`}>Per game</span>,
                 chosen.map((d, i) => <span key={d.id} role="columnheader" lang="en" className={`leading-tight font-bold wrap-break-word hyphens-auto ${two && i ? "text-left" : "text-right"} ${two ? "sm:text-[16px]" : crowded ? "max-sm:text-[11px] max-sm:tracking-tight" : "max-sm:text-[12px]"}`}>
@@ -104,7 +106,8 @@ export function ComparePage({ kind }: { kind: Kind }) {
                     const best = bestOf(chosen.map((d) => d.stats), c)
                     return (
                       <div key={c.stat} role="row" className={`py-1.5 hover:bg-raised ${layout}`} style={columns}>
-                        {inRow(<span key="stat" role="rowheader" title={c.title} className={`font-semibold ${two ? "text-center" : ""}`}>{c.label}</span>,
+                        {inRow(<span key="stat" role="rowheader" aria-label={c.label} title={c.title} className={`relative font-semibold ${two ? "text-center" : ""}`}>
+                          <StatName cover className="after:-inset-y-1.5!" label={c.label} about={explainNumbers(kind, c, chosen.map((d, i) => ({ id: d.id, name: short[i], value: d.stats[perGame(c)]?.value, place: d.stats[perGame(c)] })))} /></span>,
                         chosen.map((d, i) => {
                           const s = d.stats[perGame(c)]
                           const percentile = s?.percentile ?? s?.would_be

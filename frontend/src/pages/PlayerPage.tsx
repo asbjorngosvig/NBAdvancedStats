@@ -45,7 +45,7 @@ export default function PlayerPage() {
         {parts.length > 1 && <SectionBar key={player.id} names={parts} />}
         <RecentGames rows={games.data?.rows}><div><PlayerBars player={player} /><PlayerFacts player={player} /></div></RecentGames>
         {!period.earlier && player.team_id && <NextGame team={player.team_id} />}
-        {has && <Section id="stats"><ProfilePanel kind="players" stats={player.stats} note={player.qualified ? undefined : "Too few minutes to be ranked"} /></Section>}
+        {has && <Section id="stats"><ProfilePanel kind="players" id={player.id} stats={player.stats} note={player.qualified ? undefined : "Too few minutes to be ranked"} /></Section>}
         <Section id="games">
           {games.error && <div className="mb-4"><PanelFailed title="Games" error={games.error} retry={games.retry} /></div>}
           {!period.last10 && <SeasonHighs rows={rows} />}
