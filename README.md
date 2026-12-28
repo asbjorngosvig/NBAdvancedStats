@@ -1,6 +1,6 @@
 # TheStatsMerchant
 
-[![CI](https://github.com/asbjorngosvig/NBAdvancedStats/actions/workflows/ci.yml/badge.svg)](https://github.com/asbjorngosvig/NBAdvancedStats/actions/workflows/ci.yml)
+[![CI](https://github.com/asbjorngosvig/TheStatsMerchant/actions/workflows/ci.yml/badge.svg)](https://github.com/asbjorngosvig/TheStatsMerchant/actions/workflows/ci.yml)
 
 A free, non-commercial website for NBA team and player stats, from box scores to advanced
 metrics, updated after games.
