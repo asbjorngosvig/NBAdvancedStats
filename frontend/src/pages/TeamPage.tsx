@@ -42,6 +42,13 @@ function Roster({ id }: { id: number }) {
 const upcoming = (g: Game) => g.status === "scheduled" && (!g.start || Date.parse(g.start) > Date.now())
 
 /** Two weeks from the next game, and two more for every click. */
+/** "W 110-98" once a game is over, with the winner's points first like in the recent games. */
+function Result({ game, home }: { game: Game; home: boolean }) {
+  const [own, theirs] = home ? [game.home.score, game.away.score] : [game.away.score, game.home.score]
+  if (game.status !== "final" || own == null || theirs == null) return gameState(game)
+  return <><strong className={own > theirs ? "text-good" : "text-bad"}>{own > theirs ? "W" : "L"}</strong> {Math.max(own, theirs)}-{Math.min(own, theirs)}</>
+}
+
 function Upcoming({ id }: { id: number }) {
   const { games: left } = useNextGames(id) // the next game above this says when they cannot be loaded
   const [until, setUntil] = useState<string>()
@@ -54,7 +61,7 @@ function Upcoming({ id }: { id: number }) {
         const home = g.home.id === id, other = home ? g.away : g.home
         return { key: g.id, cells: [<GameLink id={g.id}>{showDay(g.date, { weekday: "short", month: "short", day: "numeric" })}</GameLink>,
           <span>{home || g.neutral ? "vs." : "at"}{" "}<TeamMark className="ml-1.5" team={other.team} id={other.id} /></span>,
-          other.wins == null ? "–" : `${other.wins}-${other.losses}`, upcoming(g) ? showTime(g.start) : gameState(g)] }
+          other.wins == null ? "–" : `${other.wins}-${other.losses}`, upcoming(g) ? showTime(g.start) : <Result game={g} home={home} />] }
       })} />
       {later && <div className="mt-4 -mb-2"><MoreGames onClick={() => setUntil(addDays(later.date, 13))} /></div>}
     </Panel>

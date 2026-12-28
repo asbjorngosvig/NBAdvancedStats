@@ -23,7 +23,7 @@ version of the website work. It is not online yet.
 - [x] Website: leaderboards, and comparison of players or teams
 - [x] Website: earlier regular seasons, and the last ten games
 - [x] Website: every season of a player in one table
-- [x] Website: the best games of the latest day
+- [x] Website: the best games of the visitor's latest day
 - [x] Website: a preview before each game, with the chances of winning
 - [x] Website: diagrams of players and teams, which can be downloaded as images
 - [x] Website: scores of games being played, up to about ten minutes old
@@ -161,8 +161,8 @@ http://localhost:8000/api/docs shows every option and lets you try it out.
 | `/api/groups` | The groups of stats and the stats in each |
 | `/api/schedule` | Upcoming and played games, by date, team or status, with the top scorers of finished games |
 | `/api/games/{id}` | One game: points per quarter, records, team stats and everyone who played, or before it the chance of winning |
-| `/api/best-games` | The best performances of the latest day with games, by Game Score |
-| `/api/live` | The scores of games being played, each with the time it is from |
+| `/api/best-games` | The best performances by Game Score in each game of the latest days, with its start, so that the website can pick the visitor's own latest day |
+| `/api/live` | The scores of games being played, each with the time it is from, and final scores until the database has them |
 | `/api/standings` | Both conferences |
 | `/api/search?q=jokic` | Teams and players by name, accents optional, the highest rated first |
 | `/api/teams`, `/api/players` | Everyone with their stats. Can be sorted and filtered, for tables and leaderboards, with `percentiles=true` for the percentile of every stat, `award_eligible_only=true` for players on pace for season awards, and `conference`, `min_age` and `max_age` for this season |
@@ -252,7 +252,7 @@ to the API and answer every other unknown address with `index.html`.
 | `/players`, `/teams` | Tables divided into categories, with tiers from S+ to F. The address holds the category, sorting and filters, so a view can be shared. Players can be filtered by position, conference, team and age |
 | `/players/{id}`, `/teams/{id}` | This season and the career of a player, with a table of all seasons where each leads to its page. Percentiles, games, shot zones, play types, on/off, and for teams lineups, players, injuries and depth |
 | `/leaders/players`, `/leaders/teams` | The five best in twelve stats, and in every stat of a category |
-| `/compare/players?ids=1,2`, `/compare/teams?ids=1,2` | Up to four side by side, two of them with the stats between them, and with the best number in each row marked. Players with too few minutes also get bars |
+| `/compare/players?ids=1,2`, `/compare/teams?ids=1,2` | Up to four side by side, two of them with the stats between them, and with the best number in each row marked. The names stay at the top. Players with too few minutes also get bars |
 | `/diagrams` | Make a diagram of players or teams: scatter plot, bars, radar or the trend of a stat through the season. The address holds everything that is chosen |
 | `/glossary` | Every stat in plain words |
 | `/ratings` | How the ratings and the tiers work |
@@ -312,7 +312,8 @@ The photos keep their own licenses, so anyone who uses them elsewhere must follo
 
 The bar at the top has a box for every game of a day, with the score or the start and the records. The arrows go
 a day back or forward, and the day opens a calendar. All days and times are in the visitor's own time zone, also in the game logs, and times are shown with AM and PM. The API has
-American days, so the website asks for a day more at both ends and sorts the games into days itself.
+American days, so the website asks for a day more at both ends and sorts the games into days itself. The best games on the front page
+are from the latest of these days.
 
 ## Testing
 
@@ -407,6 +408,8 @@ failed, incomplete or outdated datasets. It exits with code 1 if the data has er
 - The scores of games being played are not saved. While a game is on and somebody has the website open, the API asks for
   NBA.com's scoreboard, at most once a minute for everybody together, and less often after failures. NBA.com only makes a new one
   about every ten minutes, so the website shows the time of the score. Without an answer it says "In progress".
+  Games are asked for until 16 hours after the start. The API keeps a final score in memory after that, until the database has the
+  result. When the API restarts it asks again, but not for games that are older, which say "Result to come" until the next update.
 
 ## Calculated stats
 

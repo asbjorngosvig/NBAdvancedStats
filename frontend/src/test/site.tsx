@@ -89,7 +89,7 @@ function answer(url: string): unknown {
     }
     case "/api/teams": if (q.get("group") === "track_defense") return { ...season, rows: [1, 2].map((id) => ({ ...side(id), DEF_RIM_FG_PCT: 0.5 + id / 10, percentiles: { DEF_RIM_FG_PCT: 100 * (2 - id) } })) }
       return { ...season, rows: [{ ...side(1), NETRTG: 4.2, DRTG: 115, W: 9 }, { ...side(2), NETRTG: -3, DRTG: 105, W: 6 }] }
-    case "/api/best-games": return { date: null, rows: [] }
+    case "/api/best-games": return { rows: [] }
     case "/api/standings": return { rows: ["East", "West"].flatMap((conference, i) => fake.ranks.map((rank) => ({ ...side(i + 2 * rank - 1), conference, division: "D",
       conference_rank: rank, record: "9-6", home: "5-2", road: "4-4", last_10: "6-4", streak: "W 2", games_back: 0 }))) }
     case "/api/search": if (q.get("q") === "king") return { teams: [{ ...side(2), nickname: false }], players: [{ ...PLAYERS[0], nickname: true }] }

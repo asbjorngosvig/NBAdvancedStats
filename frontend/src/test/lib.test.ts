@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs"
 import { PARTS } from "../pages/RatingsPage"
 import { describe, expect, it, vi } from "vitest"
 import { clearAnswers, load, type Kind } from "../lib/api"
-import { addDays, addMonths, isDay, monthGrid, showDay, localDay, showStart, visitorDay, weekStart } from "../lib/dates"
+import { addDays, addMonths, isDay, latestDay, monthGrid, showDay, localDay, showStart, visitorDay, weekStart } from "../lib/dates"
 import { ownDays } from "../lib/schedule"
 import { game } from "./site"
 import { format, ordinal } from "../lib/format"
@@ -200,4 +200,18 @@ it.each(["players", "teams"] as const)("features true shooting in the shooting s
 
 it("starts the week on Monday", () => {
   expect(["2026-12-27", "2026-12-28", "2027-01-01"].map(weekStart)).toEqual(["2026-12-21", "2026-12-28", "2026-12-28"])
+})
+
+it("finds the latest day of games in the time zone of the visitor", () => {
+  const games = [{ id: "afternoon", date: "2026-12-26", start: "2026-12-26T20:30:00Z" }, { id: "evening", date: "2026-12-26", start: "2026-12-27T01:00:00Z" },
+    { id: "night before", date: "2026-12-25", start: "2026-12-26T03:30:00Z" }, { id: "no time", date: "2026-12-26", start: null }]
+  const found = (zone: string, of = games) => { const { day, items } = latestDay(of, zone); return [day, ...items.map((g) => g.id)] }
+  expect(found("America/New_York")).toEqual(["2026-12-26", "afternoon", "evening", "no time"])
+  expect(found("Europe/Copenhagen")).toEqual(["2026-12-27", "evening"]) // the afternoon was on the day before
+  expect(found("Pacific/Auckland")).toEqual(["2026-12-27", "afternoon", "evening"])
+  expect(found("Pacific/Honolulu", games.slice(1, 3))).toEqual(["2026-12-26", "evening"])
+  expect(latestDay([])).toEqual({ day: undefined, items: [] })
+  // Copenhagen changes to winter time on October 25 at 3 AM: 22:30 UTC is after midnight before that, and not after it.
+  const autumn = [{ id: "summer time", date: "2026-10-24", start: "2026-10-24T22:30:00Z" }, { id: "winter time", date: "2026-10-25", start: "2026-10-25T22:30:00Z" }]
+  expect(found("Europe/Copenhagen", autumn)).toEqual(["2026-10-25", "summer time", "winter time"])
 })

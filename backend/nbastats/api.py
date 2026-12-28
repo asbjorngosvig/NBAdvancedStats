@@ -576,13 +576,14 @@ scores = live.Scores()
 @app.get("/api/live")
 def live_scores(database: OpenDatabase):
     """The scores of games that have begun and are not in the schedule as finished yet. Usually up to ten minutes old,
-    so every game has the time of its score in `updated_at`. Games without a score are not in it."""
-    wanted = live.started(database.con, datetime.now(UTC))
+    so every game has the time of its score in `updated_at`. Games without a score are not in it. A final score stays
+    until the schedule has it."""
+    begun, late = live.started(database.con, datetime.now(UTC))
     database.close()  # NBA.com can be slow, and nothing more is read
     return JSONResponse({"games": [
         {"id": g["GAME_ID"], "status": g["STATUS"], "status_text": g["STATUS_TEXT"], "updated_at": g["UPDATED_AT"],
          **{side: {"score": g[f"{side.upper()}_SCORE"], "periods": g[f"{side.upper()}_PERIODS"]}
-            for side in ("home", "away")}} for g in scores.games(wanted)]},
+            for side in ("home", "away")}} for g in scores.games(begun, late)]},
         headers={"Cache-Control": "public, max-age=15"})
 
 
@@ -651,26 +652,39 @@ def game_page(database: OpenDatabase, id: Annotated[str, Path(pattern=r"^[A-Za-z
                          "home_chance": None if chance is None else round(chance, 2)})
 
 
-def best_of_day(con: sqlite3.Connection, count: int) -> dict:
-    """The best performances of the latest day with finished games, in any part of the season."""
-    nothing = {"date": None, "rows": []}
+def latest_best(con: sqlite3.Connection, count: int) -> list[dict]:
+    """The best performances in each of the latest finished games, in any part of the season."""
     if not periods.has_table(con, "player_games"):
-        return nothing
-    day = con.execute("SELECT MAX(GAME_DATE) FROM player_games WHERE WL IS NOT NULL").fetchone()[0]
+        return []
     known = " AND ".join(f"{c} IS NOT NULL" for c in ["WL", *BOX])
-    played = [dict(r) for r in con.execute(f"SELECT * FROM player_games WHERE GAME_DATE = ? AND {known}", (day,))]
+    # The latest day with games is at most a day away from the American one in every time zone, and so are its games.
+    played = [dict(r) for r in con.execute(f"""SELECT * FROM player_games WHERE {known} AND GAME_DATE >=
+        (SELECT date(MAX(GAME_DATE), '-2 days') FROM player_games WHERE {known})""")]
+    ids, starts = list({p["GAME_ID"] for p in played}), {}
+    if periods.has_table(con, SCHEDULE.table):
+        starts = dict(con.execute(f"""SELECT GAME_ID, START_UTC FROM {SCHEDULE.table}
+                                      WHERE GAME_ID IN ({', '.join('?' * len(ids))})""", ids).fetchall())
     scored = sorted(((game.game_score(p), p) for p in played), key=lambda s: (-s[0], -s[1]["PTS"], s[1]["PLAYER_ID"]))
-    return {"date": day, "rows": [
-        {"id": p["PLAYER_ID"], "name": p["PLAYER_NAME"], "team_id": p["TEAM_ID"], "team": p["TEAM_ABBREVIATION"],
-         "game_id": p["GAME_ID"], "opponent": p["MATCHUP"].split()[-1], "home": "@" not in p["MATCHUP"],
-         "won": p["WL"] == "W", "game_score": round(score, 1), **{c: p[c] for c in ("PTS", "REB", "AST", "STL", "BLK")}}
-        for score, p in scored[:count]]} if played else nothing
+    rows, taken = [], defaultdict(int)
+    for score, p in scored:
+        taken[p["GAME_ID"]] += 1
+        if taken[p["GAME_ID"]] <= count:
+            rows.append({
+                "id": p["PLAYER_ID"], "name": p["PLAYER_NAME"], "team_id": p["TEAM_ID"], "team": p["TEAM_ABBREVIATION"],
+                "game_id": p["GAME_ID"], "date": p["GAME_DATE"], "start": starts.get(p["GAME_ID"]),
+                "opponent": p["MATCHUP"].split()[-1], "home": "@" not in p["MATCHUP"], "won": p["WL"] == "W",
+                "game_score": round(score, 1), **{c: p[c] for c in ("PTS", "REB", "AST", "STL", "BLK")}})
+    return rows
 
 
 @app.get("/api/best-games")
-def best_games(database: OpenDatabase, limit: Annotated[int, Query(ge=1, le=20)] = 5):
-    """The best performances of players on the latest day with finished games, by Game Score."""
-    return JSONResponse(cache.get(database.version, ("best_games", limit), lambda: best_of_day(database.con, limit)))
+def best_games(database: OpenDatabase, limit: Annotated[int, Query(ge=1, le=20, description="From each game")] = 5):
+    """The best performances of players by Game Score, the best first, in every game of the latest days.
+
+    `date` is in US Eastern time, and `start` is the exact time in UTC, or empty when it is not known. The games are
+    enough for the whole latest day with finished games in any time zone, so the answer is the same for everyone."""
+    return JSONResponse({"rows": cache.get(
+        database.version, ("best_games", limit), lambda: latest_best(database.con, limit))})
 
 
 # --- Teams and players ---

@@ -78,6 +78,21 @@ for (const [timezoneId, moves] of [["America/Los_Angeles", false], ["Europe/Cope
       const day = inZone({ weekday: "long", month: "long", day: "numeric" })
       await expect(page.getByRole("heading", { level: 2 }).first()).toContainText(`${day}`)
       await expect(page.getByRole("region", { name: "Games by day" }).getByRole("list", { name: `Games on ${day}` }).getByRole("listitem")).not.toHaveCount(0)
+      // The front page has the best games of one of these days, with only games that the bar has on that day.
+      await page.goto("/")
+      const best = page.getByRole("region", { name: "Best games" })
+      await expect(best.getByRole("listitem")).toHaveCount(5)
+      const title = (await best.getByRole("heading").textContent())!.replace("Best games, ", "")
+      const latest = await (await page.request.get("/api/best-games")).json(), days = latest.rows.map((g: { start: string }) => new Date(g.start).toLocaleDateString("en-CA", { timeZone: timezoneId })).sort()
+      expect(title).toBe(new Date(`${days.at(-1)}T12:00Z`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" }))
+      const addresses = (within: typeof best) => within.locator("a[href^='/games/']").evaluateAll((all) => all.map((a) => a.getAttribute("href")!))
+      const shown = await addresses(best)
+      expect(shown).toHaveLength(5)
+      await page.goto(`/schedule?day=${days.at(-1)}`)
+      const bar = page.getByRole("region", { name: "Games by day" }).getByRole("list", { name: `Games on ${title}` })
+      await expect(bar.getByRole("listitem")).not.toHaveCount(0)
+      const inBar = await addresses(bar)
+      expect(shown.filter((a) => !inBar.includes(a))).toEqual([])
     })
   })
 }
@@ -125,6 +140,22 @@ test("the bar on a team's page scrolls to each section, and marks it", async ({ 
     }
   }
 })
+
+for (const width of [375, 1280]) for (const ids of ["101,203", "101,203,305,406"]) {
+  test(`the names stay at the top of a comparison of ${ids.split(",").length} at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 700 })
+    await page.goto(`/compare/players?ids=${ids}`)
+    const table = page.getByRole("table", { name: "Comparison" }), names = table.getByRole("row").first(), last = table.getByRole("row").last()
+    await table.waitFor()
+    await last.scrollIntoViewIfNeeded()
+    await expect.poll(async () => Math.round((await names.boundingBox())!.y)).toBe(0)
+    const { x, width: wide } = (await names.boundingBox())!
+    // Nothing shines through or lies on top.
+    expect(await page.evaluate(([at, y]) => !!document.elementFromPoint(at, y)?.closest("[role=row]")?.matches("[role=table] > :first-child"), [x + wide / 2, 12])).toBe(true)
+    expect(await names.evaluate((e) => getComputedStyle(e).backgroundColor)).toMatch(/^rgb\(/)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+  })
+}
 
 test("a chosen season survives a reload, follows links, and is undone by back", async ({ page }) => {
   await page.goto("/players")

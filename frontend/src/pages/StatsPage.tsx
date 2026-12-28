@@ -21,7 +21,6 @@ export function StatsPage({ kind }: { kind: Kind }) {
   usePageTitle(period.title(isPlayers ? "Player stats" : "Team stats"))
   const [params, set] = useAddress((p) => setName(p.get("q") ?? ""))
   const [name, setName] = useState(params.get("q") ?? "")
-  const [numbers, setNumbers] = useState(false)
   const [open, setOpen] = useState(false) // only small screens hide the filters
 
   // Everything that changes the table is in the address, so a view can be shared.
@@ -30,7 +29,7 @@ export function StatsPage({ kind }: { kind: Kind }) {
   const category = useMemo(() => (complete ? chosen : withColumns(chosen, (c) => period.has(kind, c))), [chosen, kind, complete, last10])
   const rated = period.has(kind, columnFor(kind, "overview", RATING))
   const mode = MODES_FOR[kind].find((m) => m === params.get("mode")) ?? "game"
-  const team = params.get("team") ?? "", position = params.get("position") ?? "", everyone = params.get("all") === "1"
+  const team = params.get("team") ?? "", position = params.get("position") ?? "", everyone = params.get("all") === "1", numbers = params.get("percentiles") === "1"
   // These need the game logs, standings and ages, which only this season has.
   const thisSeason = isPlayers && (complete || last10), awards = thisSeason && params.get("awards") === "1"
   const standings = useApi<{ rows: StandingRow[] }>(thisSeason ? (last10 ? "/standings" : period.path("/standings")) : null)
@@ -40,8 +39,10 @@ export function StatsPage({ kind }: { kind: Kind }) {
   // An address can have a team and the other conference. The team says more, so it wins.
   const conference = conferenceOf.has(team) && conferenceOf.get(team) !== wanted ? "" : wanted
   const [youngest, oldest] = ["youngest", "oldest"].map((k) => (thisSeason && /^[1-9]\d$/.test(params.get(k) ?? "") ? params.get(k)! : ""))
-  const active = [team, position, conference, youngest || oldest, awards, everyone].filter(Boolean).length
+  const hiding = [team, position, conference, youngest || oldest, awards].filter(Boolean).length
+  const active = hiding + Number(everyone)
   const hidden = active + [period.value, mode !== "game", numbers].filter(Boolean).length // what the button on phones covers
+  const filtered = isPlayers && (hiding > 0 || !everyone) // also by "Regulars only", which is on to begin with
   const sorted = columnsOf(category).find((c) => c.stat === params.get("sort")) ?? columnsOf(category).find((c) => c.stat === category.sort)
     ?? columnsOf(category).find((c) => c.stat === "PTS") ?? columnsOf(category)[0]
   const order = params.get("order")
@@ -140,7 +141,7 @@ export function StatsPage({ kind }: { kind: Kind }) {
           {thisSeason && <AwardsToggle on={awards} change={(value) => set({ awards: value })} />}
           </>}
           <label className="flex items-center gap-2 px-1">
-            <input type="checkbox" className="size-4 accent-(--accent)" checked={numbers} onChange={(e) => setNumbers(e.target.checked)} />
+            <input type="checkbox" className="size-4 accent-(--accent)" checked={numbers} onChange={(e) => set({ percentiles: e.target.checked ? "1" : null })} />
             Show percentiles
           </label>
         </div>
@@ -150,7 +151,11 @@ export function StatsPage({ kind }: { kind: Kind }) {
         : !data || (loading && !rows.length && !name) ? <Loading />
         : <div className={loading ? "opacity-60" : ""} aria-busy={loading}>
             <StatsTable key={kind} kind={kind} rows={rows} category={category} mode={mode} sorting={sorting} numbers={numbers} tiers={rated}
-              hidden={isPlayers ? [...(everyone ? [] : ["Regulars only"]), ...(awards ? ["Award eligible only"] : [])] : []}
+              empty={<>
+                <p>No {kind} match {name.trim() ? `“${name.trim()}”${filtered ? " with these filters" : ""}` : "these filters"}.</p>
+                {/* Someone who is searched for may not be a regular, and then that has to go too. */}
+                {filtered && <button className="control mt-3 text-ink" onClick={() => set({ ...NO_FILTERS, ...((name.trim() || !hiding) && { all: "1" }) })}>Clear filters</button>}
+              </>}
               onSort={([s]) => set({ sort: s.id, order: s.desc ? "desc" : "asc" })} />
           </div>}
       </div>

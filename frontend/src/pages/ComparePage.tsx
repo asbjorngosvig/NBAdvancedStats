@@ -86,7 +86,7 @@ export function ComparePage({ kind }: { kind: Kind }) {
       : loading && !chosen.length && ids.length ? <Loading />
         : chosen.length < 2 ? <p className="py-16 text-center text-soft">{chosen.length ? <>Add another {one} to compare with <NameLink kind={kind} id={chosen[0].id}>{chosen[0].name}</NameLink>.</> : `Add two ${one}s to start.`}</p>
         : (
-          <section className="panel overflow-hidden" aria-busy={loading}>
+          <section className="panel overflow-clip" aria-busy={loading}>{/* not hidden, or the names would not stay at the top */}
             <div role="table" aria-label="Comparison">
               <div role="row" className={`sticky top-0 z-10 border-b border-line bg-raised py-2.5 ${layout}`} style={columns}>
                 {inRow(<span key="stat" role="columnheader" className={`caps ${two ? "text-center" : ""}`}>Per game</span>,
