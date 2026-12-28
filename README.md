@@ -37,6 +37,7 @@ see [Deployment](#deployment).
 - [x] Website: press a stat to see what it means, and what the number is worth
 - [x] Website: scores of games being played, up to about ten minutes old
 - [x] Website: core page metadata, glossary and ratings HTML, robots.txt and sitemap
+- [x] Website: current player and team profiles with stats in HTML and a separate sitemap
 - [ ] Website: playoffs
 - [ ] Automatic updates after games
 - [x] Deployment with Docker Compose, and new versions online by themselves
@@ -280,15 +281,20 @@ npm run dev
 
 It sends requests for `/api` to http://127.0.0.1:8000, or to `API_URL` if that is set.
 `npm run build` puts the finished site in `frontend/dist`. `deploy/Caddyfile` routes `/api` to the API,
-serves the main pages from `_pages`, and returns 404 for unknown paths. Profiles, games, privacy and
-custom views use `index.html`; React still loads statistics from the API and checks individual IDs.
+serves the main pages from `_pages`, and returns 404 for unknown paths. Games, privacy and custom
+views use `index.html`. For direct player and team links, FastAPI uses the same built `index.html` to
+send a first table before React loads the interactive profile. No data is copied into the website build.
+`backend/nbastats/profile_html.py` formats regular-season stats, including earlier seasons for players.
+Missing profiles return 404. `/profiles.xml` lists this season's profiles with games and scoring data,
+cached until the database changes. Earlier seasons and custom views stay outside the sitemap.
 
 `frontend/src/lib/searchPages.ts` lists the public destinations. `frontend/searchBuild.tsx` builds their
 HTML, `/robots.txt` and `/sitemap.xml` without a database. The glossary and rating definitions are readable
 without JavaScript. Custom views of these core routes stay shareable but get `X-Robots-Tag: noindex`.
 For a new destination, update the route list, React router and browser tests, then run `python check.py containers`
 from `backend/` to test the public addresses. Verify the domain in Google Search Console and submit
-`https://thestatsmerchant.com/sitemap.xml` after deployment. No visitor tracking is required.
+`https://thestatsmerchant.com/sitemap.xml` and `https://thestatsmerchant.com/profiles.xml` after deployment.
+No visitor tracking is required.
 
 | Address | Contents |
 |---|---|

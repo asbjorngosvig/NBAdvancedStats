@@ -26,5 +26,8 @@ it("keeps one canonical and removes old previews on navigation to a season and p
   expect(document.head.querySelector('meta[property="og:url"]')).toBeNull()
   await act(() => go("/players/11"))
   await waitFor(() => expect(document.title).toContain("Ann Čapek"))
+  expect(links()).toEqual(["https://thestatsmerchant.com/players/11"])
+  expect(document.title).toBe("Ann Čapek NBA Stats · TheStatsMerchant")
+  await act(() => go("/players/11?season=2025-26"))
   expect(links()).toEqual([])
 })

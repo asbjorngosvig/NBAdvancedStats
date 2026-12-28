@@ -41,5 +41,6 @@ export function buildSearch(dir: string) {
   }
   writeFileSync(join(dir, "sitemap.xml"),
     `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${locations.join("\n")}\n</urlset>\n`)
-  writeFileSync(join(dir, "robots.txt"), `User-agent: *\nAllow: /\nSitemap: ${origin}/sitemap.xml\n`)
+  writeFileSync(join(dir, "robots.txt"),
+    `User-agent: *\nAllow: /\nSitemap: ${origin}/sitemap.xml\nSitemap: ${origin}/profiles.xml\n`)
 }

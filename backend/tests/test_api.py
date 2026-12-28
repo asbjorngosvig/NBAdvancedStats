@@ -14,7 +14,7 @@ import pytest
 from calc_league import make_league, round_robin
 from fastapi.testclient import TestClient
 
-from nbastats import api, calculate, chances, db, nicknames
+from nbastats import api, calculate, chances, db, nicknames, profile_html
 from nbastats.calc.common import BOX
 
 S, ST = "2026-27", "Regular Season"
@@ -68,6 +68,33 @@ def con(league, tmp_path, monkeypatch):
     con = db.connect()
     yield con
     con.close()
+
+
+def test_profile_html(con, monkeypatch, tmp_path):
+    shell = tmp_path / "index.html"
+    shell.write_text('<title>TheStatsMerchant</title><div id="root"></div><script src="/assets/test.js"></script>')
+    monkeypatch.setattr(profile_html, "SHELL", shell)
+    client = TestClient(api.app)
+    xml = client.get("/profiles.xml").text
+    assert "/players/101</loc>" in xml and "/teams/1</loc>" in xml and "/players/999</loc>" not in xml
+    edit(con, """UPDATE calc_player SET PLAYER_NAME='A & <B>', TS_PCT=0.637, PTS_PG=25.5 WHERE PLAYER_ID=101""")
+    html = client.get("/profile/players/101").text
+    assert "A &amp; &lt;B&gt; NBA Stats" in html and "<B>" not in html
+    assert "63.7%" in html and ">25.5<" in html and "/assets/test.js" in html
+    assert 'rel="canonical" href="https://thestatsmerchant.com/players/101"' in html
+    assert "DRTG" in client.get("/profile/teams/1").text
+    assert client.get("/profile/players/999").headers["X-Robots-Tag"] == "noindex"
+    for kind in ("players", "teams"):
+        assert client.get(f"/profile/{kind}/67890").status_code == 404
+    save(con, "calc_player", [{"PLAYER_ID": 101, "GP": 25, "PTS_PG": 23.5}], "2025-26")
+    history = client.get("/profile/players/101").text
+    assert 'href="/players/101?season=2025-26"' in history and ">23.5<" in history and "–" in history
+    edit(con, "DELETE FROM calc_player WHERE PLAYER_ID=101")
+    assert "/players/101</loc>" not in client.get("/profiles.xml").text
+    edit(con, "DROP TABLE calc_player")
+    assert client.get("/profile/players/101").status_code == client.get("/profiles.xml").status_code == 503
+    edit(con, "DELETE FROM dataset_status")
+    assert client.get("/profile/teams/1").status_code == 503
 
 
 @pytest.fixture
