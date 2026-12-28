@@ -41,10 +41,17 @@ def get(path: str, body: bytes | None = None, **headers):
         return e.code, e.headers, e.read().decode()
 
 
+def note(text: str):
+    """On GitHub, failures are also notes, which can be read without signing in."""
+    if os.environ.get("GITHUB_ACTIONS"):
+        print("::error title=containers::" + text[-1500:].replace("%", "%25").replace("\n", "%0A"), flush=True)
+
+
 def check(what: str, ok):
     print(f"{'ok  ' if ok else 'FAIL'} {what}", flush=True)
     if not ok:
         check.failed.append(what)
+        note(what)
 
 
 check.failed = []
@@ -144,7 +151,8 @@ def main() -> int:
         run(*COMPOSE, "up", "-d", "--wait", "--wait-timeout", "90")
         website()
         api()
-    except BaseException:
+    except BaseException as error:
+        note(f"{type(error).__name__}: {error} {getattr(error, 'stderr', None) or ''}")
         run(*COMPOSE, "logs", "--tail", "50", check=False)
         raise
     finally:
