@@ -41,11 +41,14 @@ LOWER_IS_BETTER = {
 BETTER_FOR_US = {"OPP_TOV", "OPP_PF", "OPP_TOV_PCT", "OPP_BLKA"}
 PER = re.compile(r"_(PG|PER36|PER100)$")
 
+REAL_THREES = "REAL_3P_PCT"  # see calc/threes.py
 # Players need this many minutes per team game to be ranked, and for shooting percentages also the
 # NBA's minimum number of made shots, which is defined for 82 games.
 QUALIFYING_MINUTES = 10
 QUALIFYING_MADE = {"FG_PCT": ("FGM", 300), "EFG_PCT": ("FGM", 300), "TS_PCT": ("FGM", 300),
-                   "FG3_PCT": ("FG3M", 82), "FT_PCT": ("FTM", 125)}
+                   "FG3_PCT": ("FG3M", 82), "FT_PCT": ("FTM", 125),
+                   # Attempts, so that nobody drops out by missing: 82 threes at the league average take about 230.
+                   REAL_THREES: ("FG3A", 230)}
 # The NBA has no minimum for shots of one kind, such as DRIVE_FG_PCT. Here it is one attempt per team game.
 SHOTS_OF_A_KIND = re.compile(r"(.+_)E?(FG|FG3|FT)_PCT")
 
@@ -164,7 +167,7 @@ class Season:
 
     def table(self, table: str) -> list[dict]:
         """A whole table. Shared between requests, so never change it."""
-        load = {"calc_player": self.rated_players, "calc_team": self.rated_teams}.get(table)
+        load = {"calc_player": self.players_with_more, "calc_team": self.rated_teams}.get(table)
         return self.cached("rows", table, load or (lambda: self.rows(table)))
 
     def rated_teams(self) -> list[dict]:
@@ -173,6 +176,14 @@ class Season:
             return teams  # the ratings are about whole seasons, and need the last games
         ratings = rating.team_ratings(teams, games)
         return [{**t, "RATING": ratings[t["TEAM_ID"]]} for t in teams]
+
+    def players_with_more(self) -> list[dict]:
+        """The calculated stats of players, with what depends on more than the season: ratings and Real 3P%."""
+        players = self.rated_players()
+        if self.last_10 or self.season_type != career.SEASON_TYPE:
+            return players  # Real 3P% is about the player, and not about a few games
+        real = career.real_threes(self.con, self.season, players)
+        return [{**p, REAL_THREES: real[p["PLAYER_ID"]]} for p in players]
 
     def rated_players(self) -> list[dict]:
         """Only those who play enough to be ranked get a rating, and only where on/off and defended shots exist."""
@@ -275,11 +286,12 @@ def group_table(kind: Kind, group: str) -> str:
 
 
 def stat_columns(rows: list[dict]) -> list[str]:
-    """The columns with numbers, leaving out identifiers."""
+    """The columns with numbers, leaving out identifiers. Early in a season nobody may have a Real 3P% yet."""
     if not rows:
         return []
     return [c for c in rows[0] if c not in NOT_STATS and not c.endswith("_ID")
-            and any(r[c] is not None for r in rows) and all(isinstance(r[c], int | float | None) for r in rows)]
+            and (c == REAL_THREES or any(r[c] is not None for r in rows))
+            and all(isinstance(r[c], int | float | None) for r in rows)]
 
 
 # --- Ranking ---
@@ -508,7 +520,9 @@ def careers(season: CurrentSeason, ids: Annotated[str, Query(examples=["2544,162
         raise HTTPException(422, f"Choose up to {MOST_CAREERS} ids")
     if not periods.has_table(season.con, "calc_player"):
         return season.answer(unfinished=None, players=[])
-    if unknown := [c for c in chosen if c not in season.columns("calc_player")]:
+    # Ratings and Real 3P% are not in the table.
+    in_table = {r["name"] for r in season.con.execute("PRAGMA table_info(calc_player)")}
+    if unknown := [c for c in chosen if c not in in_table.intersection(season.columns("calc_player"))]:
         raise HTTPException(422, f"Unknown stats: {', '.join(unknown)[:200]}")
     rows = defaultdict(list)
     for r in season.con.execute(f"""SELECT * FROM calc_player WHERE SEASON_TYPE = ? AND GP > 0

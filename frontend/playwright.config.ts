@@ -8,7 +8,7 @@ export default defineConfig({
   workers: 2,
   timeout: 60_000, // a busy computer is no mistake in the website
   forbidOnly: !!process.env.CI,
-  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
+  reporter: process.env.CI ? [["list"], ["github"], ["html", { open: "never" }]] : "list",
   use: { baseURL: `http://127.0.0.1:${SITE}`, channel: "chrome", timezoneId: "Europe/Copenhagen", locale: "en-GB", screenshot: "only-on-failure",
     trace: process.env.CI ? "retain-on-failure" : "off" },
   webServer: [

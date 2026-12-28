@@ -32,8 +32,8 @@ def con(tmp_path):
         db.save_slice(c, table, ["TEAM_ID", "GP", "W", "L", "PTS"],
                       [[t, 1, t % 2, 1 - t % 2, 100 if t % 2 else 80] for t in range(1, 31)], S, ST, {})
     for table in ("calc_player", "calc_player_last_10"):
-        db.save_slice(c, table, ["PLAYER_ID", "GP", "PTS"],
-                      [[10 * t + i, 1, 50 if t % 2 else 40] for t in range(1, 31) for i in (0, 1)], S, ST, {})
+        db.save_slice(c, table, ["PLAYER_ID", "GP", "PTS", "FG3M", "FG3A"],
+                      [[10 * t + i, 1, 50 if t % 2 else 40, 0, 0] for t in range(1, 31) for i in (0, 1)], S, ST, {})
     db.save_slice(c, "schedule", ["GAME_ID", "GAME_DATE", "STATUS", "HOME_TEAM_ID", "HOME_SCORE",
                                     "AWAY_TEAM_ID", "AWAY_SCORE", "GAME_TYPE"],
                   [[g, "2026-12-01", "final", 2 * g + 2, 80, 2 * g + 1, 100, ST] for g in range(15)]

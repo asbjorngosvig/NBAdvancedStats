@@ -773,7 +773,8 @@
    "OBPM": false,
    "DBPM": false,
    "BPM": false,
-   "VORP": false
+   "VORP": false,
+   "REAL_3P_PCT": false
   },
   "base": {
    "AGE": false,

@@ -4,6 +4,7 @@ import { MemoryRouter, useLocation, useNavigate } from "react-router"
 import { afterEach, beforeAll, beforeEach, vi } from "vitest"
 import { App } from "../App"
 import { forgetLive } from "../lib/live"
+import { forgetMyTeam } from "../lib/myteam"
 import { clearAnswers, type Game, type GameDetails, type GameSide } from "../lib/api"
 import { addDays, visitorDay } from "../lib/dates"
 
@@ -149,7 +150,7 @@ configure({ asyncUtilTimeout: 5000 }) // on a busy computer
 beforeAll(() => import("../pages/PlayerPage"), 60_000)
 
 beforeEach(() => {
-  clearAnswers(); forgetLive()
+  clearAnswers(); forgetLive(); forgetMyTeam()
   Object.assign(fake, { asked: [], down: false, extraGames: [], noGames: false, ranks: [1], broken: /^$/, game: PLAYED, noScores: false, replies: {} })
   window.scrollTo = () => {}
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })

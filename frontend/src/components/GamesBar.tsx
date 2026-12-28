@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import { Link, useLocation, useSearchParams } from "react-router"
 import type { Game, Side } from "../lib/api"
 import { addDays, isDay, showDay, showStart, showTime, visitorDay, weekStart } from "../lib/dates"
+import { useMyTeam } from "../lib/myteam"
 import { useSchedule } from "../lib/schedule"
 import { Calendar } from "./Calendar"
 import { TeamMark } from "./TeamMark"
@@ -64,7 +65,9 @@ export function GamesBar() {
   const monday = weekStart(day) // a week at a time, so that the next day is there at once
   const { games: week, error, retry } = useSchedule(addDays(monday, -1), addDays(monday, 6))
   // A game that began before midnight can still be played.
+  const own = useMyTeam(), isOwn = (g: Game) => own !== null && [g.home.id, g.away.id].includes(own)
   const games = week?.filter((g) => g.date === day || (day === today && g.date < day && isPlaying(g)))
+    .sort((a, b) => Number(isOwn(b)) - Number(isOwn(a)))
 
   const pick = (d: string) => {
     setPicked(d)

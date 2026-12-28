@@ -261,7 +261,7 @@ test("the last ten games have their own numbers", async ({ page }) => {
   const log = page.getByRole("region", { name: "Game log" }).getByRole("row")
   await expect(log).toHaveCount(11) // with the names of the columns
   const { stats } = await (await page.request.get("/api/teams/1?last_10=true")).json()
-  await expect(page.getByRole("heading", { level: 1 }).locator("..")).toContainText(`${stats.W.value}-${stats.L.value}`)
+  await expect(page.getByRole("heading", { level: 1 }).locator("../..")).toContainText(`${stats.W.value}-${stats.L.value}`)
   expect(stats.W.value + stats.L.value).toBe(10)
 })
 
@@ -392,5 +392,50 @@ test("the whole menu fits from a tablet up", async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })
     const cut = await page.getByRole("navigation", { name: "Main" }).evaluate((e) => e.scrollWidth - e.clientWidth)
     expect(cut, String(width)).toBeLessThanOrEqual(0)
+  }
+})
+
+test("my team is chosen on the front page, follows in another tab, and is removed with the star", async ({ page, context }) => {
+  await page.goto("/")
+  const other = await context.newPage(), card = page.getByRole("region", { name: "My team" })
+  await other.goto("/")
+  await page.getByRole("button", { name: "Choose my team" }).press("Enter")
+  const teams = page.getByRole("dialog", { name: "Choose my team" }).getByRole("button")
+  await expect(teams.first()).toBeFocused()
+  const name = (await teams.nth(1).getAttribute("aria-label"))!
+  await page.keyboard.press("Tab")
+  await page.keyboard.press("Enter")
+  await expect(card).toBeFocused()
+  await expect(card).toContainText(name)
+  await expect(other.getByRole("region", { name: "My team" })).toContainText(name)
+  await expect(other.getByRole("button", { name: "Choose my team" })).toHaveCount(0)
+  await page.reload()
+  await card.getByRole("link", { name }).click()
+  const star = page.getByRole("button", { name: `Make ${name} my team` })
+  await expect(star).toHaveAttribute("aria-pressed", "true")
+  await star.press("Space")
+  await expect(star).toHaveAttribute("aria-pressed", "false")
+  await expect(other.getByRole("region", { name: "My team" })).toHaveCount(0)
+  await other.getByRole("button", { name: "Never ask for my team" }).click()
+  await other.reload()
+  await expect(other.getByRole("combobox")).toBeVisible()
+  await expect(other.getByRole("button", { name: "Choose my team" })).toHaveCount(0)
+})
+
+test("the front page does not move while the card of my team loads", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("my-team", "1"))
+  let answer = () => {}, wait = Promise.resolve()
+  await page.route(/\/api\/(standings|schedule)/, async (route) => { await wait; await route.continue() })
+  for (const width of [375, 1280]) {
+    wait = new Promise((done) => { answer = done })
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto("/")
+    const card = page.getByRole("region", { name: "My team" }), next = page.getByRole("region", { name: "Best games" })
+    await expect(next.getByRole("listitem").first()).toBeVisible()
+    const before = [await card.boundingBox(), await next.boundingBox()]
+    await expect(card.getByRole("link")).toHaveCount(0)
+    answer()
+    await expect(card.getByRole("link")).toHaveCount(2)
+    expect([await card.boundingBox(), await next.boundingBox()]).toEqual(before)
   }
 })

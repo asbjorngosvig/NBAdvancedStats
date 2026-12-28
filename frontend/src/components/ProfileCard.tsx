@@ -49,8 +49,8 @@ export const FactsPanel = ({ facts, compare }: { facts: [name: string, value: st
 )
 
 /** The top of the page of a player or a team: who it is, how good, and the facts. The last part of the name is bold. */
-export function ProfileCard({ team, mark, behind, name: [first, last], about, note, compare, rating, facts, photo }: {
-  team: string | null; mark: string; behind?: string; name: [first: string, last: string]; about: ReactNode[]; note?: ReactNode
+export function ProfileCard({ team, mark, behind, name: [first, last], action, about, note, compare, rating, facts, photo }: {
+  team: string | null; mark: string; behind?: string; name: [first: string, last: string]; action?: ReactNode; about: ReactNode[]; note?: ReactNode
   compare?: string; rating: ReactNode; facts: [name: string, value: string][]; photo?: Photo
 }) {
   return (
@@ -58,9 +58,12 @@ export function ProfileCard({ team, mark, behind, name: [first, last], about, no
       <header className={`panel ${photo ? "mb-1" : "mb-4"} grid grid-cols-[104px_minmax(0,1fr)] gap-x-4 overflow-hidden md:grid-cols-[210px_minmax(0,1fr)] md:gap-x-6 lg:grid-cols-[200px_minmax(0,1fr)_auto] lg:gap-x-5 xl:grid-cols-[250px_minmax(0,1fr)_auto] xl:gap-x-7`}>
         <div className="col-start-1 row-start-1 grid md:row-span-3 lg:row-span-2"><Mark team={team} text={mark} behind={behind} photo={photo} /></div>
         <div className={`col-start-2 row-start-1 min-w-0 self-center py-4 pr-4 md:self-end md:pt-5 ${facts.length ? "md:pb-0" : ""}`}>
-          <h1 className="text-[22px] leading-[1.05] tracking-tight uppercase md:text-[36px]">
-            {first && <span className="block font-normal">{first} </span>}<span className="block font-extrabold wrap-break-word">{last}</span>
-          </h1>
+          <div className="flex items-end gap-1 md:gap-2">
+            <h1 className="min-w-0 text-[22px] leading-[1.05] tracking-tight uppercase md:text-[36px]">
+              {first && <span className="block font-normal">{first} </span>}<span className="block font-extrabold wrap-break-word">{last}</span>
+            </h1>
+            {action && <div className="-my-2">{action}</div>}
+          </div>
           <p className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[14px] md:text-[15px]">
             {about.map((part, i) => <span key={i} className="flex items-center gap-2.5">{i > 0 && <Dot />}{part}</span>)}
           </p>

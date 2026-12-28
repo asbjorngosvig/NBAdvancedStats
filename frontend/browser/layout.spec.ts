@@ -230,3 +230,48 @@ test("the button to compare covers no facts on a phone", async ({ page }) => {
   }).map((e) => e.textContent), button)
   expect(covered).toEqual([])
 })
+
+for (const [kind, text] of [["scheduled", /[AP]M$/], ["live", /POR 101–109 MIN.*End of 3rd Qtr at/], ["final", /L 102-101/]] as const) {
+  test(`my team fits every screen and is readable with a ${kind} game`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    const start = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString()
+    await page.route("**/api/schedule?*", async (route) => {
+      const response = await route.fetch(), body = await response.json(), g = body.rows[0]
+      const side = (id: number, team: string, name: string) => ({ ...g.home, id, team, name, score: kind === "final" ? 100 + id : null })
+      const row = { ...g, id: "g000", start: start({ scheduled: 100, live: -2, final: -4 }[kind]), status: kind === "live" ? "scheduled" : kind, home: side(1, "POR", "Portland Trail Blazers"), away: side(2, "MIN", "Minnesota Timberwolves") }
+      await route.fulfill({ response, json: { ...body, rows: [row] } })
+    })
+    await page.route("**/api/live", (route) => route.fulfill({ json: { games: [{ id: "g000", status: "live", status_text: "End of 3rd Qtr", updated_at: start(0), home: { score: 101, periods: [] }, away: { score: 109, periods: [] } }] } }))
+    const card = page.getByRole("region", { name: "My team" })
+    for (const theme of ["dark", "light"]) {
+      await page.addInitScript((t) => { localStorage.setItem("theme", t); localStorage.setItem("my-team", "1") }, theme)
+      await ready(page, "/")
+      await expect(card.getByRole("link").last()).toHaveText(text)
+      for (const width of [360, 375, 768, 1024, 1280]) {
+        await page.setViewportSize({ width, height: 800 })
+        const cut = await card.evaluate((c) => [c, ...c.querySelectorAll<HTMLElement>("*")].filter((e) => "offsetWidth" in e && e.clientWidth > 1 // not those for screen readers
+          && (e.scrollWidth > e.clientWidth || e.scrollHeight > e.clientHeight + 1)).map((e) => e.textContent))
+        expect.soft(cut, String(width)).toEqual([])
+        expect.soft(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), String(width)).toBe(0)
+      }
+      expect.soft((await unreadable(page)).slice(0, 3), theme).toEqual([])
+    }
+  })
+}
+
+for (const path of ["/", "/standings", "/standings?view=expected", "/teams/1"]) {
+  test(`${path} is accessible with and without my team`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    for (const team of ["1", ""]) for (const theme of ["dark", "light"]) {
+      await page.addInitScript(([t, id]) => { localStorage.setItem("theme", t); localStorage.setItem("my-team", id) }, [theme, team])
+      await ready(page, path)
+      if (path === "/" && !team) {
+        await page.getByRole("button", { name: "Choose my team" }).click()
+        await expect(page.getByRole("dialog", { name: "Choose my team" }).getByRole("button").first()).toBeFocused()
+      }
+      expect.soft((await unreadable(page)).slice(0, 3), `${theme} ${team}`).toEqual([])
+      const { violations } = await new AxeBuilder({ page }).disableRules(["label-content-name-mismatch", "color-contrast"]).analyze()
+      expect.soft(violations.map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target).join(" | ")}`)).toEqual([])
+    }
+  })
+}

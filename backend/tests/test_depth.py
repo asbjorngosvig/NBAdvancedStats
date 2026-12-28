@@ -173,7 +173,8 @@ def test_api(con, tmp_path, monkeypatch):
         {"GAME_ID": g, "GAME_DATE": "2026-12-20", "PLAYER_ID": i, "TEAM_ID": 1, "MIN": 130 - i} for g in "ab"
         for i in everyone], {"GAME_ID": "x", "GAME_DATE": "2026-11-01", "PLAYER_ID": 106, "TEAM_ID": 5, "MIN": 48})
     save("calc_player", "Regular Season", *[
-        {"PLAYER_ID": i, "TEAM_ID": 1, "MIN": 60, "GP": 2, "POSS": 1, "BPM_POSITION": min(i - 100, 5)}
+        {"PLAYER_ID": i, "TEAM_ID": 1, "MIN": 60, "GP": 2, "POSS": 1, "FG3M": 0, "FG3A": 0,
+         "BPM_POSITION": min(i - 100, 5)}
         for i in everyone])
     db.set_status(con, "team_games", S, "Regular Season", 1, 1)
     fill(con, Days(d20=lineup("a", 1) + lineup("a", 2), d26=lineup("b", 1) + lineup("b", 2)))

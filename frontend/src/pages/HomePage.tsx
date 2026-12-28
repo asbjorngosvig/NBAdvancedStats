@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react"
 import { Link } from "react-router"
 import { Logo } from "../components/Header"
+import { MyTeam } from "../components/MyTeam"
 import { usePageTitle } from "../components/Page"
 import { Search } from "../components/Search"
 import { GameLink, NameLink } from "../components/Names"
@@ -133,10 +134,10 @@ export function HomePage() {
   usePageTitle()
   return (
     <>
-      <div className="mx-auto max-w-[620px] pt-6 pb-10 text-center sm:pt-12 sm:pb-14">
+      <MyTeam>
         <h1 className="mb-6 flex items-center justify-center gap-3 text-[34px] font-extrabold sm:text-[46px]"><Logo className="size-10 sm:size-13" />NBAdvancedStats</h1>
         <Search big />
-      </div>
+      </MyTeam>
       <BestGames />
       <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3"><BestPlayers /></div>
       <div className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2"><BestTeams /><TopOfConference /></div>

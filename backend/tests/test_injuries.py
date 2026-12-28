@@ -239,8 +239,9 @@ def test_api_lists_the_injured_of_a_team(con, tmp_path, monkeypatch):
          "TEAM_ABBREVIATION": "T"}
         for i, first, last, team in ((5, "Luka", "Dončić", 1), (6, "Jimmy", "Butler III", 1), (7, "Al", "Bo", 1),
                                      (8, "Al", "Bo", 2), (9, "Cy", "Dahl", 1))])
-    save("calc_player", "Regular Season", *[{"PLAYER_ID": i, "TEAM_ID": 1, "MIN": m, "GP": 1, "POSS": 1}
-                                            for i, m in ((5, 900), (6, 100), (7, 500))])
+    save("calc_player", "Regular Season", *[
+        {"PLAYER_ID": i, "TEAM_ID": 1, "MIN": m, "GP": 1, "POSS": 1, "FG3M": 0, "FG3A": 0}
+        for i, m in ((5, 900), (6, 100), (7, 500))])
     db.set_status(con, "team_games", S, "Regular Season", 1, 1)
     injuries.store(con, S, NOW, Table(COLUMNS, [
         hurt("Team 1", "Luka Doncic", status="Questionable"), hurt("Team 1", "Jimmy Butler"), hurt("Team 1", "Al Bo"),
