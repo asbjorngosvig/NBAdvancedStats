@@ -37,7 +37,7 @@ export const PLAYERS = [
 const EXTRA = [{ id: 12, name: "Bo Berg", team_id: 2, team: "T2", position: "C", PASSES_MADE: 50, percentiles: { PASSES_MADE: 90 } }] // 11 is not in it
 /** What the tests can change about the made-up API. */
 export const fake = {
-  asked: [] as string[], down: false, extraGames: [] as Game[], noGames: false, ranks: [1],
+  asked: [] as string[], sent: [] as unknown[], down: false, extraGames: [] as Game[], noGames: false, ranks: [1],
   broken: /^$/, // addresses that fail
   replies: {} as Record<string, unknown>, // instead of the usual answer of an address
   game: null as GameDetails | null, noScores: false, // games that are in the log but not in the schedule yet
@@ -153,11 +153,12 @@ beforeAll(() => import("../pages/PlayerPage"), 60_000)
 
 beforeEach(() => {
   clearAnswers(); forgetLive(); forgetMyTeam()
-  Object.assign(fake, { asked: [], down: false, extraGames: [], noGames: false, ranks: [1], broken: /^$/, game: PLAYED, noScores: false, replies: {} })
+  Object.assign(fake, { asked: [], sent: [], down: false, extraGames: [], noGames: false, ranks: [1], broken: /^$/, game: PLAYED, noScores: false, replies: {} })
   window.scrollTo = () => {}
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
-  vi.stubGlobal("fetch", async (url: string) => {
+  vi.stubGlobal("fetch", async (url: string, options?: RequestInit) => {
     fake.asked.push(url)
+    if (options?.method === "POST") fake.sent.push(JSON.parse(String(options.body)))
     if (url.endsWith("abc")) return new Response("{}", { status: 422 })
     const fails = fake.down || fake.broken.test(url)
     const body = fails ? undefined : answer(url)

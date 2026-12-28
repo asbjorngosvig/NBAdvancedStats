@@ -366,18 +366,26 @@ test("a diagram can be made with the keyboard, and its address shows the same", 
   await expect(page.getByRole("img", { name: /numbers are in the table/ })).toContainText("Bartholomew")
 })
 
-test("the blind test can be played with the keyboard on a phone, and keeps the count", async ({ page }) => {
-  await page.addInitScript(() => { Math.random = () => 0.6 }) // the same pair every time, because a very long name moves the table
-  await page.setViewportSize({ width: 375, height: 800 })
-  await page.goto("/blind-test")
-  await expect(page.getByRole("link", { name: "Blind test" })).toBeInViewport({ ratio: 0.98 }) // all but parts of a pixel
+test("Pick a player can be played with the keyboard on a phone, keeps the count, and shows what others picked", async ({ page }) => {
+  // The list depends on the date, and a very long name moves the table. So the pair with the shortest names is first.
+  await page.route("**/api/pairs", async (route) => {
+    const response = await route.fetch(), body = await response.json()
+    const long = (pair: number[]) => Math.max(...pair.map((id) => body.players.find((p: { id: number }) => p.id === id).name.length))
+    await route.fulfill({ response, json: { ...body, pairs: body.pairs.toSorted((a: number[], b: number[]) => long(a) - long(b)) } })
+  })
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.goto("/blind-test") // its old address
+  await expect(page).toHaveURL("/pick-a-player")
+  await expect(page.getByRole("link", { name: "Pick a player" })).toBeInViewport({ ratio: 0.98 }) // all but parts of a pixel
   const first = page.getByRole("button", { name: "Player A" }), main = page.locator("main"), table = main.getByRole("table")
   await first.waitFor()
   await expect(main.getByRole("link")).toHaveCount(0)
+  expect(await main.innerText()).not.toMatch(/\d%|answer/)
   const top = (await table.boundingBox())!.y
   await first.press("Enter")
   await expect(main.getByRole("heading", { name: /^Our rating (agrees|prefers)/ })).toBeFocused()
   await expect(main.locator('a[href^="/players/"]')).toHaveCount(2)
+  await expect(main.getByRole("status")).toContainText(/first to answer|\d answers?\./) // from the real API, which other tests ask too
   expect(Math.abs((await table.boundingBox())!.y - top)).toBeLessThanOrEqual(8) // only a long name moves it a little
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
   expect(await main.getByRole("region").evaluateAll((all) => all.filter((e) => e.scrollHeight > e.clientHeight).length)).toBe(0)
@@ -386,6 +394,44 @@ test("the blind test can be played with the keyboard on a phone, and keeps the c
   await expect(first).toBeVisible()
   await page.reload()
   await expect(main.getByText(/^[01] of 1$/)).toBeVisible()
+})
+
+test("what others picked in Pick a player fits and is readable in both themes", async ({ page }) => {
+  let total = 0
+  await page.route("**/api/pairs/answers", async (route) => {
+    const [a, b] = route.request().postDataJSON().pair
+    await route.fulfill({ json: { counted: true, answers: { [a]: total ? total - 1 : 0, [b]: 1 } } })
+  })
+  for (const theme of ["dark", "light"]) for (const [width, all, text] of [[360, 0, "You are the first"], [360, 12345, "12,345 answers"], [1280, 3, "3 answers"]] as const) {
+    total = all
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto("/pick-a-player")
+    await page.evaluate((t) => { localStorage.clear(); localStorage.setItem("theme", t) }, theme)
+    await page.reload()
+    await page.getByRole("button", { name: "Player A" }).click()
+    const status = page.locator("main").getByRole("status")
+    await expect(status).toContainText(text)
+    expect(await status.evaluate((e) => [e.scrollWidth - e.clientWidth, e.scrollHeight - e.clientHeight])).toEqual([0, 0])
+    const { violations } = await new AxeBuilder({ page }).disableRules(["label-content-name-mismatch"]).include("main").analyze()
+    expect(violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${n.target}`)), `${theme} ${width}`).toEqual([])
+  }
+})
+
+test("the bottom of the page leads to the privacy page, and has a button to X that is easy to press", async ({ page, baseURL }) => {
+  const others: string[] = []
+  page.on("request", (r) => { if (!r.url().startsWith(baseURL!) && !r.url().startsWith("data:")) others.push(r.url()) })
+  await page.setViewportSize({ width: 375, height: 800 })
+  await page.goto("/players/101")
+  await page.waitForLoadState("networkidle")
+  const footer = page.getByRole("contentinfo"), box = (await footer.getByRole("link", { name: "TheStatsMerchant on X" }).boundingBox())!
+  expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(40)
+  await footer.getByRole("link", { name: "Privacy" }).click()
+  await expect(page.getByRole("heading", { level: 1, name: "Privacy" })).toBeVisible()
+  await page.goto("/pick-a-player")
+  await page.getByRole("button", { name: "Player A" }).click()
+  await page.waitForLoadState("networkidle")
+  // What the privacy page says: no cookies, nothing from other sites, and only these things in the browser.
+  expect([others, await page.context().cookies(), await page.evaluate(() => Object.keys(localStorage))]).toEqual([[], [], ["pick-a-player"]])
 })
 
 test("the whole menu fits from a tablet up", async ({ page }) => {

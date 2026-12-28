@@ -1,4 +1,6 @@
-"""Read-only web API on top of the database:  python -m uvicorn nbastats.api:app
+"""Web API on top of the database:  python -m uvicorn nbastats.api:app
+
+It only reads the stats. The one thing it saves is how many picked each player, see answers.py.
 
 Interactive documentation is at /api/docs. Stats keep their database column names.
 """
@@ -19,8 +21,25 @@ from zoneinfo import ZoneInfo
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from . import awards, calculate, career, chances, db, depth, game, injuries, live, nicknames, periods, rating, starters
+from . import (
+    answers,
+    awards,
+    calculate,
+    career,
+    chances,
+    db,
+    depth,
+    game,
+    injuries,
+    live,
+    nicknames,
+    pairs,
+    periods,
+    rating,
+    starters,
+)
 from .calc import recent
 from .calc.common import BOX
 from .datasets import SCHEDULE, WHOLE_SEASON, build_catalog
@@ -767,6 +786,74 @@ def known(season: Season, table: str, key: str, column: str) -> dict[int, object
     if not rows:
         raise HTTPException(422, f"{column.lower()} is not known for {season.season}")
     return {r[key]: r.get(column) for r in rows}
+
+
+# --- Pick a player ---
+
+answer_limit = answers.Limit()
+
+
+def pairs_of(season: Season, number: int) -> list[tuple[int, int]]:
+    return season.cached(f"pairs {number}", "calc_player", lambda: pairs.choose(season.table("calc_player"), number))
+
+
+def this_season(database: OpenDatabase) -> Season:
+    return current(database, None, "Regular Season", False)
+
+
+ThisSeason = Annotated[Season, Depends(this_season)]
+
+
+@app.get("/api/pairs")
+def pairs_to_pick(season: ThisSeason):
+    """Pairs of players who are hard to choose between, the same for everyone and in the same order, with the stats to
+    compare. The list changes every second Monday."""
+    chosen = pairs_of(season, pairs.period())
+    used = {id for pair in chosen for id in pair}
+    return season.answer(pairs=chosen, players=[
+        {"id": p["PLAYER_ID"], "name": p["PLAYER_NAME"], "team_id": p["TEAM_ID"], "team": p["TEAM_ABBREVIATION"],
+         **{c: p[c] for c in (*pairs.STATS, pairs.RATING)}}
+        for p in season.table("calc_player") if p["PLAYER_ID"] in used])
+
+
+class Answer(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+    pair: Annotated[list[Annotated[int, Field(ge=1, le=MAX_ID)]], Field(min_length=2, max_length=2)]
+    choice: int | None = None
+
+
+async def sent_answer(request: Request) -> Answer:
+    """Read by hand, so that a large body is refused before it is in memory."""
+    if request.headers.get("sec-fetch-site", "same-origin") != "same-origin":
+        raise HTTPException(403, "Only from this website")
+    body = b""
+    async for part in request.stream():
+        body += part
+        if len(body) > 200:
+            raise HTTPException(413, "Too large")
+    try:
+        return Answer.model_validate_json(body)
+    except ValidationError:
+        raise HTTPException(422, 'Send {"pair": [id, id], "choice": id}') from None
+
+
+@app.post("/api/pairs/answers", openapi_extra={"requestBody": {"required": True, "content": {
+    "application/json": {"schema": Answer.model_json_schema()}}}})
+def pick(request: Request, answer: Annotated[Answer, Depends(sent_answer)], season: ThisSeason):
+    """Counts an answer, and tells how many picked each of the two. Without `choice` it only tells.
+
+    Only the total is saved. `counted` is false when the same address has answered this pair, or very many, in the last
+    hour. Someone who opened the page before the list changed can still answer the pairs of the one before."""
+    pair, now = tuple(sorted(answer.pair)), pairs.period()
+    if not any(pair in pairs_of(season, number) for number in (now, now - 1)):
+        raise HTTPException(404, "Not one of the pairs")
+    if answer.choice is not None and answer.choice not in pair:
+        raise HTTPException(422, "The choice is not one of the pair")
+    who = answers.visitor(request.headers.get("x-visitor") or (request.client and request.client.host))
+    counted = answer.choice is not None and answer_limit.take(
+        who, pair, lambda: answers.add(season.season, pair, answer.choice))
+    return JSONResponse({"counted": counted, "answers": answers.totals(season.season, pair)},
+                        headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/{kind}")

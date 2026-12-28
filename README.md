@@ -31,7 +31,8 @@ see [Deployment](#deployment).
 - [x] Website: diagrams of players and teams, which can be downloaded as images
 - [x] Website: careers of players beside each other in a diagram
 - [x] Website: my team, with its games first
-- [x] Website: a blind test, a game of picking the better of two players without their names
+- [x] Website: Pick a player, a game of picking the better of two players without their names, with what others picked
+- [x] Website: a page about privacy
 - [x] Website: press a stat to see what it means, and what the number is worth
 - [x] Website: scores of games being played, up to about ten minutes old
 - [ ] Website: playoffs
@@ -152,7 +153,8 @@ seasons if someone returns who began before all others. Without the earlier seas
 
 ### API
 
-Start the API on http://localhost:8000. It needs a database, and only reads from it.
+Start the API on http://localhost:8000. It needs a database, and only reads from it. The answers in [Pick a player](#pick-a-player)
+are saved in a file of their own, `answers.sqlite` beside the database, or where `ANSWERS_DB` says.
 Tables stay in memory until a job saves something, so edits made by hand only show after a
 restart.
 
@@ -173,6 +175,8 @@ http://localhost:8000/api/docs shows every option and lets you try it out.
 | `/api/standings` | Both conferences |
 | `/api/search?q=jokic` | Teams and players by name, accents optional, the highest rated first |
 | `/api/teams`, `/api/players` | Everyone with their stats. Can be sorted and filtered, for tables and leaderboards, with `percentiles=true` for the percentile of every stat, `award_eligible_only=true` for players on pace for season awards, and `conference`, `min_age` and `max_age` for this season |
+| `/api/pairs` | The pairs of Pick a player in their order, and the players with their stats |
+| `POST /api/pairs/answers` | Counts an answer, `{"pair": [1, 2], "choice": 1}`, and tells how many picked each of the two. Without `choice` it only tells. The only address that saves anything |
 | `/api/compare/players?ids=1,2` | Two to ten players, or `teams`, side by side |
 | `/api/spread/teams?stat=DRTG` | One stat of all teams, or of the `players` who are ranked, the best first, with the average. `group` for stats of another group |
 | `/api/careers?ids=2544,1629029&columns=PTS_PG,GP` | Every season of up to ten players, the first one first. `began` is when the career began, and without `complete` seasons since then are missing |
@@ -188,7 +192,7 @@ http://localhost:8000/api/docs shows every option and lets you try it out.
 To put another database in place, such as a backup, first stop the API and all jobs. Then delete
 `nba.sqlite-wal` and `nba.sqlite-shm` if they exist, or SQLite may mix them with the new file.
 
-Every address except `/api/status`, `/api/schedule`, `/api/best-games`, `/api/live` and `/api/games/{id}` takes `season` and `season_type`, by
+Every address except `/api/status`, `/api/pairs`, `/api/schedule`, `/api/best-games`, `/api/live` and `/api/games/{id}` takes `season` and `season_type`, by
 default the latest regular season. The schedule covers the whole season, starting from today
 unless you ask for other dates. Stats have the same names and units as in the database.
 
@@ -277,9 +281,10 @@ to the API and answer every other unknown address with `index.html`.
 | `/leaders/players`, `/leaders/teams` | The five best in twelve stats, and in every stat of a category |
 | `/compare/players?ids=1,2`, `/compare/teams?ids=1,2` | Up to four side by side, two of them with the stats between them, and with the best number in each row marked. The names stay at the top, and on phones the cards are small so that the numbers start on the first screen. Players with too few minutes also get bars |
 | `/diagrams` | Make a diagram of players or teams: scatter plot, bars, radar, the trend of a stat through the season, or careers side by side. The address holds everything that is chosen |
-| `/blind-test` | Two players without their names. Pick the better one, and see who they are and which one our rating prefers |
+| `/pick-a-player` | Two players without their names. Pick the better one, and see who they are, which one our rating prefers and what others picked. `/blind-test`, its old address, leads there |
 | `/glossary` | Every stat in plain words |
 | `/ratings` | How the ratings and the tiers work |
+| `/privacy` | What is saved about visitors, why and for how long |
 | `/standings`, `/schedule` | Both conferences or, with `view=expected`, the record of each team beside the one expected from its points, and a week of games with the top scorers of finished ones and a button for more |
 | `/games/{id}` | One game. Every place that shows a game leads here |
 
@@ -289,8 +294,8 @@ don't exist for the choice are left out, and so are the filters for conference a
 
 Pressing the name of a stat opens a small box with its full name, what it means and a link to the glossary. On the pages of players and teams, in the comparison
 and in the preview of a game it also has the number, its rank, the average, and everyone in the league as a dot, the best to the right.
-The average of players is that of those who are ranked. A career has no rank or average, and a single game only the explanation. In the
-blind test the numbers come after the choice. In tables a press on a name sorts, so there the box opens when the name is held, or with Shift and Enter, and in the
+The average of players is that of those who are ranked. A career has no rank or average, and a single game only the explanation. In
+Pick a player the numbers come after the choice. In tables a press on a name sorts, so there the box opens when the name is held, or with Shift and Enter, and in the
 tables of all players and teams also when a number is pressed. For the Tab key each group of names is one stop, and the arrows go through them.
 
 The badge next to a player or team comes from their overall rating: S+ from 97, S from 90, A from 70,
@@ -317,13 +322,29 @@ skipped until they have a new day. The game of the team comes first in its day i
 The choice is kept in the visitor's own browser, as `my-team` and `my-team-dismissed`, without an account, and not part of any request for data: the
 page loads the games of all teams and finds those of the chosen one. A logo that is not in the browser yet is asked for, though, which can hint at it. Other open tabs follow at once. If the browser stores nothing, it is kept until the page is closed.
 
-#### Blind test
+#### Pick a player
 
 The pairs are players with at least 24 minutes per game, whose ratings are 2 to 6 points apart, where neither is ahead in all
-six stats. They have the same main position if possible. The last 300 pairs do not come again while there are others, and nobody
-is in two pairs in a row. How often the visitor agreed with the rating is kept in their own browser, as `blind-test`, and is
-never sent anywhere. If the browser stores nothing, it is kept until the page is closed. The names are in the answer from the
-API, but not in the page before the choice.
+six stats. Those with the same main position come first. `pairs.py` makes a list of up to 200, and everyone gets the same ones in the same
+order, so that the first pairs quickly have answers from others. A new list begins every second Monday. The list is not saved, because it
+follows from the date and the stats: after new data most pairs are still there, in about the same order.
+
+The website takes the first pair that the visitor has not seen, and nobody is in two pairs in a row if that can be avoided. When all are
+played, they come again from the beginning. The names are in the answer from the API, but not in the page before the choice. What others
+picked is only asked for after it.
+
+How often the visitor agreed with the rating and the last 1,000 pairs are kept in their own browser, as `pick-a-player`. A pair that is
+there is not counted again, also after a reload. If the browser stores nothing, it is kept until the page is closed.
+
+The server only saves totals: the season, the pair, and how many picked each player (`answers.py`). To make it hard to vote many times, an
+address counts once for each pair and for at most 150 pairs, until the memory of that is cleared, which is an hour after the first answer in
+it. It is never written to disk. An address that belongs to nobody, such as one from Docker's own network, can answer the same pair again, but all of those
+together only 600 times in an hour. Other websites can't send answers from the browsers of their visitors. If the answer can't be saved, the game goes on without the numbers.
+
+#### Privacy
+
+`/privacy` tells visitors what is saved. Whoever changes that must change the page too. A test fails when another file uses the storage of the
+browser, sends requests or has an address of another site.
 
 #### Diagrams
 
@@ -378,7 +399,8 @@ are from the latest of these days.
 
 Two containers run on the server: `api`, and `web` with the finished website, which sends `/api` to the first. Neither has a port of its own.
 In front is a Caddy that all websites on the server share. It gets the HTTPS certificates, and reaches `web` through the Docker network
-`web`, or the one in `SHARED_NETWORK`. The database is in the volume `thestatsmerchant-data`. The API may use 512 MB of memory and the website 96 MB.
+`web`, or the one in `SHARED_NETWORK`. The volume `thestatsmerchant-data` has the database and, in `answers.sqlite`, the
+answers in Pick a player. The API makes that file by itself, and new data does not touch it. The API may use 512 MB of memory and the website 96 MB.
 
 NBA.com does not answer the server, probably because of where it is. So your own computer downloads the data, and sends the finished database to the
 server, where visitors see it at once. For the same reason the scores of games being played are missing online.
@@ -420,6 +442,9 @@ Only the code comes this way. A version that needs new data shows it after the n
 | `deploy/deploy.py --now` | Puts the newest `main` online at once, without waiting for its tests on GitHub, also one that failed before |
 | `tail ~/logs/thestatsmerchant.log` | Which versions went online, and why one did not |
 | `cd deploy && docker compose logs api` | Messages of the API |
+
+The containers keep no list of visits. Only errors are in their logs, without addresses of visitors. The shared Caddy tells `web` who
+a visitor is, and logs what its own settings say.
 
 ## Testing
 
@@ -470,6 +495,7 @@ failed, incomplete or outdated datasets. It exits with code 1 if the data has er
 | `backend/nbastats/nicknames.py` | Nicknames of teams and players, for the search |
 | `backend/nbastats/chances.py` | The chance of winning a game, from the scores of earlier games |
 | `backend/nbastats/rating.py` | The ratings of players and teams |
+| `backend/nbastats/pairs.py`, `backend/nbastats/answers.py` | The pairs of Pick a player, and how many picked each player |
 | `backend/nbastats/awards.py` | Who can still win season awards |
 | `backend/nbastats/validate.py` | Data checks |
 | `backend/nbastats/load.py` | Puts a database that was sent to the server in place |
@@ -477,7 +503,7 @@ failed, incomplete or outdated datasets. It exits with code 1 if the data has er
 | `backend/tests/` | Tests |
 | `frontend/src/lib/stats.ts` | The categories and columns of the stats tables |
 | `frontend/src/lib/myteam.ts` | The team the visitor has chosen |
-| `frontend/src/lib/blind.ts` | The pairs and the results of the blind test |
+| `frontend/src/lib/pick.ts` | Pick a player: the next pair, sending the answer, and the visitor's results |
 | `frontend/src/lib/period.ts` | The chosen season, and which stats exist for it |
 | `frontend/src/lib/expected.ts` | Records beside the expected ones |
 | `frontend/src/lib/diagram.ts`, `frontend/src/lib/picture.tsx`, `frontend/src/components/Diagrams.tsx` | The numbers, the image and the drawing of the diagrams |
@@ -488,7 +514,7 @@ failed, incomplete or outdated datasets. It exits with code 1 if the data has er
 | `frontend/src/test/` | Website tests. `groups.json` lists the stats the API really offers, and where low is good |
 | `frontend/browser/` | Tests of the finished website in Chrome, with the made-up league in `backend/tests/demo.py` |
 | `deploy/` | Everything for the server, see [Deployment](#deployment). `publish.py` sends the data to it, and `deploy.py` puts new versions online. `test.py` starts it with the made-up league and checks it |
-| `data/` | The database, not in git |
+| `data/` | The database, and the answers in Pick a player. Not in git |
 | `.github/`, `.githooks/` | Automatic checks on GitHub, quick ones before pushes, and suggested package updates |
 | `.claude/launch.json` | Lets the Claude app start the API and the website |
 | `CLAUDE.md`, `.claude/agents/` | Workflow rules, the QA reviewer, and the monkey tester who tries to break the website |

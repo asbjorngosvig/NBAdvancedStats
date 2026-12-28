@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { SmallTable } from "../components/SmallTable"
 import { StatBox } from "../components/StatBox"
 import { MemoryRouter } from "react-router"
-import { forgetResults } from "../lib/blind"
+import { forgetResults } from "../lib/pick"
 import { entryOf, explain, explainHead } from "../lib/explain"
 import { HEADLINE, PLAYED, PROFILE } from "../lib/profile"
 import { columnOf } from "../lib/stats"
@@ -318,15 +318,15 @@ describe("in tables", () => {
   })
 })
 
-describe("in the blind test", () => {
+describe("in Pick a player", () => {
   beforeEach(() => {
     forgetResults()
-    fake.replies["/api/players"] = { season: "2026-27", rows: [1, 2].map((id) => ({ id, name: `Name${id} Last${id}`, team_id: 1, team: "BOS", position: "G", RATING: 60 + 3 * id, MIN_PG: 30,
+    fake.replies["/api/pairs"] = { season: "2026-27", pairs: [[1, 2]], players: [1, 2].map((id) => ({ id, name: `Name${id} Last${id}`, team_id: 1, team: "BOS", RATING: 60 + 3 * id,
       PTS_PG: id, REB_PG: 50 - id, AST_PG: 4, TS_PCT: 0.6, STOCKS_PG: 1, BPM: 1 })) }
     fake.replies["/api/spread/players"] = { ranked: [[2, 2], [1, 1]], average: 1.5 }
   })
   it("reveals nothing before the choice, and everything after it", async () => {
-    open("/blind-test")
+    open("/pick-a-player")
     const points = async () => userEvent.click(within(await screen.findByRole("rowheader", { name: "PTS" })).getByRole("button"))
     await points()
     expect(text()).toBe("Points per gamePoints scoredSee the glossary")
