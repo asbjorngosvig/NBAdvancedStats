@@ -497,3 +497,24 @@ test.describe("on a phone", () => {
     await expect(box).toHaveCount(0)
   })
 })
+
+test("the numbers of a profile can be selected, and pressing them explains the stat", async ({ page }) => {
+  await page.goto("/teams/1", { waitUntil: "networkidle" })
+  const box = page.getByRole("dialog"), selected = () => page.evaluate(() => getSelection()!.toString().trim())
+  const headline = page.locator("dl div", { has: page.getByRole("button", { name: "OPP PTS, Opponents' points per game" }) }).locator("dd").first()
+  const row = page.locator("li:has(> [data-cover]) > span:nth-of-type(2)").first()
+  for (const number of [headline, row]) {
+    await number.scrollIntoViewIfNeeded()
+    const { x, y, width, height } = (await number.boundingBox())!, text = (await number.innerText()).trim()
+    await page.mouse.move(x + width - 1, y + height / 2)
+    await page.mouse.down()
+    await page.mouse.move(x - 2, y + height / 2, { steps: 5 })
+    await page.mouse.up()
+    expect(await selected()).toContain(text.slice(1, -1))
+    await expect(box).toHaveCount(0)
+    await number.click()
+    await expect(box).toBeVisible()
+    await number.click()
+    await expect(box).toHaveCount(0)
+  }
+})

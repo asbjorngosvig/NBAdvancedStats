@@ -89,13 +89,18 @@ function Box({ shown }: { shown: Shown }) {
       element.style.left = `${Math.max(EDGE, Math.min(from.left, width - EDGE - own.width))}px`
       element.style.top = `${Math.max(EDGE, top)}px`
     }
+    // The names above a table stay in place while its rows scroll, so how far it was scrolled counts too.
+    const around = new Map<Element, [number, number]>()
+    for (let e: Element | null = anchor; e; e = e.parentElement) around.set(e, [e.scrollTop, e.scrollLeft])
     const scrolled = (e: Event) => {
       if (e.target instanceof Node && element.contains(e.target)) return
+      const from = e.target instanceof Element && around.get(e.target)
+      if (from && Math.hypot(e.target.scrollTop - from[0], e.target.scrollLeft - from[1]) > FAR) return hideStat()
       const now = pressable.getBoundingClientRect()
       if (!anchor.isConnected || Math.hypot(now.top - start.top, now.left - start.left) > FAR) hideStat()
       else put()
     }
-    const pressed = (e: Event) => { if (![element, anchor].some((own) => own.contains(e.target as Node))) hideStat() }
+    const pressed = (e: Event) => { if (![element, pressable].some((own) => own.contains(e.target as Node))) hideStat() }
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") hideStat() }
     put()
     element.focus({ preventScroll: true })

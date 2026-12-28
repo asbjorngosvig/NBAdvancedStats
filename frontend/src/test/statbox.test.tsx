@@ -136,6 +136,37 @@ describe("closing", () => {
     closed()
   })
 
+  it("opens with a press on the number too, but not by dragging over it or a double press, which select", async () => {
+    const number = (await player()).getByText("20.0")
+    await userEvent.click(number)
+    expect(screen.getByRole("dialog", { name: "Points per game" })).toBeTruthy()
+    await userEvent.keyboard("{Escape}")
+    closed()
+    fireEvent.mouseDown(number, { clientX: 40 })
+    fireEvent.click(number, { clientX: 20, detail: 1 })
+    closed()
+    fireEvent.mouseDown(number, { clientX: 40 })
+    fireEvent.click(number, { clientX: 40, detail: 2 })
+    closed()
+  })
+
+  it("closes when the table around it scrolls, though the names of its columns stay in place", async () => {
+    const button = (await player()).getByRole("button", { name: "PTS, Points per game" })
+    await userEvent.click(button)
+    const around = button.parentElement!
+    around.scrollTop = 50
+    fireEvent.scroll(around)
+    expect(screen.getByRole("dialog")).toBeTruthy()
+    around.scrollTop = 70
+    fireEvent.scroll(around)
+    closed()
+  })
+
+  it.each(["/glossary#%", "/glossary#other-%2B%2F%E2%88"])("shows the glossary at the damaged address %s", async (path) => {
+    open(path)
+    expect(await screen.findByRole("heading", { name: "What the stats mean" })).toBeTruthy()
+  })
+
   it("follows a little scrolling and closes when it is scrolled away", async () => {
     const button = (await player()).getByRole("button", { name: /^PTS/ })
     await userEvent.click(button)

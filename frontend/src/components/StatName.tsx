@@ -11,6 +11,16 @@ export function StatName({ label, about, cover = false, className = "" }: { labe
   )
 }
 
+/** For the box around a name with `cover`, where the parts that can be selected are `relative` and so above the cover. A press on them opens the explanation too, but not dragging or a double press, which select. */
+let from = { x: 0, y: 0 }
+export const pressable = {
+  onMouseDown: (e: React.MouseEvent) => { from = { x: e.clientX, y: e.clientY } },
+  onClick: (e: React.MouseEvent<HTMLElement>) => {
+    if ((e.target as Element).closest("a, button") || e.detail > 1 || Math.hypot(e.clientX - from.x, e.clientY - from.y) > 4) return
+    e.currentTarget.querySelector<HTMLElement>("[data-cover]")?.click()
+  },
+}
+
 const STEP: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }
 
 /** Makes the names of stats in an element one stop for the Tab key. The arrows, Home and End go through them. */

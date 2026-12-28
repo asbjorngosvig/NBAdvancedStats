@@ -22,8 +22,13 @@ export function glossary(kind: Kind) {
   })).filter((c) => c.stats.length)
 }
 
+/** The entry that an address asks for. None if the address is damaged, such as a link that was cut off. */
+function entryIn(hash: string) {
+  try { return decodeURIComponent(hash.slice(1)) } catch { return "" }
+}
+
 export function GlossaryPage() {
-  const [text, setText] = useState(""), asked = decodeURIComponent(useLocation().hash.slice(1))
+  const [text, setText] = useState(""), asked = entryIn(useLocation().hash)
   useEffect(() => {
     const entry = document.getElementById(asked)
     entry?.scrollIntoView({ block: "center" })

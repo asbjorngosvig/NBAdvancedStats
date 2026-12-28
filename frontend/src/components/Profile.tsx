@@ -6,7 +6,7 @@ import type { Column } from "../lib/stats"
 import { explain, explainNumbers, type About } from "../lib/explain"
 import { tierOfStat } from "../lib/tiers"
 import { Panel } from "./Page"
-import { StatName, useStatGroup } from "./StatName"
+import { pressable, StatName, useStatGroup } from "./StatName"
 
 const rankOf = (s?: Stat) => (s?.rank ? `${ordinal(s.rank)} of ${s.of}` : "Not ranked")
 
@@ -21,10 +21,10 @@ function Numbers({ columns, value, below, about, className }: {
   return (
     <dl {...group} className={`grid grid-cols-3 overflow-hidden ${className}`}>
       {columns.map((c) => (
-        <div key={c.stat} className="relative flex flex-col px-4 py-3 shadow-[0_0_0_0.5px_var(--line)]" title={c.title}>
-          <dt className="caps"><StatName cover label={c.label} about={about(c)} /></dt>
-          <dd className="text-[24px] leading-tight font-bold tabular-nums">{format(value(c), c.format)}</dd>
-          {below(c) && <dd className="text-[12px] text-soft">{below(c)}</dd>}
+        <div key={c.stat} {...pressable} className="group relative flex flex-col px-4 py-3 shadow-[0_0_0_0.5px_var(--line)]" title={c.title}>
+          <dt className="caps"><StatName cover label={c.label} about={about(c)} className="group-hover:text-accent" /></dt>
+          <dd className="relative w-fit text-[24px] leading-tight font-bold tabular-nums">{format(value(c), c.format)}</dd>
+          {below(c) && <dd className="relative w-fit text-[12px] text-soft">{below(c)}</dd>}
         </div>
       ))}
     </dl>
@@ -90,20 +90,20 @@ export function Percentiles({ kind, id, stats }: { kind: Kind; id: number; stats
               const s = stats[perGame(c)]
               const p = s?.percentile
               return (
-                <li key={c.stat} className={ROW}
+                <li key={c.stat} {...pressable} className={`group ${ROW}`}
                   title={`${c.title}${s?.rank ? `. ${ordinal(s.rank)} of ${s.of}` : ""}`}>
-                  <StatName cover label={c.label} about={worth(kind, id, c, stats)} className="truncate" />
+                  <StatName cover label={c.label} about={worth(kind, id, c, stats)} className="truncate group-hover:text-accent" />
                   <span className="relative h-2 rounded-full bg-raised" aria-hidden>
                     {p != null && <span className="grow-bar absolute inset-y-0 left-0 rounded-full" style={{
                       width: `${Math.max(p, 1.5)}%`,
                       background: tierOfStat(c.stat, s.value, p)!.color,
                     }} />}
                   </span>
-                  <span className="text-right font-semibold tabular-nums">{format(s?.value, c.format)}{s?.value == null ? "" : unit(c.format)}</span>
-                  <span className="text-right text-[12px] tabular-nums">
+                  <span className="relative text-right font-semibold tabular-nums">{format(s?.value, c.format)}{s?.value == null ? "" : unit(c.format)}</span>
+                  <span className="relative text-right text-[12px] tabular-nums">
                     <span className="sr-only">{s?.rank ? "Rank " : ""}</span>{s?.rank ? ordinal(s.rank) : <span className="text-soft">–</span>}
                   </span>
-                  <span className="text-right text-[12px] text-soft tabular-nums">
+                  <span className="relative text-right text-[12px] text-soft tabular-nums">
                     {p == null ? "–" : Math.round(p)}<span className="sr-only">{p == null ? "" : " percentile"}</span>
                   </span>
                 </li>
