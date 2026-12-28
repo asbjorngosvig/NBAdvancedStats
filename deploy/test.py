@@ -62,6 +62,8 @@ def website():
     status, headers, page = get("/")
     origin = "https://thestatsmerchant.com"
     check("the front page", status == 200 and "<title>NBA Stats," in page and 'href="/players"' in page)
+    check("the search and leader categories before scripts run",
+          "Search for a player or team" in page and "Points per game" in page)
     check("pages are asked for again, so a new version shows at once", headers["Cache-Control"] == "no-cache")
     check("browsers don't guess types", headers["X-Content-Type-Options"] == "nosniff")
     for path in ("/players/101?season=2025-26", "/teams/1", "/games/00123", "/privacy"):

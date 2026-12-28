@@ -112,6 +112,41 @@ test("the score of a game being played fits and is readable", async ({ page }) =
   }
 })
 
+test("loading a profile keeps the footer below the screen", async ({ page }) => {
+  const pending = Promise.withResolvers<void>()
+  await page.route("**/api/players/101", async route => {
+    await pending.promise
+    await route.continue()
+  })
+  try {
+    await page.goto("/players/101")
+    await expect(page.getByText("Loading…", { exact: true })).toBeVisible()
+    for (const width of [375, 1366]) {
+      await page.setViewportSize({ width, height: 812 })
+      expect((await page.getByRole("contentinfo").boundingBox())!.y).toBeGreaterThanOrEqual(812)
+    }
+  } finally { pending.resolve() }
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
+})
+
+test("on phones the leaders wait below the space for five best games", async ({ page }) => {
+  const pending = Promise.withResolvers<void>()
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.route("**/api/best-games", async route => {
+    await pending.promise
+    await route.continue()
+  })
+  const panel = page.getByRole("region", { name: "Best games" })
+  try {
+    await page.goto("/")
+    await expect(panel.getByRole("status")).toBeVisible()
+    const box = (await panel.boundingBox())!
+    expect(box.y + box.height).toBeGreaterThanOrEqual(812)
+  } finally { pending.resolve() }
+  await expect(panel.getByRole("status")).toHaveCount(0)
+  await expect(panel.getByRole("listitem").first()).toBeVisible()
+})
+
 test("the bars of a player fit from phone to desktop, also with a long career", async ({ page }) => {
   await page.route("**/api/players/101", async (route) => {
     const response = await route.fetch(), body = await response.json()

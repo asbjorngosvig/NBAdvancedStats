@@ -331,6 +331,9 @@ the trade is not in the data. Each game opens with a press, and the arrow keys g
 Season highs are the most points, rebounds, assists, steals and blocks and the best TS% in a game of this season, where TS% needs at least 10 shots, and each leads to that game. Of equal games it is the latest. They are not shown for the last ten games, for seasons without a game log, or for a player with a single game. The schedule has two weeks and a button for more. The page of a game compares the leaders of both teams in points, assists, rebounds and stocks, and has the last five games between them. Every list with stats of players, games, lineups, plays or shots can be
 sorted by pressing the name of a stat: in tables, box scores, and on player and team pages.
 
+While a profile loads, the footer stays below the first screen. The home page leaves room for the
+best games until they arrive, then fits the list to the number of performances available.
+
 #### My team
 
 A visitor can choose one team, with the star on the page of the team or with "Choose my team" on the front page, which can be dismissed for good.
