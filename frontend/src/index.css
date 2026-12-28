@@ -12,7 +12,7 @@
   --text-top: #ffc53d; --weight-top: 700; --text-s: #b794ff; --text-a: #5cb3ff; --text-b: var(--ink); --text-c: #b9bfca; --text-d: var(--soft); --text-f: #f4777b; --good: #5ccb8a; --bad: #f4777b; --row: #434b59;
   --badge-top: linear-gradient(135deg, #fff0b8, #f2bf49 45%, #ee8a3c);
   --glow-1: #4d3fae; --glow-2: #8a5a1c; --glow: 26%;
-  --series-1: #9887ef; --series-2: #00a888; --series-3: #d28e05; /* of diagrams, tested for colour blindness */
+  --series-1: #9887ef; --series-2: #00a888; --series-3: #d28e05; --series-4: #e5484d; /* of diagrams, tested for colour blindness */
   /* Squares with the Game Score, from a poor game to a great one */
   --game-0: color-mix(in oklab, var(--accent) 12%, var(--surface)); --game-1: color-mix(in oklab, var(--accent) 28%, var(--surface));
   --game-2: color-mix(in oklab, var(--accent) 46%, var(--surface)); --game-3: color-mix(in oklab, var(--accent) 76%, var(--surface)); --game-4: var(--accent);
@@ -25,7 +25,7 @@
   --tier-top: #dd9a00; --tier-s: #a36ee8; --tier-a: #4597d6; --tier-b: #6d9d92; --tier-c: #8b929d; --tier-d: #b3b8c1; --tier-f: #d9a3a3; --on-tier-d: #14121f;
   --text-top: #e87400; --weight-top: 800; --text-s: #a03dfe; --text-a: #0073e6; --text-b: #343a46; --text-c: #5a6170; --text-d: var(--soft); --text-f: #d42a63; --good: #037c37; --bad: #d42a63; --row: #c3c7d3;
   --glow-1: #8f86f5; --glow-2: #f0b04a; --glow: 16%;
-  --series-1: #5a4fd0; --series-2: #00a58a; --series-3: #dd8a00;
+  --series-1: #5a4fd0; --series-2: #00a58a; --series-3: #dd8a00; --series-4: #c0392b;
   color-scheme: light;
 }
 

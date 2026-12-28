@@ -34,6 +34,11 @@ export type Schedule = { season: string; updated_at: string; total: number; rows
 export type Career = { seasons: number; games: number; stats: Record<string, number | null> }
 /** One season of a player, with the same stats as a career. */
 export type SeasonRow = { season: string; teams: string[]; stats: Career["stats"] }
+/** Players at the same point of their careers. Without `complete` the first row is not the start of the career. */
+export type Careers = {
+  season: string; unfinished: string | null
+  players: { id: number; name: string; began: string | null; complete: boolean; rows: SeasonRow[] }[]
+}
 export type Player = {
   id: number; name: string; team_id: number | null; team: string | null; teams_this_season: string[]
   position: string | null; age: number | null; number: string | null; height: string | null; weight: string | null

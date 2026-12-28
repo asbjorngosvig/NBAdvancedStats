@@ -28,6 +28,7 @@ version of the website work. It is not online yet.
 - [x] Website: a preview before each game, with the chances of winning
 - [x] Website: the record each team would be expected to have from its points
 - [x] Website: diagrams of players and teams, which can be downloaded as images
+- [x] Website: careers of players beside each other in a diagram
 - [x] Website: a blind test, a game of picking the better of two players without their names
 - [x] Website: scores of games being played, up to about ten minutes old
 - [ ] Website: playoffs
@@ -170,6 +171,7 @@ http://localhost:8000/api/docs shows every option and lets you try it out.
 | `/api/search?q=jokic` | Teams and players by name, accents optional, the highest rated first |
 | `/api/teams`, `/api/players` | Everyone with their stats. Can be sorted and filtered, for tables and leaderboards, with `percentiles=true` for the percentile of every stat, `award_eligible_only=true` for players on pace for season awards, and `conference`, `min_age` and `max_age` for this season |
 | `/api/compare/players?ids=1,2` | Two to ten players, or `teams`, side by side |
+| `/api/careers?ids=2544,1629029&columns=PTS_PG,GP` | Every season of up to ten players, the first one first. `began` is when the career began, and without `complete` seasons since then are missing |
 | `/api/teams/{id}`, `/api/players/{id}` | Details and calculated stats, and for players the career until this season and `seasons`, those with stats. A player who did not play in the season has empty `stats` |
 | `/api/players/{id}/stats/{group}` | Another group, such as `shot_zones` or `track_drives`. Also for teams |
 | `/api/players/{id}/games`, `/play-types`, `/on-off` | Game log, for players with the Game Score of each game, play types and on/off, the last two with the place in the league. Also for teams |
@@ -256,7 +258,7 @@ to the API and answer every other unknown address with `index.html`.
 | `/players/{id}`, `/teams/{id}` | This season and the career of a player, with a table of all seasons where each leads to its page. Percentiles, games, shot zones, play types, on/off, for players season highs, and for teams lineups, players, injuries and depth |
 | `/leaders/players`, `/leaders/teams` | The five best in twelve stats, and in every stat of a category |
 | `/compare/players?ids=1,2`, `/compare/teams?ids=1,2` | Up to four side by side, two of them with the stats between them, and with the best number in each row marked. The names stay at the top, and on phones the cards are small so that the numbers start on the first screen. Players with too few minutes also get bars |
-| `/diagrams` | Make a diagram of players or teams: scatter plot, bars, radar or the trend of a stat through the season. The address holds everything that is chosen |
+| `/diagrams` | Make a diagram of players or teams: scatter plot, bars, radar, the trend of a stat through the season, or careers side by side. The address holds everything that is chosen |
 | `/blind-test` | Two players without their names. Pick the better one, and see who they are and which one our rating prefers |
 | `/glossary` | Every stat in plain words |
 | `/ratings` | How the ratings and the tiers work |
@@ -300,6 +302,12 @@ game keeps it open with links, and the address can be shared with a button.
 | Bars | One stat, for the 5 to 30 highest or lowest, with the chosen ones pointed out. Those further down come after them with their place. Or only the chosen ones, up to 20 |
 | Radar | The percentiles of up to three in 3 to 10 stats. Those with too few minutes are placed where their numbers would be among the ranked |
 | Trend | One stat in every game, for up to three, with the average of the last 5, 10 or 20 games. Percentages are made shots through attempts in all of those games. Only for this season |
+| Careers | One stat in every season of up to four players, with the first season of all of them beside each other. Box score stats per game or added up through the career. Only players |
+
+The careers start with James, Durant, Curry and Dončić. The first season is the first one with a game, so someone who was injured
+in all of the first year begins the year after. A season that is missed later is a gap in the line, and still counts in the number of the season.
+A traded player has one number for the whole season. The dashed end is the season that is not over yet. Our seasons begin with 2003-04, so players who came to the league before
+that, or whose first year is not known, get no line, and the page says so.
 
 Where a low number is good, the scatter plot turns the axis around, and the radar has it further out. The scatter plot
 and the lists of the highest and lowest leave out players with too few minutes to be ranked, but the scatter plot can show everyone.

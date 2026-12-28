@@ -4,7 +4,7 @@ import { FONT, PictureSvg, type Picture } from "../components/Diagrams"
 
 /** The drawing is 800 wide and twice as many pixels, so the text can be read when the image is shown on a phone. */
 export const WIDTH = 800, SCALE = 2
-const COLORS = ["--ink", "--soft", "--line", "--surface", "--accent", "--bar", "--series-1", "--series-2", "--series-3"]
+const COLORS = ["--ink", "--soft", "--line", "--surface", "--accent", "--bar", "--series-1", "--series-2", "--series-3", "--series-4"]
 
 async function imageFrom(url: string): Promise<HTMLImageElement> {
   const image = new Image()
