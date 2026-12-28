@@ -30,10 +30,12 @@ def job(code: str):
     run(*COMPOSE, "run", "--rm", "-T", "job", "python", "-c", PREPARE + code)
 
 
-def get(path: str):
-    """Status, headers and text of an address."""
+def get(path: str, body: bytes | None = None, **headers):
+    """Status, headers and text of an address. With a body it is sent there."""
+    ask = urllib.request.Request(f"http://127.0.0.1:{PORT}{path}", body, {k.replace("_", "-"): v
+                                                                         for k, v in headers.items()})
     try:
-        with urllib.request.urlopen(f"http://127.0.0.1:{PORT}{path}", timeout=20) as r:
+        with urllib.request.urlopen(ask, timeout=20) as r:
             return r.status, r.headers, r.read().decode()
     except urllib.error.HTTPError as e:
         return e.code, e.headers, e.read().decode()
@@ -63,11 +65,27 @@ def website():
     check("a logo", "<svg" in get("/logos/BOS.svg")[2])
 
 
+def answer(address: str, body: dict | None = None, **headers):
+    """Picks the first player of the first pair, as sent by the Caddy in front. Returns if it counted, and the total."""
+    pair = json.loads(get("/api/pairs")[2])["pairs"][0]
+    status, _, text = get("/api/pairs/answers", json.dumps(body or {"pair": pair, "choice": pair[0]}).encode(),
+                          X_Forwarded_For=address, **headers)
+    if status != 200:
+        return status
+    found = json.loads(text)
+    return found["counted"], found["answers"][str(pair[0])]
+
+
 def api():
     def status():
         return json.loads(get("/api/status")[2])
     before = status()
     check("the API has the made-up league", before["seasons"][0]["season"] == "2026-27")
+    check("an answer is saved", answer("8.8.8.8") == (True, 1))
+    check("the same visitor counts once, whatever the request says",
+          answer("8.8.8.8", X_Visitor="9.9.9.9") == answer("9.9.9.9, 8.8.8.8") == (False, 1))
+    check("another visitor counts", answer("1.1.1.1") == (True, 2))
+    check("a large answer is refused", answer("8.8.8.8", {"pair": [1] * 1000}) == 413)
     status_code, headers, _ = get("/api/nothing/at/all/here")
     check("an unknown address of the API is not a page", status_code == 404 and "json" in headers["Content-Type"])
     job("db.set_status(con, 'team_games', '2026-27', 'Regular Season', 1, 1); "
@@ -87,13 +105,19 @@ def api():
         with (Path(folder) / "sent.sqlite").open("rb") as sent:
             loaded = run(*COMPOSE, *publish.LOAD.split("docker compose ")[1].split(), stdin=sent, check=False)
     check("data that is sent shows without a restart", loaded.returncode == 0 and "2100" in json.dumps(status()))
+    run(*COMPOSE, "up", "-d", "--force-recreate", "--wait", "--wait-timeout", "90", "api", capture_output=True)
+    check("answers survive new data and a new container", answer("8.8.4.4") == (True, 3))
     refused = run(*COMPOSE, "run", "--rm", "-T", "job", input="nonsense", check=False, capture_output=True)
     check("nonsense is refused and changes nothing", refused.returncode == 1 and "2100" in json.dumps(status()))
     user = run(*COMPOSE, "exec", "-T", "api", "id", "-u", capture_output=True).stdout.strip()
     check("the API is not root", user == "10001")
+    check("the documentation, which gets files from other sites, is not online", get("/api/docs")[0] == 404)
     run(*COMPOSE, "stop", "api")
     check("pages work without the API", get("/")[0] == 200)
-    check("and the API says that it is gone", get("/api/status")[0] in (502, 503, 504))
+    check("and the API says that it is gone", get("/api/status", X_Forwarded_For="8.8.8.8")[0] in (502, 503, 504))
+    log = run(*COMPOSE, "logs", capture_output=True).stdout
+    check("the logs don't say who the visitors were",
+          "server running" in log and not any(who in log for who in ("8.8.8.8", "8.8.4.4", "1.1.1.1", "Python-urllib")))
 
 
 def shared_caddy():

@@ -4,6 +4,20 @@
 	admin off
 	persist_config off
 	auto_https off
+	servers {
+		# The Caddy in front says who the visitor is. Only programs on this server are believed.
+		trusted_proxies static private_ranges
+		trusted_proxies_strict
+	}
+	# Only errors are logged. The privacy page says that nothing about visitors is, so the log leaves that out.
+	log {
+		format filter {
+			request>remote_ip delete
+			request>remote_port delete
+			request>client_ip delete
+			request>headers delete
+		}
+	}
 }
 
 :8080 {
@@ -16,7 +30,12 @@
 	}
 
 	handle /api/* {
-		reverse_proxy api:8000
+		request_body {
+			max_size 1KB
+		}
+		reverse_proxy api:8000 {
+			header_up X-Visitor {client_ip}
+		}
 	}
 
 	# Their names change with their contents.

@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect } from "react"
-import { Link, Navigate, Route, Routes, useLocation } from "react-router"
+import { Navigate, Route, Routes, useLocation } from "react-router"
 import { GamesBar } from "./components/GamesBar"
+import { Footer } from "./components/Footer"
 import { Header } from "./components/Header"
 import { Loading, Page } from "./components/Page"
 import { StatBox } from "./components/StatBox"
@@ -10,6 +11,7 @@ import { GlossaryPage } from "./pages/GlossaryPage"
 import { HomePage } from "./pages/HomePage"
 import { ComparePage } from "./pages/ComparePage"
 import { LeadersPage } from "./pages/LeadersPage"
+import { PrivacyPage } from "./pages/PrivacyPage"
 import { RatingsPage } from "./pages/RatingsPage"
 import { StandingsPage } from "./pages/StandingsPage"
 import { StatsPage } from "./pages/StatsPage"
@@ -17,7 +19,7 @@ import { TeamPage } from "./pages/TeamPage"
 
 // Large parts that the other pages do not need: the chart library, drawing, and the list of photos.
 const PlayerPage = lazy(() => import("./pages/PlayerPage"))
-const BlindTestPage = lazy(() => import("./pages/BlindTestPage"))
+const PickPage = lazy(() => import("./pages/PickPage"))
 const DiagramsPage = lazy(() => import("./pages/DiagramsPage"))
 
 /** Sends a short address to the full one, with everything after the question mark. */
@@ -52,7 +54,9 @@ export function App() {
             <Route path="/glossary" element={<GlossaryPage />} />
             <Route path="/ratings" element={<RatingsPage />} />
             <Route path="/schedule" element={<SchedulePage />} />
-            <Route path="/blind-test" element={<BlindTestPage />} />
+            <Route path="/pick-a-player" element={<PickPage />} />
+            <Route path="/blind-test" element={<Forward to="/pick-a-player" />} />
+            <Route path="/privacy" element={<PrivacyPage />} />
             <Route path="/games/:id" element={<GamePage />} />
             <Route path="/games" element={<OldGamesAddress />} />
             <Route path="*" element={<Page title="Page not found">Use the menu or the search to find your way.</Page>} />
@@ -60,14 +64,7 @@ export function App() {
         </Suspense>
       </main>
       <StatBox />
-      <footer className="px-6 py-8 text-center text-[13px] text-soft">
-        <p className="mb-2 flex justify-center gap-5">
-          <Link to="/glossary" className="underline hover:text-ink">What the stats mean</Link>
-          <Link to="/ratings" className="underline hover:text-ink">How the ratings work</Link>
-        </p>
-        <p>Unofficial project, not affiliated with or endorsed by the NBA.</p>
-        <p className="mt-1">Contact: <a className="underline hover:text-ink" href="mailto:thestatsmerchant.contact@gmail.com">thestatsmerchant.contact@gmail.com</a></p>
-      </footer>
+      <Footer />
     </>
   )
 }
