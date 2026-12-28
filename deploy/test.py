@@ -66,12 +66,20 @@ def website():
           "Search for a player or team" in page and "Points per game" in page)
     check("pages are asked for again, so a new version shows at once", headers["Cache-Control"] == "no-cache")
     check("browsers don't guess types", headers["X-Content-Type-Options"] == "nosniff")
-    for path in ("/players/101?season=2025-26", "/teams/1", "/games/00123", "/privacy"):
+    for path in ("/players/101?season=2025-26", "/teams/1?view=scoring", "/games/00123", "/privacy"):
         code, _, html = get(path)
         check(path, code == 200 and 'src="/assets/' in html and 'rel="canonical"' not in html)
     code, headers, robots = get("/robots.txt")
     check("robots", code == 200 and "text/plain" in headers["Content-Type"]
-          and f"Sitemap: {origin}/sitemap.xml" in robots)
+          and f"Sitemap: {origin}/sitemap.xml" in robots and f"Sitemap: {origin}/profiles.xml" in robots)
+    code, headers, profiles = get("/profiles.xml")
+    check("profile sitemap", code == 200 and "application/xml" in headers["Content-Type"])
+    for profile in ("/players/101", "/teams/1"):
+        code, headers, html = get(profile)
+        check("initial stats for " + profile, code == 200 and "X-Robots-Tag" not in headers
+              and f"<loc>{origin}{profile}</loc>" in profiles and f'rel="canonical" href="{origin}{profile}"' in html
+              and "<table" in html and page.split('src="/assets/')[1].split('"')[0] in html)
+    check("unknown ID", get("/players/99999999")[0] == 404)
     code, headers, xml = get("/sitemap.xml")
     check("XML sitemap", code == 200 and "xml" in headers["Content-Type"])
     urls = [node.text for node in ET.fromstring(xml).findall(".//{http://www.sitemaps.org/schemas/sitemap/0.9}loc")]

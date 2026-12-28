@@ -20,7 +20,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from . import (
@@ -37,6 +37,7 @@ from . import (
     nicknames,
     pairs,
     periods,
+    profile_html,
     rating,
     starters,
     trophies,
@@ -1030,6 +1031,65 @@ def player(season: CurrentSeason, id: Id):
 
 
 SEASON_BY_SEASON = ("GP", "MIN_PG", "PTS_PG", "REB_PG", "AST_PG", "FG_PCT", "FG3_PCT", "TS_PCT", "BPM")
+
+
+def profile_season(database: Database) -> Season:
+    known = next((s for s in seasons(database.con) if s["season_type"] == career.SEASON_TYPE), None)
+    if not known:
+        raise HTTPException(503, "Stats temporarily unavailable")
+    return Season(database, known["season"], career.SEASON_TYPE)
+
+
+@app.get("/profiles.xml", include_in_schema=False)
+def profile_sitemap(database: OpenDatabase):
+    season = profile_season(database)
+
+    def build():
+        urls = []
+        for kind, table, key in (("players", "calc_player", "PLAYER_ID"), ("teams", "calc_team", "TEAM_ID")):
+            if not periods.has_table(season.con, table):
+                raise HTTPException(503, "Stats temporarily unavailable")
+            for r in season.con.execute(f"SELECT DISTINCT {key} FROM {table} WHERE SEASON=? AND SEASON_TYPE=? "
+                                        f"AND GP>0 AND PTS_PG IS NOT NULL ORDER BY {key}",
+                                        (season.season, season.season_type)):
+                if isinstance(r[0], int) and 0 < r[0] <= MAX_ID:
+                    urls.append(f"<url><loc>{profile_html.ORIGIN}/{kind}/{r[0]}</loc></url>")
+        if not urls:
+            raise HTTPException(503, "Stats temporarily unavailable")
+        return '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + "".join(urls) + "</urlset>"
+
+    return Response(season.cached("sitemap", "profiles", build), media_type="application/xml")
+
+
+@app.get("/profile/{kind}/{id}", include_in_schema=False)
+def profile_page(database: OpenDatabase, kind: KindName, id: int):
+    missing = HTMLResponse('<a href="/">Back to TheStatsMerchant</a>', status_code=404)
+    if not 0 < id <= MAX_ID:
+        return missing
+    season = profile_season(database)
+    player_page = kind == "players"
+    table, key = ("calc_player", "PLAYER_ID") if player_page else ("calc_team", "TEAM_ID")
+    if not periods.has_table(season.con, table):
+        raise HTTPException(503, "Stats temporarily unavailable")
+    stats = next(iter(season.rows(table, f"AND {key} = ?", (id,))), {})
+    name = stats.get("PLAYER_NAME" if player_page else "TEAM_NAME")
+    history = []
+    if player_page:
+        history = [dict(r) for r in season.con.execute(
+            f"SELECT SEASON, {', '.join(SEASON_BY_SEASON)} FROM calc_player "
+            "WHERE PLAYER_ID=? AND SEASON_TYPE=? AND SEASON<? ORDER BY SEASON DESC",
+            (id, season.season_type, season.season))]
+        if not name:
+            info = next(iter(season.rows("players", "AND PERSON_ID = ?", (id,))), None)
+            if not info and history:
+                info = career.known_player(season.con, id)
+            name = full_name(info) if info else None
+    if not name:
+        return missing
+    headers = {"Cache-Control": "no-cache"}
+    if not stats.get("GP") or stats.get("PTS_PG") is None:
+        headers["X-Robots-Tag"] = "noindex"
+    return HTMLResponse(profile_html.document(kind, id, name, season.season, stats, history), headers=headers)
 
 
 @app.get("/api/players/{id}/seasons")
