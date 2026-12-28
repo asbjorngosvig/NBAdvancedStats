@@ -10,12 +10,14 @@ import argparse
 import json
 import subprocess
 import sys
+import time
 import urllib.request
 from datetime import datetime
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
+RETRY = 60 * 60  # seconds until a version that did not build is tried again
 IMAGES = ["thestatsmerchant-api", "thestatsmerchant-web"]
 RUNS = ("https://api.github.com/repos/asbjorngosvig/TheStatsMerchant/actions/workflows/ci.yml/runs"
         "?branch=main&event=push&head_sha=")
@@ -26,11 +28,12 @@ def say(text: str):
 
 
 def git(*command) -> str:
-    return subprocess.run(["git", *command], cwd=REPO, check=True, text=True, capture_output=True).stdout.strip()
+    return subprocess.run(["git", *command], cwd=REPO, check=True, text=True, capture_output=True,
+                          timeout=120).stdout.strip()
 
 
 def docker(*command, check=True) -> bool:
-    return subprocess.run(["docker", *command], cwd=REPO / "deploy", check=check).returncode == 0
+    return subprocess.run(["docker", *command], cwd=REPO / "deploy", check=check, timeout=30 * 60).returncode == 0
 
 
 def tests_passed(commit: str, opened=urllib.request.urlopen) -> bool:
@@ -49,37 +52,68 @@ def start():
     docker("compose", "up", "-d", "--wait", "--wait-timeout", "120")
 
 
+def go_back(old: str, unfinished: Path) -> int:
+    """Until this has worked, `unfinished` stays, and every run tries it again before anything else."""
+    unfinished.touch()
+    say(f"Going back to {old[:7]}")
+    try:
+        git("reset", "--quiet", "--keep", old)
+        for image in IMAGES:
+            docker("tag", f"{image}:online", image)
+        start()
+    except subprocess.SubprocessError as e:
+        say(f"Going back FAILED, the next run tries again: {e}")
+        return 1
+    unfinished.unlink()
+    say(f"{old[:7]} is online again")
+    return 1
+
+
+def waits(failed: Path, new: str) -> bool:
+    """A version that did not start is not tried again, because the website is away meanwhile. One that did not
+    build is, after an hour: a download may have failed."""
+    if not failed.exists():
+        return False
+    commit, step = failed.read_text().split()
+    return commit == new and (step == "start" or time.time() - failed.stat().st_mtime < RETRY)
+
+
 def deploy(now=False) -> int:
-    git("fetch", "--quiet", "origin", "main")
-    new = git("rev-parse", "origin/main")
-    # Kept in .git: written when a version works, so an interrupted deployment is done again.
-    online, failed = (REPO / ".git" / name for name in ("deployed", "deploy-failed"))
+    # Kept in .git. `deployed` is written when a version works, so an interrupted deployment is done again.
+    online, failed, unfinished = (REPO / ".git" / name for name in ("deployed", "deploy-failed", "deploy-going-back"))
     if not online.exists():  # the first time, it is what was started by hand
         online.write_text(git("rev-parse", "HEAD"))
     old = online.read_text().strip()
-    if not now and (new == old or failed.exists() and failed.read_text().strip() == new
-                    or not tests_passed(new)):
+    if unfinished.exists() and not now:
+        return go_back(old, unfinished)
+    try:
+        git("fetch", "--quiet", "origin", "main")
+    except subprocess.SubprocessError as e:
+        say(f"GitHub did not answer: {e}")
+        return 1
+    new = git("rev-parse", "origin/main")
+    if not now and (new == old or waits(failed, new) or not tests_passed(new)):
         return 0
     say(f"Putting {new[:7]} online: {git('log', '-1', '--format=%s', new)}")
     for image in IMAGES:  # the first time, what runs now is what to go back to
         if not docker("image", "inspect", "--format", "found", f"{image}:online", check=False):
             docker("tag", image, f"{image}:online")
+    step = "build"
     try:
         git("reset", "--quiet", "--keep", new)
         docker("compose", "build", "--quiet")
+        step = "start"
         start()
-    except subprocess.CalledProcessError as e:
-        say(f"FAILED, going back to {old[:7]}: {e} {e.stderr or ''}")
-        failed.write_text(new)
-        git("reset", "--quiet", "--keep", old)
-        for image in IMAGES:
-            docker("tag", f"{image}:online", image)
-        start()
-        return 1
+    except subprocess.SubprocessError as e:
+        say(f"{new[:7]} FAILED to {step}: {e}")
+        unfinished.touch()  # first, so that a stop right here does not leave the broken version online
+        failed.write_text(f"{new} {step}")
+        return go_back(old, unfinished)
     for image in IMAGES:
         docker("tag", image, f"{image}:online")
     online.write_text(new)
     failed.unlink(missing_ok=True)
+    unfinished.unlink(missing_ok=True)
     docker("image", "prune", "-f", "--filter", "label=thestatsmerchant", check=False)  # not those of other websites
     say(f"{new[:7]} is online")
     return 0

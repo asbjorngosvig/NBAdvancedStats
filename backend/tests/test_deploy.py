@@ -32,7 +32,8 @@ def server(tmp_path, monkeypatch):
     first = commit("one")
     git(tmp_path, "clone", "-q", str(github), str(clone))
     s = SimpleNamespace(commit=commit, first=first, tested=set(), running="one",
-                        images={i: "one" for i in deploy.IMAGES}, broken={}, starts=0, clone=clone, head=lambda: git(clone, "rev-parse", "HEAD"))
+                        images={i: "one" for i in deploy.IMAGES}, broken={}, starts=0,
+                        clone=clone, head=lambda: git(clone, "rev-parse", "HEAD"))
 
     def docker(*command, check=True):
         version, ok = (clone / "version").read_text(), True
@@ -76,11 +77,56 @@ def test_a_version_that_does_not_work_is_taken_back_and_not_tried_again(server, 
     assert set(server.images.values()) == {"one"}
     assert "FAILED" in capsys.readouterr().out
     starts = server.starts
-    assert deploy.deploy() == 0
+    assert deploy.deploy() == 0  # waits
     assert server.starts == starts
     server.tested.add(server.commit("three"))  # the repaired one
     assert deploy.deploy() == 0
     assert server.running == "three"
+
+
+@pytest.mark.parametrize("problem, tried", [("build", True), ("start", False)])
+def test_only_a_failed_build_is_tried_again_later(server, monkeypatch, problem, tried):
+    server.broken["two"] = problem
+    server.tested.add(server.commit("two"))
+    deploy.deploy()
+    server.broken.clear()
+    monkeypatch.setattr(deploy, "RETRY", -1)
+    deploy.deploy()
+    assert server.running == ("two" if tried else "one")
+
+
+@pytest.mark.parametrize("problem", [KeyboardInterrupt(), subprocess.CalledProcessError(1, "docker"),
+                                     subprocess.TimeoutExpired("docker", 1)])
+def test_going_back_is_finished_by_the_next_run(server, monkeypatch, problem):
+    server.broken["two"] = "start"
+    server.tested.add(server.commit("two"))
+    start, calls = deploy.start, []
+
+    def second_fails():
+        calls.append(1)
+        if len(calls) == 2:
+            raise problem
+        start()
+    monkeypatch.setattr(deploy, "start", second_fails)
+    if isinstance(problem, KeyboardInterrupt):
+        with pytest.raises(KeyboardInterrupt):
+            deploy.deploy()
+    else:
+        assert deploy.deploy() == 1
+    assert server.running == "two"
+    deploy.deploy()
+    assert (server.running, server.head()) == ("one", server.first)
+    starts = server.starts
+    assert deploy.deploy() == 0
+    assert server.starts == starts
+
+
+def test_without_github_nothing_changes(server, capsys):
+    server.commit("two")
+    (server.clone.parent / "github").rename(server.clone.parent / "gone")
+    assert deploy.deploy(now=True) == 1
+    assert (server.running, server.head()) == ("one", server.first)
+    assert "did not answer" in capsys.readouterr().out
 
 
 def test_goes_back_to_the_latest_that_worked(server):

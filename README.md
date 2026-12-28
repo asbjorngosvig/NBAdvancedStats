@@ -406,7 +406,8 @@ Last, on the server, start it with `docker compose up -d --wait`. Copy `deploy/s
 reload that. It expects shared settings there called `common`.
 
 New versions go online by themselves: every five minutes the server looks for a new `main`, and takes it when all tests on GitHub have passed.
-If it does not build or start, the version before it comes back, and the server waits for the next one. `crontab -e` turns this on, with the line
+If it does not build or start, the version before it comes back. The server then waits for the next one, but tries a failed build again every hour, because
+a download may have failed. To turn this on, make the folder with `mkdir -p ~/logs`, and add this line with `crontab -e`:
 
 ```
 */5 * * * * $HOME/thestatsmerchant/deploy/deploy.py >> $HOME/logs/thestatsmerchant.log 2>&1
@@ -416,7 +417,7 @@ Only the code comes this way. A version that needs new data shows it after the n
 
 | Command on the server, in `~/thestatsmerchant` | Effect |
 |---|---|
-| `deploy/deploy.py --now` | Puts the newest `main` online at once, without waiting for its tests on GitHub |
+| `deploy/deploy.py --now` | Puts the newest `main` online at once, without waiting for its tests on GitHub, also one that failed before |
 | `tail ~/logs/thestatsmerchant.log` | Which versions went online, and why one did not |
 | `cd deploy && docker compose logs api` | Messages of the API |
 
