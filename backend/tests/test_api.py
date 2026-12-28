@@ -86,6 +86,8 @@ def test_profile_html(con, monkeypatch, tmp_path):
     assert client.get("/profile/players/999").headers["X-Robots-Tag"] == "noindex"
     for kind in ("players", "teams"):
         assert client.get(f"/profile/{kind}/67890").status_code == 404
+        oversized = client.get(f"/profile/{kind}/9999999999999999")
+        assert oversized.status_code == 404 and "text/html" in oversized.headers["Content-Type"]
     save(con, "calc_player", [{"PLAYER_ID": 101, "GP": 25, "PTS_PG": 23.5}], "2025-26")
     history = client.get("/profile/players/101").text
     assert 'href="/players/101?season=2025-26"' in history and ">23.5<" in history and "–" in history

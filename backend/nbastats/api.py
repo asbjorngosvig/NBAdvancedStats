@@ -1062,7 +1062,10 @@ def profile_sitemap(database: OpenDatabase):
 
 
 @app.get("/profile/{kind}/{id}", include_in_schema=False)
-def profile_page(database: OpenDatabase, kind: KindName, id: Id):
+def profile_page(database: OpenDatabase, kind: KindName, id: int):
+    missing = HTMLResponse('<a href="/">Back to TheStatsMerchant</a>', status_code=404)
+    if not 0 < id <= MAX_ID:
+        return missing
     season = profile_season(database)
     player_page = kind == "players"
     table, key = ("calc_player", "PLAYER_ID") if player_page else ("calc_team", "TEAM_ID")
@@ -1082,7 +1085,7 @@ def profile_page(database: OpenDatabase, kind: KindName, id: Id):
                 info = career.known_player(season.con, id)
             name = full_name(info) if info else None
     if not name:
-        return HTMLResponse('<a href="/">Back to TheStatsMerchant</a>', status_code=404)
+        return missing
     headers = {"Cache-Control": "no-cache"}
     if not stats.get("GP") or stats.get("PTS_PG") is None:
         headers["X-Robots-Tag"] = "noindex"
