@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from "react"
+import { Fragment, type CSSProperties, type ReactNode } from "react"
 import { Link, useSearchParams } from "react-router"
 import { Failed, Loading, PageHead, usePageTitle } from "../components/Page"
 import { PeriodChoice } from "../components/PeriodChoice"
@@ -12,7 +12,7 @@ import { useApiEach, type Kind, type Player, type Stats, type Team } from "../li
 import { format, unit } from "../lib/format"
 import { perGame, PLAYED, PROFILE } from "../lib/profile"
 import type { Column } from "../lib/stats"
-import { teamColor } from "../lib/teams"
+import { teamColor, teamName } from "../lib/teams"
 import { RATING, tierOfStat } from "../lib/tiers"
 
 const MOST = 4
@@ -49,6 +49,7 @@ export function ComparePage({ kind }: { kind: Kind }) {
   const missing = !loading && !!data && chosen.length < ids.length
   const absent = chosen.filter((d) => !played(d.stats)).map((d) => d.name)
   const short = shortNames(chosen.map((d) => d.name))
+  const crowded = chosen.length === MOST // on phones the names then need the whole width of their cards
   // Two have the stats between them, with the numbers beside the name of the stat. More are in columns, close to each other.
   const two = chosen.length === 2, layout = `grid items-center ${two ? "gap-x-3 sm:gap-x-6" : "gap-x-2 sm:gap-x-8"}`
   const paddingInline = two ? "1rem" : `max(1rem, calc((100% - ${170 + chosen.length * 232}px) / 2))`
@@ -62,20 +63,22 @@ export function ComparePage({ kind }: { kind: Kind }) {
           <Link to={link("/compare/players")} className="tab" aria-current={kind === "players" ? "page" : undefined}>Players</Link>
           <Link to={link("/compare/teams")} className="tab" aria-current={kind === "teams" ? "page" : undefined}>Teams</Link>
         </nav>} />
-      <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {chosen.map((d) => (
-          <section key={d.id} aria-label={d.name} className="panel flex min-h-[92px] items-center gap-3 px-4 py-3"
+      {/* On phones the cards are small and beside each other, so that the first numbers are on the first screen. */}
+      <div className="mb-4 grid gap-3 max-sm:mb-3 max-sm:grid-cols-[repeat(var(--cards),minmax(0,1fr))] max-sm:gap-2 sm:grid-cols-2 lg:grid-cols-4" style={{ "--cards": chosen.length || 1 } as CSSProperties}>
+        {chosen.map((d, i) => (
+          <section key={d.id} aria-label={d.name} className={`panel relative flex items-center gap-3 max-sm:gap-1 max-sm:p-2 ${crowded ? "max-sm:flex-col-reverse max-sm:items-stretch max-sm:justify-end max-sm:px-1" : ""} sm:min-h-[92px] sm:px-4 sm:py-3`}
             style={{ backgroundImage: `linear-gradient(110deg, color-mix(in oklab, ${teamColor(d.team)} 34%, transparent), transparent 85%)` }}>
-            <div className="min-w-0 flex-1">
-              <NameLink kind={kind} id={d.id} className="line-clamp-2 text-[16px] leading-tight font-bold">{d.name}</NameLink>
-              <p className="mt-1 flex items-center gap-2 text-soft">{d.team && <TeamMark team={d.team} id={kind === "teams" ? d.id : (d as Player).team_id} />}{"position" in d ? d.position : period.value ? `${d.stats.W?.value}-${d.stats.L?.value}` : d.standing?.record}</p>
+            {crowded && <TeamLogo team={d.team} className="absolute top-1.5 left-1.5 size-5 sm:hidden" />}
+            <div className={`min-w-0 flex-1 ${crowded ? "max-sm:flex-none" : ""}`}>
+              <NameLink kind={kind} id={d.id} className={`line-clamp-2 text-[16px] leading-tight font-bold ${crowded ? "max-sm:text-[11px] max-sm:tracking-tight" : "max-sm:text-[12.5px]"}`}><span lang="en" className="hyphens-auto wrap-break-word sm:hidden" aria-hidden>{kind === "players" ? short[i] : teamName(d.name)[1]}</span><span className="max-sm:sr-only">{d.name}</span></NameLink>
+              <p className="mt-1 flex items-center gap-2 text-soft max-sm:hidden">{d.team && <TeamMark team={d.team} id={kind === "teams" ? d.id : (d as Player).team_id} />}{"position" in d ? d.position : period.value ? `${d.stats.W?.value}-${d.stats.L?.value}` : d.standing?.record}</p>
             </div>
-            {(period.complete || d.stats[RATING]) && <TierBadge rating={d.stats[RATING]?.value} />}
-            <button className="control px-2.5" aria-label={`Remove ${d.name}`} onClick={() => setIds(ids.filter((id) => id !== String(d.id)))}>×</button>
+            {(period.complete || d.stats[RATING]) && <span className="flex max-sm:hidden"><TierBadge rating={d.stats[RATING]?.value} /></span>}
+            <button className={`control px-2.5 max-sm:-my-1 max-sm:-mr-1 max-sm:h-8 max-sm:bg-transparent max-sm:px-1.5 ${crowded ? "max-sm:h-7 max-sm:self-end" : ""}`} aria-label={`Remove ${d.name}`} onClick={() => setIds(ids.filter((id) => id !== String(d.id)))}>×</button>
           </section>
         ))}
         {(ids.length < MOST || missing) && (
-          <div className="flex min-h-[92px] flex-col justify-center rounded-lg border border-dashed border-line px-4 py-3">
+          <div className="flex flex-col justify-center max-sm:col-span-full sm:min-h-[92px] sm:rounded-lg sm:border sm:border-dashed sm:border-line sm:px-4 sm:py-3">
             <Search kind={kind} label={`Add a ${one}`} exclude={chosen.map((d) => d.id)} onPick={(id) => setIds([...(loading ? ids : chosen.map((d) => String(d.id))), String(id)])} />
           </div>
         )}
@@ -90,7 +93,7 @@ export function ComparePage({ kind }: { kind: Kind }) {
             <div role="table" aria-label="Comparison">
               <div role="row" className={`sticky top-0 z-10 border-b border-line bg-raised py-2.5 ${layout}`} style={columns}>
                 {inRow(<span key="stat" role="columnheader" className={`caps ${two ? "text-center" : ""}`}>Per game</span>,
-                chosen.map((d, i) => <span key={d.id} role="columnheader" lang="en" className={`leading-tight font-bold wrap-break-word hyphens-auto ${two && i ? "text-left" : "text-right"} ${two ? "sm:text-[16px]" : "max-sm:text-[12px]"}`}>
+                chosen.map((d, i) => <span key={d.id} role="columnheader" lang="en" className={`leading-tight font-bold wrap-break-word hyphens-auto ${two && i ? "text-left" : "text-right"} ${two ? "sm:text-[16px]" : crowded ? "max-sm:text-[11px] max-sm:tracking-tight" : "max-sm:text-[12px]"}`}>
                   <NameLink kind={kind} id={d.id}>{kind === "players" ? short[i] : <><TeamLogo team={d.team} className="mr-1.5 size-6 max-sm:size-4.5" /><span className="max-sm:hidden">{d.name}</span><span className="sm:hidden">{d.team}</span></>}</NameLink>
                 </span>))}
               </div>

@@ -175,6 +175,22 @@ for (const width of [375, 1280]) for (const ids of ["101,203", "101,203,305,406"
   })
 }
 
+for (const [ids, width] of [["101,203,305", 375], ["101,203,305,406", 375], ["101,203", 360]] as const) {
+  test(`a comparison of ${ids.split(",").length} has numbers on the first screen of a phone ${width} wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 812 })
+    await page.goto(`/compare/players?ids=${ids}`)
+    await expect(page.getByRole("rowheader", { name: "PTS", exact: true })).toBeInViewport({ ratio: 1 })
+    await page.setViewportSize({ width, height: 667 }) // a small phone has at least the first ones
+    await expect(page.getByRole("rowheader", { name: "GP", exact: true })).toBeInViewport({ ratio: 1 })
+    const cards = page.getByRole("button", { name: /^Remove / }), boxes = await Promise.all((await cards.all()).map(async (b) => (await b.boundingBox())!))
+    expect(boxes).toHaveLength(ids.split(",").length)
+    expect(new Set(boxes.map((b) => Math.round(b.y))).size).toBe(1) // one row
+    expect(Math.max(...boxes.map((b) => b.x + b.width))).toBeLessThanOrEqual(width)
+    await cards.first().click()
+    await expect(cards).toHaveCount(ids.split(",").length - 1)
+  })
+}
+
 test("a chosen season survives a reload, follows links, and is undone by back", async ({ page }) => {
   await page.goto("/players")
   const choice = page.getByRole("combobox", { name: "Season" }), rows = page.getByRole("rowheader")
