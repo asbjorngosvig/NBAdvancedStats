@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from nbastats import api, calculate, career, db, history, update
 from nbastats.source import SourceError, Table
-from nbastats.validate import validate_careers, validate_earlier
+from nbastats.validate import validate_careers, validate_earlier, validate_threes
 
 S, ST = "2026-27", "Regular Season"
 QUIET = {"log": lambda m: None}
@@ -383,7 +383,7 @@ def test_stocks_are_ranked(con, get):
 def test_good_careers_pass(con, source):
     assert "3 earlier seasons are missing (2023-24 to 2025-26)" in validate_careers(con, S)[1][0]
     fill(con, source)
-    assert validate_careers(con, S) == validate_earlier(con, S) == ([], [])
+    assert validate_careers(con, S) == validate_earlier(con, S) == validate_threes(con, S) == ([], [])
     with con:
         con.execute("DELETE FROM dataset_status WHERE dataset = 'calculated_stats' AND season = '2024-25'")
         con.execute("DELETE FROM all_players WHERE PERSON_ID = 101")
@@ -403,6 +403,7 @@ def test_good_careers_pass(con, source):
     ("DELETE FROM calc_team WHERE SEASON = '2024-25'", "calc_team: 2024-25 does not add up"),
     ("UPDATE calc_team SET FORM = NULL WHERE SEASON = '2024-25' AND TEAM_ID = 1", "1 teams without form"),
     ("UPDATE calc_player SET PTS = PTS + 1 WHERE SEASON = '2024-25' AND PLAYER_ID = 101", "2024-25 has 1 players"),
+    ("UPDATE calc_player SET FG3M = FG3M - 1 WHERE SEASON = '2024-25' AND PLAYER_ID = 101", "2024-25 has 1 players"),
     ("DELETE FROM calc_player WHERE SEASON = '2024-25'", "2024-25 has 32 players"),
 ])
 def test_wrong_careers_and_earlier_seasons_are_found(con, source, sql, message):
@@ -428,3 +429,14 @@ def test_warns_about_players_who_should_have_earlier_games(con, source):
 
 def test_box_columns_are_the_same_everywhere():
     assert career.BOX == history.BOX and isinstance(history.frame(Table(["A"], [])), pd.DataFrame)
+
+
+@pytest.mark.parametrize("sql, message", [
+    ("UPDATE calc_player SET FG3A = 1000, FG3M = 300 WHERE SEASON = '2024-25'", "2024-25 has a league average of 30"),
+    ("UPDATE player_history SET FG3M = 0, FG3A = 20000 WHERE PLAYER_ID = 101", "players have an impossible Real 3P%"),
+])
+def test_wrong_threes_are_found(con, source, sql, message):
+    fill(con, source)
+    with con:
+        assert con.execute(sql).rowcount
+    assert any(message in e for e in validate_threes(con, S)[0])

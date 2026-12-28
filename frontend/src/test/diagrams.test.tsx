@@ -539,7 +539,7 @@ it("adds up a career, and only offers stats that every season has", async () => 
   expect(address).toContain("mode=total")
   expect(await numbers()).toEqual([["1", "500"], ["2", "1,500"]])
   const stats = screen.getByRole("combobox", { name: "Stat" })
-  expect(within(stats).queryByRole("option", { name: /Drives|Overall rating|Defense rating/ })).toBeNull()
+  expect(within(stats).queryByRole("option", { name: /Drives|Overall rating|Defense rating|Real three-point/ })).toBeNull()
   await userEvent.selectOptions(stats, "TS_PCT")
   await title("True shooting percentage, season by season")
   expect(screen.queryByRole("combobox", { name: "Box score numbers" })).toBeNull()

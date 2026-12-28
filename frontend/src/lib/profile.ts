@@ -26,7 +26,7 @@ export function careerTotal(c: Column, stats: Record<string, number | null>): st
 export const PROFILE: Record<Kind, { name: string; columns: Column[] }[]> = {
   players: [
     { name: "Scoring", columns: pick("players", "scoring", ["PTS", "FGA", "FTA", "USG_PCT", "TS_PCT", "EFG_PCT"]) },
-    { name: "Shooting", columns: pick("players", "shooting", ["FG_PCT", "FG3M", "FG3A", "FG3_PCT", "FT_PCT"]) },
+    { name: "Shooting", columns: pick("players", "shooting", ["FG_PCT", "FG3M", "FG3A", "FG3_PCT", "REAL_3P_PCT", "FT_PCT"]) },
     { name: "Playmaking", columns: pick("players", "playmaking", ["AST", "AST_PCT", "TOV", "TOV_PCT"]) },
     { name: "Rebounding", columns: pick("players", "rebounding", ["REB", "REB_PCT", "OREB_PCT", "DREB_PCT"]) },
     { name: "Defense", columns: pick("players", "defense", ["STL", "BLK", "STL_PCT", "BLK_PCT", "DBPM", "DWS"]) },

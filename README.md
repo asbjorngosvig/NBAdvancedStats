@@ -17,6 +17,7 @@ version of the website work. It is not online yet.
 - [x] Automated tests and data checks
 - [x] Calculated stats: season averages from game logs, SRS, expected wins, PER, Win Shares, BPM, VORP
 - [x] Career averages and career BPM for every player
+- [x] Real 3P%: how well a player probably shoots threes, from this and earlier seasons
 - [x] API
 - [x] Website, first version: sortable stats tables, schedule, standings, team and player pages, search
 - [x] A page for each game: score, points per quarter, box scores and team stats
@@ -198,6 +199,7 @@ are from the same games. How strong the opponents are, and what an average playe
 | Calculated stats, ranks, percentiles | Yes | Yes | Yes |
 | Ratings of teams | Yes | No | Yes |
 | Ratings of players | Yes | No | No, on/off and shot defense are missing |
+| Real 3P% | Yes | No | Yes, from what was known then |
 | Game log | Yes | Those ten | No |
 | Shot zones, tracking, play types, on/off, lineups and other stats from NBA.com | Yes | No | No |
 | Standings | Yes | No | No |
@@ -206,7 +208,7 @@ A rank of 1 is best, so for stats such as `DRTG` and `TOV` the lowest number ran
 percentile is the share of others that are worse. Players are ranked when they average at least
 10 minutes per team game, and in `FG_PCT`, `EFG_PCT`, `TS_PCT`, `FG3_PCT` and `FT_PCT` when they are also on
 pace for the NBA's minimum number of made shots: 300 field goals, 82 threes or 125 free throws
-in 82 games. With `last_10` the same minimums count for ten games: 100 minutes, and for example 37 field goals. Percentages for one kind of shot, such as `DRIVE_FG_PCT`, need one attempt per team game. `/api/players/{id}` gives players with
+in 82 games. `REAL_3P_PCT` needs a pace of 230 attempts instead, which is about 82 threes at the league average, so that nobody drops out by missing. With `last_10` the same minimums count for ten games: 100 minutes, and for example 37 field goals. Percentages for one kind of shot, such as `DRIVE_FG_PCT`, need one attempt per team game. `/api/players/{id}` gives players with
 too few minutes `would_be` instead: the percentile they would have next to the ranked players.
 
 MVP, Defensive Player of the Year, Most Improved Player, All-NBA and All-Defense need 65 games of at least 20
@@ -237,6 +239,19 @@ can differ a little from 75% and 25% of the other two as they are shown.
 The method and weights are this project's own judgement. The API calculates the ratings when it reads
 the data, so they are not in the database. In the first 15 games of a season they stay closer to 50.
 Only players who play enough to be ranked get them.
+
+`REAL_3P_PCT`, shown as Real 3P%, is how well a player probably shoots threes. A few hundred shots say little, so it adds
+half of the player's shots from earlier regular seasons, and 300 shots at the league average of this and last season:
+
+```
+(makes + earlier makes / 2 + 300 x league average) / (attempts + earlier attempts / 2 + 300)
+```
+
+In 3,539 pairs of seasons since 2003-04 with at least 100 attempts in both, it missed the next season's 3P% by 2.9 points
+on average, against 3.7 for the season's own 3P% and 3.3 for the league average. The method is this project's own, and
+its numbers were chosen on the same seasons. It is empty without a three this season, and until at least 100 shots count.
+Shots from before the first stored season, 2003-04, are missing. Like the ratings, it is calculated when the API reads the
+data, so it is not in the database, and it is not a part of any rating.
 
 ### Website
 

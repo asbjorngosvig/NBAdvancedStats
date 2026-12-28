@@ -1,5 +1,5 @@
 // The choice of a season, or of the last ten games.
-import { screen, waitFor, within } from "@testing-library/react"
+import { cleanup, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { expect, it } from "vitest"
 import { withColumns } from "../lib/period"
@@ -36,6 +36,17 @@ it("shows only what exists for the last ten games", async () => {
   const urls = asked()
   expect(urls.filter((u) => !u.includes("last_10=true"))).toEqual([]) // never the numbers of the season
   expect(urls.filter((u) => u.includes("RATING") || /group=(?!calculated)/.test(u))).toEqual([])
+})
+
+it("has Real 3P% in this season and earlier ones, but not for ten games", async () => {
+  const wanted = () => asked().filter((u) => u.includes("FG3A_RATE")).map((u) => u.includes("REAL_3P_PCT"))
+  for (const [season, there] of [["", true], ["&season=2025-26", true], ["&season=last-10", false]] as const) {
+    fake.asked.length = 0
+    open(`/players?view=shooting${season}`)
+    await waitFor(() => expect(wanted()).toContain(there))
+    expect(wanted(), season).not.toContain(!there)
+    cleanup()
+  }
 })
 
 it("has teams with a rating in an earlier season, and no award filter for players", async () => {

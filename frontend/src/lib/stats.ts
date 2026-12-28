@@ -41,6 +41,8 @@ const TS = col("TS_PCT", "TS%", "Shooting efficiency on twos, threes and free th
 const EFG = col("EFG_PCT", "eFG%", "Field goal percentage, with threes worth 1.5 times as much", "share")
 const FG = col("FG_PCT", "FG%", "Share of shots that go in", "share")
 const FG3 = col("FG3_PCT", "3P%", "Share of threes that go in", "share")
+/** Only for players, and only for whole seasons. See backend/nbastats/calc/threes.py. */
+export const REAL_FG3 = col("REAL_3P_PCT", "Real 3P%", "How well the player probably shoots threes. Earlier seasons and the league average count too", "share")
 const FT = col("FT_PCT", "FT%", "Share of free throws that go in", "share")
 const USG = col("USG_PCT", "USG%", "Share of the team's plays the player finishes with a shot, free throws or a turnover", "percent")
 const GP = col("GP", "GP", "Games played", "whole", { plain: true })
@@ -128,7 +130,8 @@ export const CATEGORIES: Record<Kind, Category[]> = {
       { name: "Where points come from, per game", columns: [misc("PTS_PAINT", "Paint", "Points in the paint"),
         misc("PTS_FB", "Fast break", "Fast break points"), misc("PTS_2ND_CHANCE", "2nd chance", "Second chance points, after an offensive rebound"),
         from("scoring")("PCT_UAST_FGM", "Unassisted%", "Share of made shots that were not assisted", "share")] }] },
-    { id: "shooting", name: "Shooting", sort: "TS_PCT", sections: shooting },
+    { id: "shooting", name: "Shooting", sort: "TS_PCT", sections: shooting.map((s) =>
+      s.name === "Threes" ? { ...s, columns: s.columns.flatMap((c) => (c === FG3 ? [c, REAL_FG3] : [c])) } : s) },
     { id: "playmaking", name: "Playmaking", sort: "AST", sections: [
       { ...playmaking[0], columns: [...playmaking[0].columns,
         col("AST_PCT", "AST%", "Share of teammates' baskets assisted while on the court", "percent")] },
