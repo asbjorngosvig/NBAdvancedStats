@@ -36,7 +36,7 @@ see [Deployment](#deployment).
 - [x] Website: scores of games being played, up to about ten minutes old
 - [ ] Website: playoffs
 - [ ] Automatic updates after games
-- [x] Deployment with Docker Compose
+- [x] Deployment with Docker Compose, and new versions online by themselves
 
 Later: RAPM, which needs play-by-play data that is not downloaded yet.
 
@@ -405,9 +405,19 @@ than its own. To send one anyway, for example an old backup, pipe it to `python 
 Last, on the server, start it with `docker compose up -d --wait`. Copy `deploy/site.caddy` to where the shared Caddy reads its sites, and
 reload that. It expects shared settings there called `common`.
 
+New versions go online by themselves: every five minutes the server looks for a new `main`, and takes it when all tests on GitHub have passed.
+If it does not build or start, the version before it comes back, and the server waits for the next one. `crontab -e` turns this on, with the line
+
+```
+*/5 * * * * $HOME/thestatsmerchant/deploy/deploy.py >> $HOME/logs/thestatsmerchant.log 2>&1
+```
+
+Only the code comes this way. A version that needs new data shows it after the next `publish.py`.
+
 | Command on the server, in `~/thestatsmerchant` | Effect |
 |---|---|
-| `deploy/deploy.sh` | Puts the newest `main` online. If the build fails, the running version stays |
+| `deploy/deploy.py --now` | Puts the newest `main` online at once, without waiting for its tests on GitHub |
+| `tail ~/logs/thestatsmerchant.log` | Which versions went online, and why one did not |
 | `cd deploy && docker compose logs api` | Messages of the API |
 
 ## Testing
@@ -476,7 +486,7 @@ failed, incomplete or outdated datasets. It exits with code 1 if the data has er
 | `frontend/src/components/`, `frontend/src/pages/` | The parts of the site and its pages |
 | `frontend/src/test/` | Website tests. `groups.json` lists the stats the API really offers, and where low is good |
 | `frontend/browser/` | Tests of the finished website in Chrome, with the made-up league in `backend/tests/demo.py` |
-| `deploy/` | Everything for the server, see [Deployment](#deployment). `publish.py` sends the data to it. `test.py` starts it with the made-up league and checks it |
+| `deploy/` | Everything for the server, see [Deployment](#deployment). `publish.py` sends the data to it, and `deploy.py` puts new versions online. `test.py` starts it with the made-up league and checks it |
 | `data/` | The database, not in git |
 | `.github/`, `.githooks/` | Automatic checks on GitHub, quick ones before pushes, and suggested package updates |
 | `.claude/launch.json` | Lets the Claude app start the API and the website |
