@@ -38,6 +38,7 @@ from . import (
     pairs,
     periods,
     rating,
+    starters,
     trophies,
     watch,
 )
@@ -475,6 +476,11 @@ def people(season: Season) -> list[dict]:
          "TEAM_ABBREVIATION": p["TEAM_ABBREVIATION"], "POSITION": p["POSITION"]} for p in season.table("calc_player")]
 
 
+def position_of(season: Season, id: int | None, listed: str | None) -> str | None:
+    """Where a player starts, such as "PG" or "SF-PF", or what NBA.com's list says, such as "G" or "F-G"."""
+    return cache.get(season.database.version, ("positions",), lambda: starters.usual(season.con)).get(id) or listed
+
+
 def find(season: Season, words: list[str], same) -> tuple[list[dict], list[dict]]:
     """Teams and players, first those with exactly this nickname, and then the highest rated.
     Players without a rating come last, by minutes."""
@@ -489,7 +495,8 @@ def find(season: Season, words: list[str], same) -> tuple[list[dict], list[dict]
         return {r[key]: (-(r.get("RATING") or 0), -(r.get("MIN") or 0)) for r in season.whole.table(table)}
 
     best = order("calc_player", "PLAYER_ID")
-    players = [{"id": p["PERSON_ID"], "name": full_name(p), "team": p["TEAM_ABBREVIATION"], "position": p["POSITION"],
+    players = [{"id": p["PERSON_ID"], "name": full_name(p), "team": p["TEAM_ABBREVIATION"],
+                "position": position_of(season, p["PERSON_ID"], p["POSITION"]),
                 "nickname": nickname(nicknames.PLAYERS.get(plain(full_name(p))))}
                for p in people(season) if matches(full_name(p), nicknames.PLAYERS.get(plain(full_name(p))))]
     players.sort(key=lambda p: (not p["nickname"], best.get(p["id"], (0, 0)), p["name"]))
@@ -933,7 +940,8 @@ def table(season: CurrentSeason, kind: KindName, group: str = "calculated",
     def keep(r):
         b = base.get(r[k.id], {})
         return ((team_id is None or (b or r).get("TEAM_ID") == team_id)
-                and (position is None or position in (b.get("POSITION") or "").split("-"))
+                and (position is None or position in  # PG and SG are guards too
+                     [p[-1:] for p in (position_of(season, r[k.id], b.get("POSITION")) or "").split("-")])
                 and (not conference or conferences.get((b or r).get("TEAM_ID")) == conference)
                 and (not by_age or right_age(ages.get(r[k.id])))
                 and (b.get("GP") or 0) >= min_games and (b.get("MIN") or 0) >= min_minutes
@@ -952,10 +960,13 @@ def table(season: CurrentSeason, kind: KindName, group: str = "calculated",
     def percentile_of(r):
         return {c: place(c, r[c], field[c], ranks_for(r[k.id], c, r))["percentile"] for c in wanted}
 
+    def where(r):
+        return {"position": position_of(season, r[k.id], base.get(r[k.id], {}).get("POSITION"))}
+
     return season.answer(group=group, total=len(rows), rows=[
         {"id": r[k.id], "name": r[k.name],
          "team_id": base.get(r[k.id], r).get("TEAM_ID"), "team": base.get(r[k.id], r).get("TEAM_ABBREVIATION"),
-         **({"position": base.get(r[k.id], {}).get("POSITION")} if kind == "players" else {}),
+         **(where(r) if kind == "players" else {}),
          **({"percentiles": percentile_of(r)} if percentiles else {}),
          **{c: r[c] for c in wanted}} for r in rows[offset:offset + limit]])
 
@@ -1009,7 +1020,7 @@ def player(season: CurrentSeason, id: Id):
         team_id=info.get("TEAM_ID") or (row and row["TEAM_ID"]),
         team=info.get("TEAM_ABBREVIATION") or (row and row["TEAM_ABBREVIATION"]),
         teams_this_season=row["TEAMS"].split(", ") if row else [],
-        position=info.get("POSITION") or (row and row["POSITION"]), age=base.get("AGE"),
+        position=position_of(season, id, info.get("POSITION") or (row and row["POSITION"])), age=base.get("AGE"),
         number=info.get("JERSEY_NUMBER"), height=info.get("HEIGHT"), weight=info.get("WEIGHT"),
         college=info.get("COLLEGE"), country=info.get("COUNTRY"),
         draft={"year": info.get("DRAFT_YEAR"), "round": info.get("DRAFT_ROUND"), "pick": info.get("DRAFT_NUMBER")},
@@ -1166,7 +1177,8 @@ def hurt(season: Season, id: int, only_hurt=True) -> tuple[str | None, list[dict
     minutes = {p["PLAYER_ID"]: p["MIN"] for p in season.whole.table("calc_player")}
     names = {}
     for p in sorted(season.whole.table("players"), key=lambda p: p["TEAM_ID"] == id):  # the team's own players win
-        names[same_name(full_name(p))] = {"id": p["PERSON_ID"], "name": full_name(p), "position": p["POSITION"]}
+        names[same_name(full_name(p))] = {"id": p["PERSON_ID"], "name": full_name(p),
+                                          "position": position_of(season, p["PERSON_ID"], p["POSITION"])}
     rows = [{**names.get(same_name(p["PLAYER_NAME"]), {"id": None, "name": p["PLAYER_NAME"], "position": None}),
              "status": p["STATUS"], "injury": p["REASON"] or None}
             for p in listed if (p["KIND"] == "Injury/Illness" or not only_hurt) and p["STATUS"] in UNAVAILABLE]

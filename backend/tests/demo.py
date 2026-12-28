@@ -17,7 +17,7 @@ sys.path[:0] = [str(ROOT / "backend"), str(Path(__file__).parent)]
 import pandas as pd  # noqa: E402
 from calc_league import make_league, round_robin  # noqa: E402
 
-from nbastats import api, calculate, career, db, history, live  # noqa: E402
+from nbastats import api, calculate, career, db, history, live, starters  # noqa: E402
 from nbastats.datasets import PLAY_TYPES  # noqa: E402
 from nbastats.source import Table  # noqa: E402
 
@@ -129,6 +129,10 @@ def fill(con):
                 save("game_periods", [{"PERIOD": p + 1, "PTS": points[key] // parts + (p < points[key] % parts)}
                                       for p in range(parts)], season_type="All", GAME_ID=key[0], TEAM_ID=key[1])
     save("schedule", rows, season_type="All")
+    for number, sides in team_games.groupby("GAME_ID").TEAM_ID:
+        save("starters", [{"TEAM_ID": int(t), "PLAYER_ID": int(100 * t + i), "POSITION": p}
+                          for t in sides for i, p in enumerate(starters.POSITIONS, 1)],
+             season_type="All", GAME_ID=number)
     listed = [("Out", "Left Knee Surgery"), ("Questionable", "Right Ankle Sprain/Bone Bruise"), ("Probable", "Illness")]
     for t in list(abbreviation)[:-1]:  # and the last team has no report
         save("injury_reports", [{"GAME_DATE": today.isoformat(), "REPORTED_AT": f"{today}T17:30:00+00:00"}],

@@ -10,7 +10,7 @@ import PHOTOS from "../lib/photos.json"
 import { TeamMark } from "./TeamMark"
 import { OverallRating, RatingParts } from "./Tier"
 
-const POSITIONS: Record<string, string> = { G: "Guard", F: "Forward", C: "Center" }
+const POSITIONS: Record<string, string> = { PG: "Point guard", SG: "Shooting guard", SF: "Small forward", PF: "Power forward", C: "Center", G: "Guard", F: "Forward" }
 
 /** What is known about a player, by name. Leaves out what is not. */
 export function facts(p: Player): [name: string, value: string][] {

@@ -14,9 +14,6 @@ from pathlib import Path
 
 from . import db
 
-# Tables that nothing uses anymore. An older database still has them.
-RETIRED = {"starters"}
-
 
 def newest(con) -> tuple[str, int]:
     """The latest season with game logs, and its number of games."""
@@ -40,7 +37,7 @@ def lost(new, live) -> str | None:
         names = [r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
         return {n for n in names if con.execute(f"SELECT 1 FROM {db.q(n)} LIMIT 1").fetchone()}
     for what, found in (("seasons", seasons), ("tables", tables)):
-        if missing := found(live) - found(new) - RETIRED:
+        if missing := found(live) - found(new):
             return f"the copy lacks {what}: {', '.join(sorted(missing))}"
     updated, live_updated = (con.execute("SELECT COALESCE(MAX(updated_at), '') FROM dataset_status").fetchone()[0]
                              for con in (new, live))

@@ -10,7 +10,7 @@ import sys
 import time
 from datetime import date
 
-from . import calculate, db, history, injuries, periods, trophies
+from . import calculate, db, history, injuries, periods, starters, trophies
 from .datasets import SCHEDULE, WHOLE_SEASON, build_catalog
 from .source import NbaSource, SourceError
 
@@ -104,10 +104,14 @@ def update_schedule(con, source, season, log=print, allow_fewer=False) -> int:
         return 1
 
 
+def season_before(season: str) -> str:
+    year = int(season[:4])
+    return f"{year - 1}-{year % 100:02d}"
+
+
 def update_previous_schedule(con, source, season, log=print) -> int:
     """Last season's games, for the recent games between two teams. They never change, so once is enough."""
-    year = int(season[:4])
-    previous = f"{year - 1}-{year % 100:02d}"
+    previous = season_before(season)
     if con.execute("""SELECT 1 FROM dataset_status WHERE dataset = ? AND season = ? AND season_type = ?
                       AND updated_at IS NOT NULL""", (SCHEDULE.key, previous, WHOLE_SEASON)).fetchone():
         return 0
@@ -142,6 +146,10 @@ def main(argv=None) -> int:
         failed += injuries.update(con, source, a.season, log=lambda m: print(m, flush=True))
     if not a.only or a.only in periods.TABLE:
         failed += periods.fill(con, source, a.season, lambda m: print(m, flush=True))
+    if not a.only or a.only in starters.TABLE:
+        failed += starters.fill(con, source, a.season, log=lambda m: print(m, flush=True), force=a.force)
+        # For the positions of players who have not started much yet. It is complete after the first time.
+        failed += starters.fill(con, source, season_before(a.season), log=lambda m: print(m, flush=True))
     if a.season == current_season() and (not a.only or a.only in trophies.TABLE):
         failed += trophies.fill(con, source, a.season, log=lambda m: print(m, flush=True))
     if not a.only:

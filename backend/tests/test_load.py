@@ -78,14 +78,6 @@ def test_an_older_copy_only_when_asked(tmp_path):
     assert games(live) == 2
 
 
-def test_a_table_that_nothing_uses_anymore_may_be_gone(tmp_path):
-    live, new = make(tmp_path / "live", 3), make(tmp_path / "new", 4, wal=False)
-    with closing(sqlite3.connect(live)) as con, con:
-        con.execute("CREATE TABLE starters AS SELECT 1 AS PLAYER_ID")
-    assert send(new, live) == 0
-    assert games(live) == 4
-
-
 @pytest.mark.parametrize("change, said", [
     ("DELETE FROM dataset_status WHERE season = '2025-26'", "lacks seasons: 2025-26"),
     ("DROP TABLE player_history", "lacks tables: player_history"),

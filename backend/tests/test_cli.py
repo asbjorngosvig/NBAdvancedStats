@@ -21,10 +21,12 @@ class Source:
 @pytest.fixture
 def run(monkeypatch, tmp_path):
     Source.seasons, Source.quarters, Source.error, Source.finished = [], [], None, True
-    Source.injuries = []
+    Source.injuries, Source.starters = [], []
     monkeypatch.setattr(update, "NbaSource", Source)
     monkeypatch.setattr(update.periods, "fill", lambda con, source, season, log: Source.quarters.append(season) or 0)
     monkeypatch.setattr(update.injuries, "update", lambda con, source, season, log: Source.injuries.append(season) or 0)
+    monkeypatch.setattr(update.starters, "fill",
+                        lambda con, source, season, log, force=False: Source.starters.append((season, force)) or 0)
     Source.trophies = []
     monkeypatch.setattr(update.trophies, "fill", lambda con, source, season, log: Source.trophies.append(season) or 0)
     monkeypatch.setattr(update, "current_season", lambda: "2026-27")
@@ -120,6 +122,18 @@ def test_injuries_are_only_for_the_current_season(run, monkeypatch):
     assert run("--season-type", "PlayIn") == 0 and len(Source.injuries) == 2
     monkeypatch.setattr(update, "current_season", lambda: "2026-27")
     monkeypatch.setattr(update.injuries, "update", lambda *args, **kw: 1)
+    assert run("--season-type", "PlayIn") == 1
+
+
+def test_starters_can_be_asked_for_alone_and_can_fail(run, monkeypatch):
+    Source.finished = False
+    run("--season-type", "PlayIn", "--only", "hustle")
+    assert Source.starters == []
+    assert run("--season-type", "PlayIn", "--only", "starters") == 0
+    assert Source.starters == [("2026-27", False), ("2025-26", False)]  # the season before is for the positions
+    assert run("--season-type", "PlayIn", "--force") == 0
+    assert Source.starters[2:] == [("2026-27", True), ("2025-26", False)]
+    monkeypatch.setattr(update.starters, "fill", lambda *args, **kw: 2)
     assert run("--season-type", "PlayIn") == 1
 
 

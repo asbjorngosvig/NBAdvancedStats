@@ -113,6 +113,11 @@ The job also reads the NBA's public injury report, a PDF that comes every 15 min
 tomorrow, so each team keeps its last list until there is a newer one. A team in a game that is not on the report itself has nobody injured. The first run also reads the last report of each of the
 seven days before. `--only injuries` gets nothing else. If a report can't be read, the old lists stay and say from which day they are.
 
+It also gets the starters of every finished game and their positions, one file for each day (`--only starters`). The first
+run gets this season and the one before, and `--force` asks again for games without starters. The site shows the position a player starts at the most,
+and a second one with at least 30% of the starts, from the last season or two with at least 5 starts. The others have the position from NBA.com's list
+of players, which is only guard, forward or center.
+
 The job then calculates season stats from the game logs, which takes a few seconds. If that
 fails, the download is kept, the previous calculated stats stay, and the next run tries again.
 To calculate without downloading:
