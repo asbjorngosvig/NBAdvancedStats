@@ -23,7 +23,7 @@ function Chances({ away, home, chance }: { away: GameSide; home: GameSide; chanc
     <span className="flex items-center gap-2"><TeamMark team={team.team} /><strong className={`text-[24px] leading-none tabular-nums ${value < other ? "font-semibold text-soft" : "font-extrabold"}`}>{value}%</strong></span>
   )
   return (
-    <div role="group" aria-label="Chance of winning" title="From the scores of every game so far, how strong the opponents were and who plays at home. Injuries are not counted" className="mb-4">
+    <div role="group" aria-label="Chance of winning" title="From the scores of every game so far, how strong the opponents were, who plays at home and who also played the day before. Injuries are not counted" className="mb-4">
       <p className="mb-1.5 text-center text-[13px] text-soft">Chance of winning</p>
       <div className="flex items-end justify-between">{side(away, left, right)}<span className="flex flex-row-reverse">{side(home, right, left)}</span></div>
       <span aria-hidden className="mt-2.5 flex h-2.5 gap-0.5 overflow-hidden rounded-full">
