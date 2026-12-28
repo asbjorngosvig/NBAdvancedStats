@@ -1,4 +1,5 @@
 import { useParams } from "react-router"
+import { PlayerSeason } from "../components/EveryGame"
 import GameChart from "../components/GameChart"
 import { Failed, Loading, PanelFailed, usePageTitle } from "../components/Page"
 import { PeriodBar } from "../components/PeriodChoice"
@@ -27,7 +28,7 @@ function NotPlayed({ player, when }: { player: Player; when: string }) {
 export default function PlayerPage() {
   const id = useParams().id ?? "", period = usePeriod()
   const { data: player, error, retry } = useApi<Player>(period.path(`/players/${encodeURIComponent(id)}`))
-  const withGames = period.complete || period.last10
+  const withGames = period.complete || period.last10, thisSeason = !period.earlier && !period.last10
   const games = useApi<{ rows: GameRow[] }>(player && withGames ? period.path(`/players/${player.id}/games`) : null)
   usePageTitle(player && period.title(player.name))
   const has = !!player && played(player.stats)
@@ -48,6 +49,7 @@ export default function PlayerPage() {
         <Section id="games">
           {games.error && <div className="mb-4"><PanelFailed title="Games" error={games.error} retry={games.retry} /></div>}
           {!period.last10 && <SeasonHighs rows={rows} />}
+          {thisSeason && rows.length > 0 && <PlayerSeason key={player.id} player={player} rows={rows} />}
           {rows.length > 0 && <GameChart rows={rows} averageName={period.last10 ? "Average" : "Season average"} />}
         </Section>
         {has && period.complete && <Section id="shots"><div className="gap-4 lg:columns-2 [&>*]:break-inside-avoid [&>*+*]:mt-4">

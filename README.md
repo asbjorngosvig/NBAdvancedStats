@@ -23,6 +23,7 @@ version of the website work. It is not online yet.
 - [x] Website: leaderboards, and comparison of players or teams
 - [x] Website: earlier regular seasons, and the last ten games
 - [x] Website: every season of a player in one table, and the season highs
+- [x] Website: the whole season of a team or a player at a glance
 - [x] Website: the best games of the latest day
 - [x] Website: a preview before each game, with the chances of winning
 - [x] Website: diagrams of players and teams, which can be downloaded as images
@@ -169,7 +170,7 @@ http://localhost:8000/api/docs shows every option and lets you try it out.
 | `/api/compare/players?ids=1,2` | Two to ten players, or `teams`, side by side |
 | `/api/teams/{id}`, `/api/players/{id}` | Details and calculated stats, and for players the career until this season and `seasons`, those with stats. A player who did not play in the season has empty `stats` |
 | `/api/players/{id}/stats/{group}` | Another group, such as `shot_zones` or `track_drives`. Also for teams |
-| `/api/players/{id}/games`, `/play-types`, `/on-off` | Game log, play types and on/off, the last two with the place in the league. Also for teams |
+| `/api/players/{id}/games`, `/play-types`, `/on-off` | Game log, for players with the Game Score of each game, play types and on/off, the last two with the place in the league. Also for teams |
 | `/api/players/{id}/seasons` | One row for every season of a player, the latest first, with the teams and the main stats. The same whichever season is chosen |
 | `/api/players/{id}/shot-defense` | How opponents shoot against a player |
 | `/api/teams/{id}/injuries` | Injured players, their status and injury, and when the list is from |
@@ -270,6 +271,10 @@ places in a tier. The colours of single stats use the same limits on the percent
 
 Player and team pages show the last five results, and the next game of the team with the day, time and channel, but not
 when an earlier season is chosen. Both have a bar that scrolls to the parts of the page: stats, games, shots, seasons and game log for a player, and stats, schedule, injuries, depth, roster and game log for a team. A part that is not there has no button.
+This season is also shown at a glance, with every game of the regular season in order. A team has a bar for each game: up and green for a win, down and red
+for a loss, and full from 30 points, with a line for the games that are left. A player has a square for each game with the Game Score, stronger from 5, 12, 20 and 30. An empty square is a
+game that the player missed. Those before the first one played are left out, and so are all of them for a player who has had several teams, because the day of
+the trade is not in the data. Each game opens with a press, and the arrow keys go through them. On a phone the first press on a bar only shows which game it is.
 Season highs are the most points, rebounds, assists, steals, blocks and threes in a game of this season, and each leads to that game. Of equal games it is the latest. They are not shown for the last ten games, for seasons without a game log, or for a player with a single game. The schedule has two weeks and a button for more. The page of a game compares the leaders of both teams in points, assists, rebounds and stocks, and has the last five games between them. Every list with stats of players, games, lineups, plays or shots can be
 sorted by pressing the name of a stat: in tables, box scores, and on player and team pages.
 

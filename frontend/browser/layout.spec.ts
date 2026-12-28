@@ -187,6 +187,32 @@ test("the numbers of a player are on the first screen of a phone, before the det
   await expect(page.locator("header dl").filter({ hasText: "Draft" })).toBeVisible()
 })
 
+test("the numbers in the squares of a season are readable in both themes", async ({ page }) => {
+  await page.route("**/api/players/101/games", async (route) => { // one of each strength
+    const response = await route.fetch(), body = await response.json()
+    await route.fulfill({ response, json: { ...body, rows: body.rows.map((r: object, i: number) => ({ ...r, GAME_SCORE: [0, 5, 12, 20, 30][i % 5] })) } })
+  })
+  for (const theme of ["dark", "light"]) {
+    await ready(page, "/players/101")
+    await page.evaluate((t) => localStorage.setItem("theme", t), theme)
+    await ready(page, "/players/101")
+    const contrast = await page.getByRole("region", { name: "Game Score" }).evaluate((card) => {
+      const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!
+      const light = (color: string) => { // of a colour in any notation
+        canvas.fillStyle = color
+        canvas.fillRect(0, 0, 1, 1)
+        const [r, g, b] = [...canvas.getImageData(0, 0, 1, 1).data].map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4))
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05
+      }
+      return [0, 1, 2, 3, 4].map((step) => {
+        const { color, backgroundColor } = getComputedStyle(card.querySelector(`[data-step="${step}"]`)!), [a, b] = [light(color), light(backgroundColor)]
+        return Math.max(a, b) / Math.min(a, b)
+      })
+    })
+    for (const c of contrast) expect(c, `${theme}: ${contrast.map((n) => n.toFixed(1))}`).toBeGreaterThanOrEqual(4.5)
+  }
+})
+
 test("the button to compare covers no facts on a phone", async ({ page }) => {
   await page.route("**/api/players/101?*", async (route) => { // no age, as in earlier seasons, and a long school
     const response = await route.fetch(), body = await response.json()

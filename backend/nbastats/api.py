@@ -848,7 +848,7 @@ def games(season: CurrentSeason, kind: KindName, id: Id):
     """The game log, latest game first. WL is empty while a game is being played.
 
     GAME_DATE is in US Eastern time. START_UTC is the exact start. TEAM_SCORE and OPP_SCORE are the
-    final score. They are empty if the schedule does not have them.
+    final score. They are empty if the schedule does not have them. Games of players have GAME_SCORE.
     """
     schedule = Season(season.database, season.season, WHOLE_SEASON).table(SCHEDULE.table)
     known = {g["GAME_ID"]: g for g in schedule}
@@ -857,7 +857,9 @@ def games(season: CurrentSeason, kind: KindName, id: Id):
         g = known.get(r["GAME_ID"], {})
         scores = [g.get("HOME_SCORE"), g.get("AWAY_SCORE")]
         ours, theirs = scores if g.get("HOME_TEAM_ID") == r["TEAM_ID"] else reversed(scores)
-        return {**r, "START_UTC": g.get("START_UTC"), "TEAM_SCORE": ours, "OPP_SCORE": theirs}
+        score = game.game_score(r) if kind == "players" else None
+        return {**r, "START_UTC": g.get("START_UTC"), "TEAM_SCORE": ours, "OPP_SCORE": theirs,
+                **({"GAME_SCORE": score and round(score, 1)} if kind == "players" else {})}
 
     rows = [with_game(r)
             for r in season.whole.rows(f"{kind.removesuffix('s')}_games", f"AND {KINDS[kind].id} = ?", (id,))]

@@ -145,6 +145,26 @@ test("the bar on a player's page scrolls to each section, and marks it also when
   }
 })
 
+test("a season at a glance is one stop for the keyboard, and each game opens with a click", async ({ page }) => {
+  for (const [path, name] of [["/teams/1", "Every game"], ["/players/101", "Game Score"]]) for (const width of [375, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto(path)
+    const card = page.getByRole("region", { name, exact: true }), range = card.getByRole("slider"), marks = card.locator("[aria-hidden] a")
+    await range.focus()
+    const last = await range.getAttribute("aria-valuetext")
+    await page.keyboard.press("ArrowLeft")
+    expect(await range.getAttribute("aria-valuetext")).not.toBe(last)
+    await expect(card.getByRole("link")).toBeVisible() // the chosen game in words
+    expect(await card.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0)
+    const address = (await marks.nth(-2 + await marks.count()).getAttribute("href"))!
+    await page.keyboard.press("Enter")
+    await expect(page).toHaveURL(new RegExp(`${address}$`))
+    await page.goBack()
+    await marks.first().click()
+    await expect(page).toHaveURL(/\/games\//)
+  }
+})
+
 test("a chosen season survives a reload, follows links, and is undone by back", async ({ page }) => {
   await page.goto("/players")
   const choice = page.getByRole("combobox", { name: "Season" }), rows = page.getByRole("rowheader")
