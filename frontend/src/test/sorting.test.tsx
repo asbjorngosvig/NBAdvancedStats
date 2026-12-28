@@ -57,7 +57,7 @@ it.each([
   }
 })
 
-it("keeps equal rows in their order and a total last, and has nothing to press without numbers or with one row", async () => {
+it("keeps equal rows in their order and a total last, and cannot be sorted without numbers or with one row", async () => {
   const row = (key: string, value: number | null, last = false) => ({ key, last, cells: [key, value, "x"], values: [null, value, null] })
   const head: [string, string][] = [["Name", ""], ["PTS", "Points"], ["Text", ""]]
   const { rerender } = render(<SmallTable label="Test" head={head} rows={[row("a", 5), row("none", null), row("b", 9), row("c", 5), row("total", 19, true)]} />)
@@ -68,5 +68,5 @@ it("keeps equal rows in their order and a total last, and has nothing to press w
   await press("Test", "PTS")
   expect(first("Test")).toEqual(["a", "c", "b", "none", "total"])
   rerender(<SmallTable label="Test" head={head} rows={[row("a", 5)]} />)
-  expect(table("Test").queryByRole("button")).toBeNull()
+  expect(table("Test").queryByRole("button", { name: "PTS" })).toBeNull() // only "PTS, Points", which explains it
 })

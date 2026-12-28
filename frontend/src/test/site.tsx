@@ -70,6 +70,8 @@ function answer(url: string): unknown {
   if (path === `/api/games/${fake.game?.id}`) return fake.game
   if (path in fake.replies) return fake.replies[path]
   if (path === "/api/status") return { seasons: SEASONS }
+  if (path === "/api/spread/teams") return { ranked: [[1, 4], [3, 1], [2, -2]], average: 1 }
+  if (path === "/api/spread/players") return { ranked: [[12, 30], [11, 20], [15, 10]], average: 20 }
   const last = q.get("last_10") === "true", asked = q.get("season")
   if (path.startsWith("/api/schedule") || path.startsWith("/api/standings")) { if (last || asked) return undefined }
   else if (asked && !SEASONS.some((s) => s.season === asked)) return undefined

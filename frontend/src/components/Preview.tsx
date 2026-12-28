@@ -1,10 +1,12 @@
 import { Link } from "react-router"
 import { useApi, type GameDetails, type GameSide, type Injured, type StandingRow, type Stats } from "../lib/api"
 import { format, ordinal, type Format } from "../lib/format"
-import { titleOf } from "../lib/stats"
+import { explainNumbers } from "../lib/explain"
+import { columnOf } from "../lib/stats"
 import { teamColor } from "../lib/teams"
 import { NameLink } from "./Names"
 import { Panel, PanelFailed } from "./Page"
+import { StatName, useStatGroup } from "./StatName"
 import { TeamMark } from "./TeamMark"
 
 const COMPARED: { stat: string; name: string; as: Format; low?: boolean; plain?: boolean }[] = [
@@ -35,13 +37,14 @@ function Chances({ away, home, chance }: { away: GameSide; home: GameSide; chanc
 
 /** `named`: the names of the teams are right above it already. */
 function Strengths({ away, home, stats, last10, named }: { named: boolean; away: GameSide; home: GameSide; stats: [Stats, Stats]; last10: (string | undefined)[] }) {
+  const group = useStatGroup<HTMLTableElement>()
   const cell = (as: Format, own: Stats[string] | undefined, better: boolean) => (
     <td className={`border-t border-row py-2 text-center tabular-nums ${better ? "font-bold" : ""}`}>
       {format(own?.value, as)}{own?.rank && <span className="block text-[12px] leading-tight font-normal text-soft">{ordinal(own.rank)}</span>}
     </td>
   )
   return (
-    <table aria-label="The teams this season" className="w-full table-fixed">
+    <table {...group} aria-label="The teams this season" className="w-full table-fixed">
       <thead className={named ? "sr-only" : ""}><tr><th scope="col" className="pb-2 text-center text-[15px]"><TeamMark team={away.team} id={away.id} /></th><td className="w-[40%]" />
         <th scope="col" className="pb-2 text-center text-[15px]"><TeamMark team={home.team} id={home.id} /></th></tr></thead>
       <tbody>
@@ -50,7 +53,10 @@ function Strengths({ away, home, stats, last10, named }: { named: boolean; away:
         {COMPARED.map(({ stat, name, as, low, plain }) => {
           const [a, b] = stats.map((s) => s[stat]), x = a?.value, y = b?.value
           const ahead = plain || x == null || y == null || x === y ? 0 : (x > y) === !low ? 1 : 2
-          return <tr key={stat}>{cell(as, a, ahead === 1)}<th scope="row" title={titleOf("teams", stat.replace("_PG", "")) || undefined} className="border-t border-row px-2 text-center text-[13px] font-medium text-soft">{name}</th>{cell(as, b, ahead === 2)}</tr>
+          const column = columnOf("teams", stat.replace("_PG", ""))
+          const about = explainNumbers("teams", column, [away, home].map((t, i) => ({ id: t.id!, name: t.name ?? "", value: stats[i][stat]?.value, place: stats[i][stat] })))
+          return <tr key={stat}>{cell(as, a, ahead === 1)}<th scope="row" aria-label={name} title={column.title} className="relative border-t border-row px-2 text-center text-[13px] font-medium text-soft">
+            <StatName cover label={name} about={about} /></th>{cell(as, b, ahead === 2)}</tr>
         })}
       </tbody>
     </table>
