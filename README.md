@@ -36,6 +36,7 @@ see [Deployment](#deployment).
 - [x] Website: a page about privacy
 - [x] Website: press a stat to see what it means, and what the number is worth
 - [x] Website: scores of games being played, up to about ten minutes old
+- [x] Website: core page metadata, glossary and ratings HTML, robots.txt and sitemap
 - [ ] Website: playoffs
 - [ ] Automatic updates after games
 - [x] Deployment with Docker Compose, and new versions online by themselves
@@ -278,8 +279,16 @@ npm run dev
 ```
 
 It sends requests for `/api` to http://127.0.0.1:8000, or to `API_URL` if that is set.
-`npm run build` puts the finished site in `frontend/dist`. Whatever serves it must send `/api`
-to the API and answer every other unknown address with `index.html`.
+`npm run build` puts the finished site in `frontend/dist`. `deploy/Caddyfile` routes `/api` to the API,
+serves the main pages from `_pages`, and returns 404 for unknown paths. Profiles, games, privacy and
+custom views use `index.html`; React still loads statistics from the API and checks individual IDs.
+
+`frontend/src/lib/searchPages.ts` lists the public destinations. `frontend/searchBuild.tsx` builds their
+HTML, `/robots.txt` and `/sitemap.xml` without a database. The glossary and rating definitions are readable
+without JavaScript. Custom views of these core routes stay shareable but get `X-Robots-Tag: noindex`.
+For a new destination, update the route list, React router and browser tests, then run `python check.py containers`
+from `backend/` to test the public addresses. Verify the domain in Google Search Console and submit
+`https://thestatsmerchant.com/sitemap.xml` after deployment. No visitor tracking is required.
 
 | Address | Contents |
 |---|---|
