@@ -112,9 +112,10 @@ tomorrow, so each team keeps its last list until there is a newer one. A team in
 seven days before. `--only injuries` gets nothing else. If a report can't be read, the old lists stay and say from which day they are.
 
 It also gets the starters of every finished game and their positions, one file for each day (`--only starters`). The first
-run gets the whole season. The depth chart of a team is made from them: the starters are those who start at least half of their
-last ten games, and the others are placed by position and minutes. A position is the average of the player's starts and
-the one estimated from the box score. Injured players keep their place, but those who
+run gets the whole season. The depth chart of a team is made from them and
+from who was on the court together: in every lineup the five players get one position each, by height, weight, listed position and who has the
+ball, and the minutes are added up. A player is listed at every position with at least 30% of the time. The starters are the five with the most minutes
+at positions where they play, and those who start at least half of their last ten games go first. Injured players keep their place, but those who
 have not played for the team this season are left out. Without the starters of a game the chart uses the others, and
 `--force` asks for them again.
 

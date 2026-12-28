@@ -1057,16 +1057,30 @@ def hurt(season: Season, id: int) -> tuple[str | None, list[dict]]:
     return updated, rows
 
 
+def positions_of(season: Season, id: int) -> tuple[dict, dict]:
+    """The official starts of a team's players, and how well each position fits everyone. See depth.py."""
+    guesses = {p["PLAYER_ID"]: p["BPM_POSITION"] for p in season.whole.table("calc_player")}
+    track = {p["PLAYER_ID"]: p for p in season.whole.table("player_track_possessions")}
+    fits = {(i := p["PERSON_ID"]): depth.misfits(depth.size(p, guesses.get(i)), depth.ball(track.get(i)))
+            for p in season.whole.table("players")}
+    return starters.positions(season.con, season.season, id), fits
+
+
+def ids_in(lineup: dict) -> list[int]:
+    return [int(p) for p in lineup["GROUP_ID"].split("-") if p]
+
+
 @app.get("/api/teams/{id}/depth")
 def depth_chart(season: CurrentSeason, id: Id):
-    """The players of a team at each position, the starter first. `starts` and `minutes` are from the last ten games
-    that the player played for the team, and `status` is from the injury report."""
+    """The players of a team at each position, the starter first. Some are at more than one. `starts` and `minutes` are
+    from the last ten games that the player played for the team, and `status` is from the injury report."""
     listed = {p["PERSON_ID"]: p for p in season.whole.rows("players", "AND TEAM_ID = ?", (id,))}
     played = [g for g in season.whole.rows("player_games", "AND TEAM_ID = ? ORDER BY GAME_DATE DESC, GAME_ID DESC",
                                            (id,)) if g["PLAYER_ID"] in listed]
-    guesses = {p["PLAYER_ID"]: p["BPM_POSITION"] for p in season.whole.table("calc_player")}
+    starts, fits = positions_of(season, id)
+    together = [(ids_in(r), r["MIN"]) for r in season.whole.rows("lineups_base", "AND TEAM_ID = ?", (id,)) if r["MIN"]]
     status = {p["id"]: p["status"] for p in hurt(season, id)[1]}
-    places = depth.chart(depth.roles(played, starters.positions(season.con, season.season, id), guesses))
+    places = depth.chart(depth.roles(played, starts, depth.minutes_at(together, starts, fits)))
     return season.answer(rows=[] if not played else [
         {"position": position, "players": [
             {"id": p["id"], "name": full_name(listed[p["id"]]), "games": p["games"], "starts": p["starts"],
@@ -1078,17 +1092,14 @@ def depth_chart(season: CurrentSeason, id: Id):
 def lineups(season: CurrentSeason, id: Id, min_minutes: Annotated[int, Query(ge=0, le=5000)] = 0,
             limit: Annotated[int, Query(ge=1, le=500)] = 50):
     """Five-man lineups, most used first. MIN is the season total, and PLAYERS go from guard to center."""
-    at = defaultdict(list)
-    for (_, player), position in starters.positions(season.con, season.season, id).items():
-        at[player].append(position)
-    guesses = {p["PLAYER_ID"]: p["BPM_POSITION"] for p in season.whole.table("calc_player")}
+    _, fits = positions_of(season, id)
 
     def five(r):
-        ids, names = [int(p) for p in r["GROUP_ID"].split("-") if p], r["GROUP_NAME"].split(" - ")
+        ids, names = ids_in(r), r["GROUP_NAME"].split(" - ")
         if len(ids) != len(names):
-            ids = [None] * len(names)  # not known who is who
-        players = [{"id": i, "name": n} for i, n in zip(ids, names, strict=True)]
-        return sorted(players, key=lambda p: depth.place(at[p["id"]], guesses.get(p["id"])))
+            return [{"id": None, "name": n} for n in names]  # not known who is who
+        name = dict(zip(ids, names, strict=True))
+        return [{"id": i, "name": name[i]} for i in (depth.line_up(ids, fits) if len(ids) == 5 else ids)]
 
     advanced = {r["GROUP_ID"]: r for r in season.rows("lineups_advanced", "AND TEAM_ID = ?", (id,))}
     rows = [{**r, **{c: v for c, v in advanced.get(r["GROUP_ID"], {}).items() if c not in r},
