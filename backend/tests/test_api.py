@@ -331,7 +331,7 @@ def test_chance_of_winning_before_a_game(get, con, games):
     before = get("/games/g4")["home_chance"]
     assert before == round(chances.of_home_team(
         {"GAME_TYPE": "Regular Season", "NEUTRAL": 0, "HOME_TEAM_ID": 1, "AWAY_TEAM_ID": 2},
-        chances.strengths([(1, 2, 38, 0), (3, 1, 2, 0)], None)), 2) > 0.6
+        (*chances.strengths([(1, 2, 38, 0), (3, 1, 2, 0)], None), {1, 3})), 2) > 0.6  # both played on the 24th
     assert get("/games/g1")["home_chance"] is None and get("/games/g6")["home_chance"] is None  # final, postponed
     con.execute("UPDATE schedule SET GAME_TYPE = 'Preseason' WHERE GAME_ID = 'g4'")
     con.commit()
