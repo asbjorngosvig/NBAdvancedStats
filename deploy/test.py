@@ -81,6 +81,7 @@ def website():
               and html.count('rel="canonical"') == 1 and f'rel="canonical" href="{url}"' in html
               and 'property="og:title"' in html and 'name="description"' in html)
     check("definitions without JavaScript", "VORP" in get("/glossary")[2])
+    check("ratings without JavaScript", "The higher the better, and 50 is average." in get("/ratings")[2])
     check("a tracking link", get("/?utm_source=test")[2] == page)
     code, headers, html = get("/compare/players?ids=1,2")
     check("custom view", code == 200 and headers.get("X-Robots-Tag") == "noindex" and "canonical" not in html)

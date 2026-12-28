@@ -8,7 +8,18 @@ Vite builds a React and TypeScript application. React Router already links tools
 
 FastAPI reads SQLite. [`db.py`](../backend/nbastats/db.py) indexes slices by season, competition and additional source dimensions. It supplies a `data_version` for invalidating cached results and `dataset_status` for checking freshness and errors. The [API](../README.md#api) already distinguishes complete seasons from calculated historical rows. Use those distinctions before promising game logs, splits or a full career. Check source terms before expanding distribution. Never derive page modification dates from the build clock.
 
-The local production build during this work measured about 150 kB compressed for the main JavaScript and 121 kB for the lazy player chunk. Caddy caches fingerprinted assets for a year; charts and photos load separately. Profile the API requests and chart work on a cold player visit before changing the bundle or database. Compare the cost of an initial stats summary against rendering the complete sortable table. No evidence yet identifies the slowest step.
+The live [season inventory](https://thestatsmerchant.com/api/status) listed 24 regular seasons from 2003–04 through 2026–27. The earliest is marked incomplete and the latest complete. [Curry’s season endpoint](https://thestatsmerchant.com/api/players/201939/seasons) returned 18 rows. Use `calc_player`, `calc_team` and the existing career functions to generate compact summaries. The API caches up to five seasons and normally sends a five-minute cache lifetime. Test direct profile response times before adding database indexes.
+
+The local production build measured about 150 kB compressed for the main JavaScript and 121 kB for the lazy player chunk. Caddy caches fingerprinted assets for a year. A single cold Chrome visit per page and width on the original live site gave these results, without network or CPU throttling:
+
+| Page | Width | First byte | Largest paint | Sum of observed shifts |
+|---|---:|---:|---:|---:|
+| Home | 375 px | 427 ms | 1.40 s | 0.191 |
+| Curry | 375 px | 398 ms | 2.00 s | 0.325 |
+| Home | 1366 px | 392 ms | 1.10 s | 0.001 |
+| Curry | 1366 px | 380 ms | 2.10 s | 0.223 |
+
+Neither page overflowed the viewport. A second mobile trace showed the leader cards moving when `BestGames` in `HomePage.tsx` fills, and `Footer` disappearing below the fold when the player loads. Reserve space for the list while waiting and keep the footer below the initial viewport during profile loading. Retest short lists, empty days, failed requests and a slow connection. These are lab observations; shift sums do not apply CLS session windows and no interaction latency was measured.
 
 ## Days 1–30: Give each core route a useful first response
 
