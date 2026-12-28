@@ -235,7 +235,10 @@ class Season:
             return []
         found = self.con.execute(f"SELECT * FROM {db.q(table)} WHERE SEASON = ? AND SEASON_TYPE = ? {where}",
                                  (self.season, self.season_type, *args))
-        rows = [{k: v for k, v in dict(r).items() if k not in ("SEASON", "SEASON_TYPE", "SEASON_ID")} for r in found]
+        # dict(sqlite3.Row) searches by name for every column. Read wide rows in order instead.
+        keys = [column[0] for column in found.description]
+        rows = [{k: v for k, v in zip(keys, r, strict=True) if k not in ("SEASON", "SEASON_TYPE", "SEASON_ID")}
+                for r in found]
         # NBA.com says 0% when no shot was taken. There is no percentage then. Averages are rounded, so
         # another percentage beside 0.0 attempts means that there were a few.
         for column in rows[0] if rows else ():
