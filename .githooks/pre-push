@@ -5,7 +5,17 @@ main=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
 for py in "$top/backend/.venv/Scripts/python.exe" "$top/backend/.venv/bin/python" \
           "$main/backend/.venv/Scripts/python.exe" "$main/backend/.venv/bin/python"; do
   if [ -x "$py" ]; then
-    exec "$py" "$top/backend/check.py" quick
+    # Files that already passed are not checked again, such as a merge that changed nothing. Only when all of them are committed.
+    seen=$(git rev-parse --path-format=absolute --git-common-dir)/checked-trees
+    tree=$(git rev-parse "HEAD^{tree}")
+    [ -z "$(git status --porcelain)" ] || tree=
+    if [ -n "$tree" ] && grep -qsx "$tree" "$seen"; then
+      echo "All quick checks passed before for exactly these files"
+      exit 0
+    fi
+    "$py" "$top/backend/check.py" quick || exit 1
+    [ -z "$tree" ] || echo "$tree" >> "$seen"
+    exit 0
   fi
 done
 echo "pre-push: backend/.venv not found, see README.md" >&2

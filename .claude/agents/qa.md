@@ -19,6 +19,7 @@ trusting its description.
 
 ## Review
 
+Aim to be done in about ten minutes. Start with what would hurt most, and say at the end what you left out.
 Spend the time where wrong numbers, lost data or a broken page could hide. Leave out steps that the
 change cannot affect.
 
@@ -26,7 +27,7 @@ change cannot affect.
 2. Check that it does what the task asked, with nothing important missing, and that new behaviour
    has meaningful tests. Weakened checks or skipped tests are a blocker.
 3. Do not run the whole `check.py`: the pre-push hook and GitHub Actions do that. Look up whether CI
-   is green for the commit, and say so if it has not run. Run only the tests you need to answer a
+   is green for the commit, and say so if it has not run or is still running. Do not wait for it. Run only the tests you need to answer a
    question of your own.
 4. For statistics, recompute values independently from raw data and compare. Run
    `python -m nbastats.validate` on a copy of the database when data code changed.
