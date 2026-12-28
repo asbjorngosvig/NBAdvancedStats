@@ -7,6 +7,7 @@ import { useAddress } from "../lib/address"
 import { useApi, type StandingRow, type Table } from "../lib/api"
 import { EXPECTED_COLUMNS, expectedRecords, type ExpectedRecord } from "../lib/expected"
 import { format } from "../lib/format"
+import { useMyTeam } from "../lib/myteam"
 import { teamName } from "../lib/teams"
 
 const HEAD = [["W", "Games won"], ["L", "Games lost"], ["W%", "Share of games won"], ["GB", "Games behind the conference leader"], ["Home", "Home record"],
@@ -22,7 +23,11 @@ function TeamTitle({ name }: { name: string }) {
   return <>{city && <span className="xl:hidden">{city} </span>}{nickname}</>
 }
 
+/** The team of the visitor has a soft colour and a line at the edge. */
+const rowOf = (own: boolean) => `text-right whitespace-nowrap hover:bg-raised [&>*]:border-t [&>*]:border-row ${own ? "bg-accent/5 [&>th]:shadow-[inset_3px_0_var(--accent)]" : ""}`
+
 function Conferences() {
+  const own = useMyTeam()
   const { data, error, retry } = useApi<{ rows: StandingRow[] }>("/standings")
   const strength = useApi<Table>("/teams?columns=NETRTG")
   const ratings = new Map(strength.data?.rows.map((r) => [r.id, r]))
@@ -49,11 +54,11 @@ function Conferences() {
                         </td>
                       </tr>
                     )}
-                    <tr className="text-right whitespace-nowrap hover:bg-raised [&>*]:border-t [&>*]:border-row">
+                    <tr className={rowOf(r.id === own)}>
                       <th scope="row" className="px-2 py-2 text-left font-normal">
                         <span className="flex items-center gap-2">
                           <span className="w-5 text-right text-soft">{r.conference_rank}</span>
-                          <TeamMark team={r.team} id={r.id} /><NameLink kind="teams" id={r.id} className="font-semibold max-sm:hidden"><TeamTitle name={r.name} /></NameLink>
+                          <TeamMark team={r.team} id={r.id} /><NameLink kind="teams" id={r.id} className="font-semibold max-sm:hidden"><TeamTitle name={r.name} /></NameLink>{r.id === own && <span className="sr-only">, my team</span>}
                         </span>
                       </th>
                       <td className="px-1 font-semibold">{r.wins}</td><td className="px-1 font-semibold">{r.losses}</td>
@@ -75,6 +80,7 @@ function Conferences() {
 
 /** Teams on one side of their expected record, the furthest from it first. */
 function Expected({ title, teams }: { title: string; teams: ExpectedRecord[] }) {
+  const own = useMyTeam()
   if (!teams.length) return null
   return (
     <section className="min-w-0">
@@ -93,10 +99,10 @@ function Expected({ title, teams }: { title: string; teams: ExpectedRecord[] }) 
             {teams.map((t) => {
               const difference = format(t.difference, "signed")
               return (
-                <tr key={t.id} className="text-right whitespace-nowrap hover:bg-raised [&>*]:border-t [&>*]:border-row">
+                <tr key={t.id} className={rowOf(t.id === own)}>
                   <th scope="row" className="px-3 py-2 text-left font-normal sm:px-4">
                     <span className="flex items-center gap-2">
-                      <TeamMark team={t.team} id={t.id} /><NameLink kind="teams" id={t.id} className="font-semibold max-sm:hidden"><TeamTitle name={t.name} /></NameLink>
+                      <TeamMark team={t.team} id={t.id} /><NameLink kind="teams" id={t.id} className="font-semibold max-sm:hidden"><TeamTitle name={t.name} /></NameLink>{t.id === own && <span className="sr-only">, my team</span>}
                     </span>
                   </th>
                   <td className="px-1 text-[16px] font-semibold">{t.wins}-{t.losses}</td>
