@@ -20,7 +20,22 @@ from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
-from . import awards, calculate, career, chances, db, depth, game, injuries, live, nicknames, periods, rating, starters
+from . import (
+    awards,
+    calculate,
+    career,
+    chances,
+    db,
+    depth,
+    game,
+    injuries,
+    live,
+    nicknames,
+    periods,
+    rating,
+    starters,
+    watch,
+)
 from .calc import recent
 from .calc.common import BOX
 from .datasets import SCHEDULE, WHOLE_SEASON, build_catalog
@@ -606,6 +621,28 @@ def scheduled_game(g: dict, best: dict[tuple, list[dict]]) -> dict:
             "home": side("HOME"), "away": side("AWAY")}
 
 
+def watchability(database: Database, season: str, today: date) -> dict[str, dict]:
+    """How worth watching the games of the next days are, by game. See watch.py."""
+    con, regular = database.con, Season(database, season, career.SEASON_TYPE)
+    ratings = defaultdict(list)
+    for p in regular.table("calc_player"):
+        if p.get("RATING") is not None:
+            ratings[p["TEAM_ID"]].append((p["PLAYER_ID"], p["RATING"]))
+    out = {p["id"] for team in ratings for p in hurt(regular, team)[1] if p["status"] == "Out"}
+    everyone, able, others, result = watch.stars(ratings), watch.stars(ratings, out), None, {}
+    days = (today.isoformat(), (today + timedelta(days=watch.DAYS)).isoformat())
+    strength, home, _ = chances.at(con, season, days[0])
+    for g in con.execute("""SELECT * FROM schedule WHERE SEASON = ? AND STATUS = 'scheduled'
+                            AND GAME_DATE BETWEEN ? AND ?""", (season, *days)):
+        chance = chances.of_home_team(g, (strength, home, chances.tired(con, season, g["GAME_DATE"])))
+        if chance is None or not ratings:
+            continue
+        others = others or watch.usual(strength, home, everyone)
+        result[g["GAME_ID"]] = watch.score(
+            watch.parts(g["HOME_TEAM_ID"], g["AWAY_TEAM_ID"], strength, able, chance), others)
+    return result
+
+
 @app.get("/api/schedule")
 def schedule(database: OpenDatabase,
              season: Annotated[str | None, Query(pattern=r"^\d{4}-\d{2}$", description="Default: the latest")] = None,
@@ -618,7 +655,8 @@ def schedule(database: OpenDatabase,
     """Upcoming and played games. Dates are in US Eastern time, `start` is the exact time in UTC.
 
     `start` is empty when the time is not decided, and a team is empty when it is not known yet.
-    Whether a game is live is only as recent as `updated_at`.
+    Whether a game is live is only as recent as `updated_at`. `watch` is how worth watching a game of the next seven
+    days is expected to be, from 0 to 100.
     """
     known = database.con.execute("""SELECT season, updated_at FROM dataset_status WHERE dataset = ? AND season_type = ?
                                     AND updated_at IS NOT NULL ORDER BY season DESC""",
@@ -632,6 +670,9 @@ def schedule(database: OpenDatabase,
     whole = Season(database, found["season"], WHOLE_SEASON)
     best = whole.cached("best", "player_games", lambda: top_scorers(database.con, found["season"]))
 
+    today = game_day()
+    worth = whole.cached(f"watch {today}", SCHEDULE.table, lambda: watchability(database, found["season"], today))
+
     rows = [g for g in whole.table(SCHEDULE.table)
             if (not start or g["GAME_DATE"] >= start.isoformat()) and (not end or g["GAME_DATE"] <= end.isoformat())
             and (team_id is None or team_id in (g["HOME_TEAM_ID"], g["AWAY_TEAM_ID"]))
@@ -639,7 +680,7 @@ def schedule(database: OpenDatabase,
     # Games without a time come last on their day.
     rows.sort(key=lambda g: (g["GAME_DATE"], g["START_UTC"] or "9", g["GAME_ID"]), reverse=order == "desc")
     return JSONResponse({"season": found["season"], "updated_at": found["updated_at"], "total": len(rows),
-                         "rows": [scheduled_game(g, best) for g in rows[:limit]]})
+                         "rows": [{**scheduled_game(g, best), "watch": worth.get(g["GAME_ID"])} for g in rows[:limit]]})
 
 
 scores = live.Scores()

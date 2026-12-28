@@ -22,6 +22,8 @@ export type Game = {
   score_at?: string
   label: string | null; sub_label: string | null; series: string | null; if_necessary: boolean
   arena: string | null; city: string | null; neutral: boolean; national_tv: string | null; home: Side; away: Side
+  /** How worth watching it is expected to be, and what that is made of. Only the next seven days. */
+  watch?: { score: number; strength: number; even: number; stars: number } | null
 }
 /** A team in one game, with `record` its games at home or away until then. */
 export type GameSide = Side & {

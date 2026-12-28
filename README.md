@@ -167,7 +167,7 @@ http://localhost:8000/api/docs shows every option and lets you try it out.
 |---|---|
 | `/api/status` | Seasons in the database, number of games, last update. `complete` seasons have everything, others only the calculated stats. `last_10` says whether the last ten games can be chosen |
 | `/api/groups` | The groups of stats and the stats in each |
-| `/api/schedule` | Upcoming and played games, by date, team or status, with the top scorers of finished games |
+| `/api/schedule` | Upcoming and played games, by date, team or status, with the top scorers of finished games and, for the next seven days, how worth watching a game is expected to be (`watch.py`) |
 | `/api/games/{id}` | One game: points per quarter, records, team stats and everyone who played, or before it the chance of winning |
 | `/api/best-games` | The best performances by Game Score in each game of the latest days, with its start, so that the website can pick the visitor's own latest day |
 | `/api/live` | The scores of games being played, each with the time it is from, and final scores until the database has them |
@@ -281,7 +281,7 @@ to the API and answer every other unknown address with `index.html`.
 | `/blind-test` | Two players without their names. Pick the better one, and see who they are and which one our rating prefers |
 | `/glossary` | Every stat in plain words |
 | `/ratings` | How the ratings and the tiers work |
-| `/standings`, `/schedule` | Both conferences or, with `view=expected`, the record of each team beside the one expected from its points, and a week of games with the top scorers of finished ones and a button for more |
+| `/standings`, `/schedule` | Both conferences or, with `view=expected`, the record of each team beside the one expected from its points, and a week of games with the top scorers of finished ones, the watchability of those in the next seven days, and a button for more |
 | `/games/{id}` | One game. Every place that shows a game leads here |
 
 The tables, leaders, comparison, diagrams and the pages of players and teams have a choice of season: this one, the last ten games, or an
