@@ -8,7 +8,7 @@ const ONLY_NOW = ["/standings", "/schedule", "/pick-a-player"] // the others kee
 
 /** Shows what a click leads to: a moon in light mode, a sun in dark mode. */
 function ThemeButton() {
-  const [theme, setTheme] = useState(document.documentElement.dataset.theme ?? "dark")
+  const [theme, setTheme] = useState(globalThis.document?.documentElement.dataset.theme ?? "dark")
   const other = theme === "dark" ? "light" : "dark"
   return (
     <button className="control flex shrink-0 items-center gap-2" onClick={() => {

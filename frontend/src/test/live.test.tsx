@@ -42,8 +42,11 @@ it("shows the score of a game being played in the bar, on the schedule and for t
 it("says 'In progress' when there is no score", async () => {
   fake.extraGames = [game(today, { id: "now", start: hoursAgo(1) })]
   open("/schedule")
-  await waitFor(() => expect(games()).toEqual(["T2 In progress T1"]))
-  expect(asked()).toBe(1)
+  // React can paint the schedule before subscribing to live scores.
+  await waitFor(() => {
+    expect(games()).toEqual(["T2 In progress T1"])
+    expect(asked()).toBe(1)
+  })
 })
 
 it("asks for nothing when no game has begun", async () => {

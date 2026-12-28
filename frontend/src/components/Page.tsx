@@ -1,10 +1,35 @@
 import { useEffect, type ReactNode } from "react"
 import { ApiError } from "../lib/api"
+import { useLocation } from "react-router"
+import { metadata } from "../lib/searchPages"
 
 export function usePageTitle(title?: string) {
+  const { pathname, search } = useLocation()
   useEffect(() => {
-    document.title = title ? `${title} · TheStatsMerchant` : "TheStatsMerchant"
-  }, [title])
+    const { full, canonical, description } = metadata(pathname, search, title)
+    document.title = full
+    // The initial document may belong to a different route after in-app navigation.
+    const head = document.head
+    head.querySelectorAll('link[rel="canonical"],meta[name="description"],meta[property^="og:"]').forEach(el => el.remove())
+    if (description) {
+      const tag = document.createElement("meta")
+      tag.name = "description"
+      tag.content = description
+      head.append(tag)
+    }
+    if (canonical && description) {
+      const link = document.createElement("link")
+      link.rel = "canonical"
+      link.href = canonical
+      head.append(link)
+      for (const [key, content] of Object.entries({ title: full, url: canonical, description, type: "website" })) {
+        const tag = document.createElement("meta")
+        tag.setAttribute("property", `og:${key}`)
+        tag.content = content
+        head.append(tag)
+      }
+    }
+  }, [pathname, search, title])
 }
 
 /** The panel at the top of a page: title, a short text, something to feature on the right, and tabs along the bottom. */
