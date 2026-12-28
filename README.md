@@ -37,6 +37,7 @@ see [Deployment](#deployment).
 - [x] Website: press a stat to see what it means, and what the number is worth
 - [x] Website: scores of games being played, up to about ten minutes old
 - [x] Website: core page metadata, glossary and ratings HTML, robots.txt and sitemap
+- [x] Website: current player and team profiles with stats in HTML and a separate sitemap
 - [ ] Website: playoffs
 - [ ] Automatic updates after games
 - [x] Deployment with Docker Compose, and new versions online by themselves
@@ -280,15 +281,20 @@ npm run dev
 
 It sends requests for `/api` to http://127.0.0.1:8000, or to `API_URL` if that is set.
 `npm run build` puts the finished site in `frontend/dist`. `deploy/Caddyfile` routes `/api` to the API,
-serves the main pages from `_pages`, and returns 404 for unknown paths. Profiles, games, privacy and
-custom views use `index.html`; React still loads statistics from the API and checks individual IDs.
+serves the main pages from `_pages`, and returns 404 for unknown paths. Games, privacy and custom
+views use `index.html`. For direct player and team links, FastAPI uses the same built `index.html` to
+send a first table before React loads the interactive profile. No data is copied into the website build.
+`backend/nbastats/profile_html.py` formats regular-season stats, including earlier seasons for players.
+Missing profiles return 404. `/profiles.xml` lists this season's profiles with games and scoring data,
+cached until the database changes. Earlier seasons and custom views stay outside the sitemap.
 
 `frontend/src/lib/searchPages.ts` lists the public destinations. `frontend/searchBuild.tsx` builds their
 HTML, `/robots.txt` and `/sitemap.xml` without a database. The glossary and rating definitions are readable
 without JavaScript. Custom views of these core routes stay shareable but get `X-Robots-Tag: noindex`.
 For a new destination, update the route list, React router and browser tests, then run `python check.py containers`
 from `backend/` to test the public addresses. Verify the domain in Google Search Console and submit
-`https://thestatsmerchant.com/sitemap.xml` after deployment. No visitor tracking is required.
+`https://thestatsmerchant.com/sitemap.xml` and `https://thestatsmerchant.com/profiles.xml` after deployment.
+No visitor tracking is required.
 
 | Address | Contents |
 |---|---|
@@ -330,6 +336,9 @@ game that the player missed. Those before the first one played are left out, and
 the trade is not in the data. Each game opens with a press, and the arrow keys go through them. On a phone the first press on a bar only shows which game it is.
 Season highs are the most points, rebounds, assists, steals and blocks and the best TS% in a game of this season, where TS% needs at least 10 shots, and each leads to that game. Of equal games it is the latest. They are not shown for the last ten games, for seasons without a game log, or for a player with a single game. The schedule has two weeks and a button for more. The page of a game compares the leaders of both teams in points, assists, rebounds and stocks, and has the last five games between them. Every list with stats of players, games, lineups, plays or shots can be
 sorted by pressing the name of a stat: in tables, box scores, and on player and team pages.
+
+While a profile loads, the footer stays below the first screen. The home page leaves room for the
+best games until they arrive, then fits the list to the number of performances available.
 
 #### My team
 

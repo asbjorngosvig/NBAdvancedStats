@@ -3,9 +3,15 @@ import { ApiError } from "../lib/api"
 import { useLocation } from "react-router"
 import { metadata } from "../lib/searchPages"
 
+// Keep the server's table through both waits: the player chunk and the API request.
+let initial = globalThis.document?.getElementById("profile-summary")
+const firstAddress = initial && location.pathname + location.search
+
 export function usePageTitle(title?: string) {
   const { pathname, search } = useLocation()
   useEffect(() => {
+    if (initial && !title && firstAddress === pathname + search) return
+    initial = null
     const { full, canonical, description } = metadata(pathname, search, title)
     document.title = full
     // The initial document may belong to a different route after in-app navigation.
@@ -57,7 +63,14 @@ export function Page({ title, text, feature, children }: { title: string; text?:
   )
 }
 
-export const Loading = () => <p className="py-16 text-center text-soft" role="status">Loading…</p>
+export function Loading() {
+  const { pathname, search } = useLocation()
+  const summary = initial
+  if (summary && firstAddress === pathname + search) {
+    return <div role="status" aria-busy="true" ref={node => { node?.append(summary) }} />
+  }
+  return <p className="py-16 text-center text-soft" role="status">Loading…</p>
+}
 
 /** The address leads nowhere, so trying again is useless. */
 export const isMissing = (error: Error) => error instanceof ApiError && [404, 422].includes(error.status)

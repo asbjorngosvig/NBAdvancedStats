@@ -112,6 +112,64 @@ test("the score of a game being played fits and is readable", async ({ page }) =
   }
 })
 
+test("a direct profile keeps its first stats until the interactive page is ready", async ({ page }) => {
+  const pending = Promise.withResolvers<void>()
+  await page.route("**/players/101", async route => {
+    if (!route.request().isNavigationRequest()) {
+      await pending.promise
+      await route.continue()
+      return
+    }
+    const response = await route.fetch()
+    const body = (await response.text()).replace('<div id="root"></div>',
+      '<div id="root"><div id="profile-summary"><h1>Initial name</h1><table><tbody><tr><td>25.5</td></tr></tbody></table></div></div>')
+    await route.fulfill({ response, body })
+  })
+  try {
+    const request = page.waitForRequest("**/api/players/101")
+    await page.goto("/players/101")
+    await request
+    await expect(page.getByRole("status").getByRole("cell", { name: "25.5" })).toBeVisible()
+  } finally { pending.resolve() }
+  await expect(page.locator("#profile-summary")).toHaveCount(0)
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
+})
+
+test("loading a profile keeps the footer below the screen", async ({ page }) => {
+  const pending = Promise.withResolvers<void>()
+  await page.route("**/api/players/101", async route => {
+    await pending.promise
+    await route.continue()
+  })
+  try {
+    await page.goto("/players/101")
+    await expect(page.getByText("Loading…", { exact: true })).toBeVisible()
+    for (const width of [375, 1366]) {
+      await page.setViewportSize({ width, height: 812 })
+      expect((await page.getByRole("contentinfo").boundingBox())!.y).toBeGreaterThanOrEqual(812)
+    }
+  } finally { pending.resolve() }
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
+})
+
+test("on phones the leaders wait below the space for five best games", async ({ page }) => {
+  const pending = Promise.withResolvers<void>()
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.route("**/api/best-games", async route => {
+    await pending.promise
+    await route.continue()
+  })
+  const panel = page.getByRole("region", { name: "Best games" })
+  try {
+    await page.goto("/")
+    await expect(panel.getByRole("status")).toBeVisible()
+    const box = (await panel.boundingBox())!
+    expect(box.y + box.height).toBeGreaterThanOrEqual(812)
+  } finally { pending.resolve() }
+  await expect(panel.getByRole("status")).toHaveCount(0)
+  await expect(panel.getByRole("listitem").first()).toBeVisible()
+})
+
 test("the bars of a player fit from phone to desktop, also with a long career", async ({ page }) => {
   await page.route("**/api/players/101", async (route) => {
     const response = await route.fetch(), body = await response.json()

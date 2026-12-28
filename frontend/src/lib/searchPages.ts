@@ -21,6 +21,11 @@ export function metadata(path: string, search = "", fallback?: string) {
   const clean = path.replace(/\/+$/, "") || "/"
   const page = pages.get(clean)
   const custom = [...new URLSearchParams(search).keys()].some(key => !/^(utm_.*|gclid|fbclid)$/i.test(key))
+  if (!custom && fallback && /^\/(players|teams)\/[1-9]\d*$/.test(clean)) {
+    const detail = clean.startsWith("/players/") ? "points, assists, rebounds and shooting efficiency" : "record, scoring and team efficiency"
+    return { full: `${fallback} NBA Stats · TheStatsMerchant`, canonical: origin + clean,
+      description: `${fallback} NBA regular season stats: ${detail}.` }
+  }
   const title = (!custom && page ? page[0] : fallback)
   const full = title ? `${title} · TheStatsMerchant` : "TheStatsMerchant"
   const canonical = page && !custom ? origin + clean : undefined

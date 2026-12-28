@@ -86,6 +86,7 @@ function BestGames() {
     <section className="panel mb-5 overflow-hidden" aria-label="Best games">
       <h2 className="border-b border-line px-4 py-2.5 text-center">Best games{day && `, ${showDay(day, { weekday: "long", month: "long", day: "numeric" })}`}</h2>
       {error ? <p role="alert" className="p-6 text-center text-soft">Could not be loaded. <button className="control ml-1 text-ink" onClick={retry}>Try again</button></p>
+        : !data ? <p role="status" className="h-[400px] pt-10 text-center text-soft lg:h-[108px]">Loading…</p>
         : <ol className="grid grid-cols-1 lg:min-h-[108px] lg:grid-cols-5">{items.slice(0, 5).map((g) => (
           <li key={`${g.id} ${g.game_id}`} className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 border-row px-4 py-2.5 not-last:border-b hover:bg-raised lg:content-center lg:border-line lg:py-4 lg:not-last:border-r lg:not-last:border-b-0">
             <NameLink kind="players" id={g.id} className="relative z-1 justify-self-start max-w-full truncate">{g.name}</NameLink>
