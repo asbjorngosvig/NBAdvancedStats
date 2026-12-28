@@ -25,6 +25,7 @@ version of the website work. It is not online yet.
 - [x] Website: every season of a player in one table
 - [x] Website: the best games of the latest day
 - [x] Website: a preview before each game, with the chances of winning
+- [x] Website: the record each team would be expected to have from its points
 - [x] Website: diagrams of players and teams, which can be downloaded as images
 - [x] Website: scores of games being played, up to about ten minutes old
 - [ ] Website: playoffs
@@ -256,7 +257,7 @@ to the API and answer every other unknown address with `index.html`.
 | `/diagrams` | Make a diagram of players or teams: scatter plot, bars, radar or the trend of a stat through the season. The address holds everything that is chosen |
 | `/glossary` | Every stat in plain words |
 | `/ratings` | How the ratings and the tiers work |
-| `/standings`, `/schedule` | Both conferences, and a week of games with the top scorers of finished ones and a button for more |
+| `/standings`, `/schedule` | Both conferences or, with `view=expected`, the record of each team beside the one expected from its points, and a week of games with the top scorers of finished ones and a button for more |
 | `/games/{id}` | One game. Every place that shows a game leads here |
 
 The tables, leaders, comparison, diagrams and the pages of players and teams have a choice of season: this one, the last ten games, or an
@@ -369,6 +370,7 @@ failed, incomplete or outdated datasets. It exits with code 1 if the data has er
 | `backend/tests/` | Tests |
 | `frontend/src/lib/stats.ts` | The categories and columns of the stats tables |
 | `frontend/src/lib/period.ts` | The chosen season, and which stats exist for it |
+| `frontend/src/lib/expected.ts` | Records beside the expected ones |
 | `frontend/src/lib/diagram.ts`, `frontend/src/lib/picture.tsx`, `frontend/src/components/Diagrams.tsx` | The numbers, the image and the drawing of the diagrams |
 | `frontend/src/lib/` | Loading from the API, dates, number formats, tiers, team colours |
 | `frontend/public/logos/` | Our own drawings for the teams |

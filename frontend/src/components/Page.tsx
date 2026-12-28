@@ -22,11 +22,11 @@ export function PageHead({ title, text, feature, tabs }: {
   )
 }
 
-export function Page({ title, text, children }: { title: string; text?: ReactNode; children: ReactNode }) {
+export function Page({ title, text, feature, children }: { title: string; text?: ReactNode; feature?: ReactNode; children: ReactNode }) {
   usePageTitle(title)
   return (
     <>
-      <PageHead title={title} text={text} />
+      <PageHead title={title} text={text} feature={feature} />
       {children}
     </>
   )
