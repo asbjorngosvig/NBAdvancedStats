@@ -3,6 +3,7 @@ import { useParams } from "react-router"
 import { TeamSeason } from "../components/EveryGame"
 import { Failed, Loading, MoreGames, Panel, PanelFailed, usePageTitle } from "../components/Page"
 import { Headline, ProfilePanel } from "../components/Profile"
+import { ProfileLeaders, ProfileSchema } from "../components/ProfileExtras"
 import { GameLog, OnOff, PlayTypes, ShotZones, type GameRow } from "../components/Sections"
 import { gameState } from "../components/GamesBar"
 import { GameLink, NameLink } from "../components/Names"
@@ -111,6 +112,7 @@ export function TeamPage() {
       <PeriodBar />
       {error ? <Failed error={error} retry={retry} missing={period.missing(period.earlier ? `This team did not play in ${period.value}.` : "There is no team here.")} />
       : !team ? <Loading /> : <>
+        <ProfileSchema kind="teams" name={team.name} />
         <TeamCard team={team} />
         <SectionBar key={team.id} names={["Stats", ...(period.earlier ? [] : ["Schedule", "Injuries"]), "Roster", ...(withGames ? ["Game log"] : [])]} />
         <RecentGames rows={games.data?.rows}>
@@ -118,7 +120,7 @@ export function TeamPage() {
           {!period.earlier && <NextGame team={team.id} />}
         </RecentGames>
         {!period.earlier && !period.last10 && <TeamSeason key={`season ${team.id}`} id={team.id} rows={games.data?.rows} />}
-        <Section id="stats"><ProfilePanel kind="teams" id={team.id} stats={team.stats} /></Section>
+        <Section id="stats"><ProfilePanel kind="teams" id={team.id} stats={team.stats} /><ProfileLeaders kind="teams" /></Section>
         {!period.earlier && <Section id="schedule"><Upcoming key={team.id} id={team.id} /></Section>}
         {!period.earlier && <Section id="injuries"><Injuries key={team.id} id={team.id} /></Section>}
         <Section id="roster"><Roster id={team.id} /></Section>

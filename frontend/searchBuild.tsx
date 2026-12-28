@@ -6,6 +6,7 @@ import { GlossaryPage } from "./src/pages/GlossaryPage"
 import { RatingsPage } from "./src/pages/RatingsPage"
 import { Header } from "./src/components/Header"
 import { HomePage } from "./src/pages/HomePage"
+import { LeaderLinks } from "./src/components/LeaderLinks"
 import { metadata, origin, pages } from "./src/lib/searchPages"
 
 /** Build a first screen for everyone. React replaces it with the interactive page. */
@@ -30,6 +31,7 @@ export function buildSearch(dir: string) {
       <main className="wrap pt-5 pb-16">
         {path === "/" ? <HomePage /> : path === "/glossary" ? <GlossaryPage /> :
           path === "/ratings" ? <RatingsPage /> : <h1>{name}</h1>}
+        {path.startsWith("/leaders/") && <LeaderLinks kind={path === "/leaders/players" ? "players" : "teams"} className="panel mt-5 p-4" />}
         <nav className="mt-5 flex flex-wrap gap-4">
           {["/leaders/players", "/leaders/teams", "/compare/players", "/compare/teams", "/glossary", "/ratings"]
             .map(url => url !== path && <a key={url} href={url}>{pages.get(url)![0]}</a>)}
@@ -45,5 +47,5 @@ export function buildSearch(dir: string) {
   writeFileSync(join(dir, "sitemap.xml"),
     `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${locations.join("\n")}\n</urlset>\n`)
   writeFileSync(join(dir, "robots.txt"),
-    `User-agent: *\nAllow: /\nSitemap: ${origin}/sitemap.xml\nSitemap: ${origin}/profiles.xml\n`)
+    `User-agent: *\nAllow: /\nSitemap: ${origin}/sitemap.xml\nSitemap: ${origin}/profiles.xml\nSitemap: ${origin}/leaderboards.xml\n`)
 }

@@ -17,8 +17,9 @@ import { StandingsPage } from "./pages/StandingsPage"
 import { StatsPage } from "./pages/StatsPage"
 import { TeamPage } from "./pages/TeamPage"
 
-// Large parts that the other pages do not need: the chart library, drawing, and the list of photos.
+// Keep player photos and drawing tools out of the main bundle. GameChart loads its chart library separately.
 const PlayerPage = lazy(() => import("./pages/PlayerPage"))
+const MetricLeadersPage = lazy(() => import("./pages/MetricLeadersPage"))
 const PickPage = lazy(() => import("./pages/PickPage"))
 const DiagramsPage = lazy(() => import("./pages/DiagramsPage"))
 
@@ -46,6 +47,8 @@ export function App() {
             <Route path="/leaders" element={<Forward to="/leaders/players" />} />
             <Route path="/leaders/players" element={<LeadersPage kind="players" />} />
             <Route path="/leaders/teams" element={<LeadersPage kind="teams" />} />
+            <Route path="/leaders/players/:metric/:season?" element={<MetricLeadersPage kind="players" />} />
+            <Route path="/leaders/teams/:metric/:season?" element={<MetricLeadersPage kind="teams" />} />
             <Route path="/compare" element={<Forward to="/compare/players" />} />
             <Route path="/compare/players" element={<ComparePage key="players" kind="players" />} />
             <Route path="/compare/teams" element={<ComparePage key="teams" kind="teams" />} />
