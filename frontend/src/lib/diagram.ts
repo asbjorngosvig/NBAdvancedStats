@@ -7,7 +7,7 @@ import { CATEGORIES, columnsOf, formatOf, statName, type Column, type Mode } fro
 // The numbers and the geometry of the diagrams, without any drawing.
 
 export type DiagramType = "scatter" | "bars" | "radar" | "line" | "career" | "duel"
-export const TYPES: [DiagramType, string][] = [["scatter", "Scatter plot"], ["duel", "Two players"], ["bars", "Bars"], ["radar", "Radar"], ["line", "Trend"], ["career", "Careers"]]
+export const TYPES: [DiagramType, string][] = [["scatter", "Scatter plot"], ["duel", "Head to head"], ["bars", "Bars"], ["radar", "Radar"], ["line", "Trend"], ["career", "Careers"]]
 /** Careers and two players against each other are not for teams. */
 export const typesOf = (kind: Kind) => TYPES.filter(([id]) => kind === "players" || (id !== "career" && id !== "duel"))
 /** How many players or teams can be picked for each type. */

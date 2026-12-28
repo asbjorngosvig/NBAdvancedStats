@@ -132,14 +132,14 @@ test.describe("on a phone", () => {
   })
 })
 
-test("the site opens in light mode, and remembers when dark is chosen", async ({ page }) => {
-  await page.emulateMedia({ colorScheme: "dark" }) // what the computer uses does not matter
+test("the site opens in dark mode, and remembers when light is chosen", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" }) // what the computer uses does not matter
   await page.goto("/standings")
   const theme = page.locator("html")
-  await expect(theme).toHaveAttribute("data-theme", "light")
-  await page.getByRole("button", { name: "Dark theme" }).click()
-  await page.reload()
   await expect(theme).toHaveAttribute("data-theme", "dark")
+  await page.getByRole("button", { name: "Light theme" }).click()
+  await page.reload()
+  await expect(theme).toHaveAttribute("data-theme", "light")
 })
 
 test("the bar on a team's page scrolls to each section, and marks it", async ({ page }) => {
@@ -340,7 +340,7 @@ test("a graphic of two players is made from the comparison, and changed with the
   await page.goto("/compare/players?ids=101,203")
   await page.getByRole("link", { name: "Make a graphic" }).click()
   await expect(page).toHaveURL(/\/diagrams\?type=duel&ids=101,203$/)
-  await expect(page.getByRole("tab", { name: "Two players" })).toBeInViewport({ ratio: 0.98 })
+  await expect(page.getByRole("tab", { name: "Head to head" })).toBeInViewport({ ratio: 0.98 })
   const drawing = page.getByRole("img", { name: /numbers are in the table/ })
   await expect(drawing).toContainText("Ahead in")
   expect((await drawing.boundingBox())!.y).toBeLessThan(812 * 0.85)

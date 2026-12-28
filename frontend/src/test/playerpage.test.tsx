@@ -9,14 +9,21 @@ import { address, back, fake, open, stat } from "./site"
 const NONE = { PTS: 0, REB: 0, AST: 0, STL: 0, BLK: 0, FG3M: 0 }
 const row = (day: string, stats: Record<string, number | null>, changes: Partial<GameRow> = {}): GameRow =>
   ({ GAME_ID: day, GAME_DATE: day, START_UTC: null, MATCHUP: "T1 vs. T2", WL: "W", TEAM_SCORE: 100, OPP_SCORE: 90, MIN: 30, ...NONE, ...stats, ...changes }) as GameRow
-const highs = (rows: GameRow[]) => seasonHighs(rows).map((h) => `${h.label} ${h.value} ${h.game.GAME_ID}`)
+const highs = (rows: GameRow[]) => seasonHighs(rows).map((h) => `${h.label} ${Number(h.value.toFixed(4))} ${h.game.GAME_ID}`)
 
 it("finds the best game of the season in each stat", () => {
   expect(highs([
-    row("2026-11-03", { PTS: 20, REB: 11, AST: 3, STL: 1, BLK: 0, FG3M: 2 }),
-    row("2026-11-02", { PTS: 9, REB: 12, AST: 2, STL: 0, BLK: 4, FG3M: 1 }),
-    row("2026-11-01", { PTS: 30, REB: 10, AST: 7, STL: 0, BLK: 1, FG3M: 6 }),
-  ])).toEqual(["PTS 30 2026-11-01", "REB 12 2026-11-02", "AST 7 2026-11-01", "STL 1 2026-11-03", "BLK 4 2026-11-02", "3PM 6 2026-11-01"])
+    row("2026-11-03", { PTS: 20, REB: 11, AST: 3, STL: 1, BLK: 0, FGA: 20, FTA: 0 }),
+    row("2026-11-02", { PTS: 9, REB: 12, AST: 2, STL: 0, BLK: 4, FGA: 5, FTA: 0 }),
+    row("2026-11-01", { PTS: 30, REB: 10, AST: 7, STL: 0, BLK: 1, FGA: 16, FTA: 10 }),
+  ])).toEqual(["PTS 30 2026-11-01", "REB 12 2026-11-02", "AST 7 2026-11-01", "STL 1 2026-11-03", "BLK 4 2026-11-02", "TS% 0.7353 2026-11-01"]) // 30 / (2 * (16 + 4.4)), and 90% is from too few shots
+})
+
+it("needs ten shots for the best true shooting, where a free throw is a part of one", () => {
+  const shooting = (...games: [PTS: number, FGA: number | null, FTA: number][]) => highs(games.map(([PTS, FGA, FTA], i) => row(`2026-11-0${i + 1}`, { PTS, FGA, FTA }))).filter((h) => h.startsWith("TS%"))
+  expect(shooting([16, 10, 0], [30, 9, 2])).toEqual(["TS% 0.8 2026-11-01"]) // 9.88
+  expect(shooting([16, 10, 0], [30, 9, 3])).toEqual(["TS% 1.4535 2026-11-02"]) // 10.32
+  expect(shooting([16, null, 0], [2, 1, 0])).toEqual([])
 })
 
 it("takes the latest of equal games in any order, and leaves out a stat without any", () => {
@@ -41,12 +48,12 @@ const list = async () => within((await screen.findByRole("heading", { name: "Sea
 
 it("shows each high with the opponent and the visitor's own day, also from before a trade, and leads to the game", async () => {
   const start = "2026-11-20T00:30:00Z" // the evening before in America
-  fake.replies["/api/players/11/games"] = { rows: [row("2026-12-01", { PTS: 12, FG3M: 4 }, { START_UTC: "2026-12-01T17:00:00Z" }),
+  fake.replies["/api/players/11/games"] = { rows: [row("2026-12-01", { PTS: 15, FGA: 10, FTA: 0 }, { START_UTC: "2026-12-01T17:00:00Z" }),
     row("2026-11-19", { PTS: 41 }, { GAME_ID: "old", START_UTC: start, MATCHUP: "T3 @ T4" })] }
   open("/players/11")
   const day = new Date(start).toLocaleDateString("en-US", { month: "short", day: "numeric" })
   const items = await list()
-  expect(items.map((i) => i.textContent)).toEqual([`PTS41@T4${day}`, "3PM4vsT2Dec 1"])
+  expect(items.map((i) => i.textContent)).toEqual([`PTS41@T4${day}`, "TS%75.0vsT2Dec 1"])
   const link = within(items[0]).getByRole("link", { name: `41 points, @ T4, ${day}` })
   expect(link.getAttribute("href")).toBe("/games/old")
   fake.game = { ...fake.game!, id: "old" }

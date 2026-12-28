@@ -601,7 +601,7 @@ it("leaves no room for a subtitle that is not there", () => {
   expect(height("One line") - height("")).toBe(19)
 })
 
-// Two players
+// Head to head
 
 it("says who of two is ahead by what is shown, and not with a missing number or against someone who is not ranked", () => {
   const pair = (a: object, b: object, ranked = [50, 50]) => [row(1, a, { PTS_PG: ranked[0], TOV_PG: ranked[0] }), row(2, b, { PTS_PG: ranked[1], TOV_PG: ranked[1] })] as [Row, Row]
@@ -657,7 +657,7 @@ const found = async (box: RegExp, name: string) => {
 it("starts with the two best, and lets one be replaced without touching the other", async () => {
   players()
   open("/diagrams")
-  await userEvent.click(await screen.findByRole("tab", { name: "Two players" }))
+  await userEvent.click(await screen.findByRole("tab", { name: "Head to head" }))
   await title("Ann Čapek vs. Bo Berg")
   expect(address).toBe("/diagrams?type=duel")
   expect(words(drawing())).toEqual(expect.arrayContaining(["Ann Čapek", "Bo Berg", "30.0", "Ahead in 2 of 8", "Ahead in 1 of 8"]))
@@ -690,7 +690,7 @@ it("has other stats to compare, in the address", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Teams" }))
   await screen.findByRole("tab", { name: "Scatter plot", selected: true })
   expect(address).toBe("/diagrams?of=teams")
-  expect(screen.queryByRole("tab", { name: "Two players" })).toBeNull()
+  expect(screen.queryByRole("tab", { name: "Head to head" })).toBeNull()
 })
 
 it("asks for another player when one is there twice, alone, or did not play in the season", async () => {

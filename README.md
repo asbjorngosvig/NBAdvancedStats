@@ -319,7 +319,7 @@ This season is also shown at a glance, with every game of the regular season in 
 for a loss, and full from 30 points, with a line for the games that are left. A player has a square for each game with the Game Score, stronger from 5, 12, 20 and 30. An empty square is a
 game that the player missed. Those before the first one played are left out, and so are all of them for a player who has had several teams, because the day of
 the trade is not in the data. Each game opens with a press, and the arrow keys go through them. On a phone the first press on a bar only shows which game it is.
-Season highs are the most points, rebounds, assists, steals, blocks and threes in a game of this season, and each leads to that game. Of equal games it is the latest. They are not shown for the last ten games, for seasons without a game log, or for a player with a single game. The schedule has two weeks and a button for more. The page of a game compares the leaders of both teams in points, assists, rebounds and stocks, and has the last five games between them. Every list with stats of players, games, lineups, plays or shots can be
+Season highs are the most points, rebounds, assists, steals and blocks and the best TS% in a game of this season, where TS% needs at least 10 shots, and each leads to that game. Of equal games it is the latest. They are not shown for the last ten games, for seasons without a game log, or for a player with a single game. The schedule has two weeks and a button for more. The page of a game compares the leaders of both teams in points, assists, rebounds and stocks, and has the last five games between them. Every list with stats of players, games, lineups, plays or shots can be
 sorted by pressing the name of a stat: in tables, box scores, and on player and team pages.
 
 #### My team
@@ -364,7 +364,7 @@ game keeps it open with links, and the address can be shared with a button.
 | Type | Shows |
 |---|---|
 | Scatter plot | Two stats for the whole league with the averages. Teams are their logos, and up to ten players or teams are pointed out |
-| Two players | Two players facing each other in eight stats: all-round, scoring, defense or impact. The one who is ahead has the colour and a box around the number. Only players |
+| Head to head | Two players facing each other in eight stats: all-round, scoring, defense or impact. The one who is ahead has the colour and a box around the number. Only players |
 | Bars | One stat, for the 5 to 30 highest or lowest, with the chosen ones pointed out. Those further down come after them with their place. Or only the chosen ones, up to 20 |
 | Radar | The percentiles of up to three in 3 to 10 stats. Those with too few minutes are placed where their numbers would be among the ranked |
 | Trend | One stat in every game, for up to three, with the average of the last 5, 10 or 20 games. Percentages are made shots through attempts in all of those games. Only for this season |
