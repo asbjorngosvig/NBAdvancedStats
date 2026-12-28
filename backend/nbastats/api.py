@@ -478,7 +478,8 @@ def people(season: Season) -> list[dict]:
 
 def position_of(season: Season, id: int | None, listed: str | None) -> str | None:
     """Where a player starts, such as "PG" or "SF-PF", or what NBA.com's list says, such as "G" or "F-G"."""
-    return cache.get(season.database.version, ("positions",), lambda: starters.usual(season.con)).get(id) or listed
+    starts = cache.get(season.database.version, ("starts",), lambda: starters.starts(season.con))
+    return starters.usual(starts.get(id, []), listed)
 
 
 def find(season: Season, words: list[str], same) -> tuple[list[dict], list[dict]]:

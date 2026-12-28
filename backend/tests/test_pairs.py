@@ -207,7 +207,9 @@ def test_refuses_players_who_are_not_a_pair(client, pair, tmp_path):
 
 def rated(client):
     rows = client.get("/api/players").json()["rows"]
-    return [{**r, "PLAYER_ID": r["id"], "POSITION": r["position"]} for r in rows]
+    with closing(db.connect_readonly()) as con:  # the pairs use the position in NBA.com's list
+        listed = dict(con.execute("SELECT PLAYER_ID, POSITION FROM calc_player WHERE SEASON = ?", (S,)).fetchall())
+    return [{**r, "PLAYER_ID": r["id"], "POSITION": listed[r["id"]]} for r in rows]
 
 
 def test_the_list_before_still_counts_but_no_older_one(client, monkeypatch):

@@ -1,3 +1,4 @@
+from contextlib import closing
 from datetime import date
 
 import pytest
@@ -137,20 +138,23 @@ def start(con, season, player, **times):
         db.save_slice(con, "starters", starters.COLUMNS, [row], season, "All", {"GAME_ID": f"{player}-{i}"})
 
 
-@pytest.mark.parametrize(("now", "before", "expected"), [
-    ({"PG": 5}, {}, "PG"), ({"PG": 4}, {}, None), ({}, {}, None),
-    ({"C": 13, "PF": 10}, {}, "C-PF"),  # 43%
-    ({"SG": 18, "PG": 7}, {}, "SG"), ({"SG": 14, "PG": 6}, {}, "SG-PG"),  # 28% and exactly 30%
-    ({"SG": 5, "SF": 4, "PF": 4}, {}, "SG-SF"),  # never more than two, and the smaller one of equals
-    ({"PF": 5}, {"SF": 60}, "PF"),  # only this season counts when it is enough
-    ({"PF": 2}, {"SF": 5}, "SF"), ({"PF": 3}, {"SF": 4}, "SF-PF"), ({}, {"C": 9}, "C")])  # 2 of 7 is 29%
-def test_the_usual_position(tmp_path, now, before, expected):
-    con = db.connect(tmp_path / "u.sqlite")
-    assert starters.usual(con) == {}
-    start(con, "2025-26", 7, **before)
-    start(con, S, 7, **now)
-    assert starters.usual(con) == ({7: expected} if expected else {})
-    con.close()
+@pytest.mark.parametrize(("listed", "now", "before", "expected"), [
+    ("G", {"PG": 5}, {}, "PG"), ("G", {"PG": 4}, {}, "G"), ("G-F", {}, {}, "G-F"),
+    ("F-G", {"PG": 24}, {}, "PG"),  # Luka Dončić
+    ("F-C", {"C": 13, "PF": 10}, {}, "C-PF"),  # 43%
+    ("G", {"SG": 18, "PG": 7}, {}, "SG"), ("G", {"SG": 14, "PG": 6}, {}, "SG-PG"),  # 28% and exactly 30%
+    ("G-F", {"SG": 5, "SF": 4, "PF": 4}, {}, "SG-SF"),  # never more than two, and the smaller one of equals
+    ("F", {"PF": 5}, {"SF": 60}, "PF"),  # only this season counts when it is enough
+    ("F", {"PF": 2}, {"SF": 5}, "SF"), ("F", {"PF": 3}, {"SF": 4}, "SF-PF"), ("C", {}, {"C": 9}, "C"),  # 2 of 7 is 29%
+    ("G", {"SF": 20, "PG": 4, "SG": 3}, {}, "PG-SG"),  # a guard beside two others
+    ("G", {"PF": 14, "SG": 1}, {}, "G"), ("F", {"SG": 9}, {}, "F"), ("F", {"C": 9}, {}, "C"),
+    (None, {"SG": 9}, {}, "SG"), (None, {}, {}, None)])
+def test_the_usual_position(tmp_path, listed, now, before, expected):
+    with closing(db.connect(tmp_path / "u.sqlite")) as con:
+        assert starters.starts(con) == {}
+        start(con, "2025-26", 7, **before)
+        start(con, S, 7, **now)
+        assert starters.usual(starters.starts(con).get(7, []), listed) == expected
 
 
 def test_the_site_shows_where_players_start_and_otherwise_the_list(con, tmp_path, monkeypatch):
