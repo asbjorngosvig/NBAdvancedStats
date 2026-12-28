@@ -97,7 +97,7 @@ test("the bars of a player fit from phone to desktop, also with a long career", 
   await page.route("**/api/players/101", async (route) => {
     const response = await route.fetch(), body = await response.json()
     const stats = { ...body.career.stats, PTS: 43874, PTS_PG: 26.7, REB: 12254, FGM: 16124, BPM: -10.1 }
-    await route.fulfill({ response, json: { ...body, career: { seasons: 24, games: 1646, stats } } })
+    await route.fulfill({ response, json: { ...body, stats: { ...body.stats, BPM: { ...body.stats.BPM, value: -10.3 } }, career: { seasons: 24, games: 1646, stats } } })
   })
   await ready(page, "/players/101")
   for (const width of [360, 375, 768, 1024, 1440]) {
@@ -107,12 +107,35 @@ test("the bars of a player fit from phone to desktop, also with a long career", 
       await expect(cells).toHaveCount(9)
       const bad = await cells.evaluateAll((all) => all.filter((e) => e.scrollWidth > e.clientWidth || e.lastElementChild!.getBoundingClientRect().height > 40).map((e) => e.textContent))
       expect(bad, `${name} at ${width}`).toEqual([])
+      const close = await cells.evaluateAll((all) => all.filter((e) => {
+        const text = document.createRange()
+        text.selectNodeContents(e.children[1])
+        return e.getBoundingClientRect().right - text.getBoundingClientRect().right < 6
+      }).map((e) => e.textContent))
+      expect(close, `numbers at the edge of ${name} at ${width}`).toEqual([])
     }
   }
   await ready(page, "/players/108") // began before the seasons that are stored
   await expect(page.getByRole("region", { name: "2026-27", exact: true })).toBeVisible()
   await expect(page.getByRole("region", { name: "Career" })).toHaveCount(0)
 })
+
+for (const [path, games] of [["/players/101", 1], ["/players/101", 5], ["/teams/1", 1], ["/teams/1", 5]] as const) {
+  test(`recent games are at the top of their card with normal rows: ${games} on ${path}`, async ({ page }) => {
+    await page.route(`**/api${path}/games`, async (route) => {
+      const response = await route.fetch(), body = await response.json()
+      await route.fulfill({ response, json: { ...body, rows: body.rows.slice(0, games) } })
+    })
+    await ready(page, path)
+    for (const width of [375, 1280]) {
+      await page.setViewportSize({ width, height: 800 })
+      const card = page.getByRole("region", { name: "Recent games" }), rows = card.getByRole("listitem")
+      await expect(rows).toHaveCount(games)
+      for (const row of await rows.all()) expect((await row.boundingBox())!.height).toBeLessThan(48)
+      expect((await rows.first().boundingBox())!.y - (await card.boundingBox())!.y).toBeLessThan(60)
+    }
+  })
+}
 
 test("ranks up to three digits line up beside the percentiles", async ({ page }) => {
   await page.route("**/api/players/101", async (route) => {

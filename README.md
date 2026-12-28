@@ -22,7 +22,7 @@ version of the website work. It is not online yet.
 - [x] A page for each game: score, points per quarter, box scores and team stats
 - [x] Website: leaderboards, and comparison of players or teams
 - [x] Website: earlier regular seasons, and the last ten games
-- [x] Website: every season of a player in one table
+- [x] Website: every season of a player in one table, and the season highs
 - [x] Website: the best games of the latest day
 - [x] Website: a preview before each game, with the chances of winning
 - [x] Website: diagrams of players and teams, which can be downloaded as images
@@ -250,7 +250,7 @@ to the API and answer every other unknown address with `index.html`.
 |---|---|
 | `/` | Search, the five best players in overall, offensive and defensive rating, points, assists and rebounds, the best teams, and the top of the standings |
 | `/players`, `/teams` | Tables divided into categories, with tiers from S+ to F. The address holds the category, sorting and filters, so a view can be shared. Players can be filtered by position, conference, team and age |
-| `/players/{id}`, `/teams/{id}` | This season and the career of a player, with a table of all seasons where each leads to its page. Percentiles, games, shot zones, play types, on/off, and for teams lineups, players, injuries and depth |
+| `/players/{id}`, `/teams/{id}` | This season and the career of a player, with a table of all seasons where each leads to its page. Percentiles, games, shot zones, play types, on/off, for players season highs, and for teams lineups, players, injuries and depth |
 | `/leaders/players`, `/leaders/teams` | The five best in twelve stats, and in every stat of a category |
 | `/compare/players?ids=1,2`, `/compare/teams?ids=1,2` | Up to four side by side, two of them with the stats between them, and with the best number in each row marked. Players with too few minutes also get bars |
 | `/diagrams` | Make a diagram of players or teams: scatter plot, bars, radar or the trend of a stat through the season. The address holds everything that is chosen |
@@ -269,7 +269,8 @@ places in a tier. The colours of single stats use the same limits on the percent
 3%, S the top 10% and so on.
 
 Player and team pages show the last five results, and the next game of the team with the day, time and channel, but not
-when an earlier season is chosen. Team pages also have a bar that scrolls to the stats, schedule, injuries, depth, roster and game log. The schedule has two weeks and a button for more. The page of a game compares the leaders of both teams in points, assists, rebounds and stocks, and has the last five games between them. Every list with stats of players, games, lineups, plays or shots can be
+when an earlier season is chosen. Both have a bar that scrolls to the parts of the page: stats, games, shots, seasons and game log for a player, and stats, schedule, injuries, depth, roster and game log for a team. A part that is not there has no button.
+Season highs are the most points, rebounds, assists, steals, blocks and threes in a game of this season, and each leads to that game. Of equal games it is the latest. They are not shown for the last ten games, for seasons without a game log, or for a player with a single game. The schedule has two weeks and a button for more. The page of a game compares the leaders of both teams in points, assists, rebounds and stocks, and has the last five games between them. Every list with stats of players, games, lineups, plays or shots can be
 sorted by pressing the name of a stat: in tables, box scores, and on player and team pages.
 
 #### Diagrams

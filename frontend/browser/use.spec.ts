@@ -126,6 +126,25 @@ test("the bar on a team's page scrolls to each section, and marks it", async ({ 
   }
 })
 
+test("the bar on a player's page scrolls to each section, and marks it also when the page ends before", async ({ page }) => {
+  const TITLES = { "Game log": "Game log", Seasons: "Season by season", Shots: "Shot zones", Games: "Season highs", Stats: "Stats" }
+  await page.goto("/players/101")
+  await page.waitForLoadState("networkidle")
+  const bar = page.getByRole("navigation", { name: "On this page" }), marked = bar.locator("[aria-current]")
+  await expect(bar.getByRole("button")).toHaveText(["Stats", "Games", "Shots", "Seasons", "Game log"])
+  for (const [width, height] of [[375, 700], [1280, 700], [1280, 1300]]) { // on the highest screen the last two are in view together
+    await page.setViewportSize({ width, height })
+    for (const [name, heading] of Object.entries(TITLES)) {
+      await bar.getByRole("button", { name }).click()
+      await page.waitForTimeout(700) // the page scrolls smoothly
+      await expect(marked, `${name} at ${width} x ${height}`).toHaveText(name)
+      const title = page.getByRole("heading", { level: 2, name: heading, exact: true })
+      await expect(title).toBeInViewport({ ratio: 1 })
+      expect((await title.boundingBox())!.y - (await bar.boundingBox())!.y - (await bar.boundingBox())!.height, `${name} is below the bar`).toBeGreaterThan(0)
+    }
+  }
+})
+
 test("a chosen season survives a reload, follows links, and is undone by back", async ({ page }) => {
   await page.goto("/players")
   const choice = page.getByRole("combobox", { name: "Season" }), rows = page.getByRole("rowheader")
