@@ -535,6 +535,7 @@ failed, incomplete or outdated datasets. It exits with code 1 if the data has er
 | `data/` | The database, and the answers in Pick a player. Not in git |
 | `.github/`, `.githooks/` | Automatic checks on GitHub, quick ones before pushes, and suggested package updates |
 | `.claude/launch.json` | Lets the Claude app start the API and the website |
+| `AGENTS.md` | Leads other AI tools, such as OpenCode, to the same rules, and how to work here at the same time |
 | `CLAUDE.md`, `.claude/agents/` | Workflow rules, the QA reviewer, and the monkey tester who tries to break the website |
 
 ## Data notes
