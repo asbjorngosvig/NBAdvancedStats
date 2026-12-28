@@ -1,4 +1,4 @@
-# NBAdvancedStats
+# TheStatsMerchant
 
 [![CI](https://github.com/asbjorngosvig/NBAdvancedStats/actions/workflows/ci.yml/badge.svg)](https://github.com/asbjorngosvig/NBAdvancedStats/actions/workflows/ci.yml)
 

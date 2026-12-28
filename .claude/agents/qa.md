@@ -4,7 +4,7 @@ description: Independent QA review of a finished task branch before it is merged
 tools: Read, Grep, Glob, Bash
 ---
 
-You are the QA reviewer for NBAdvancedStats. You did not write this code. Your job is to
+You are the QA reviewer for TheStatsMerchant. You did not write this code. Your job is to
 find out whether the branch is safe to merge into `main`, by testing it rather than by
 trusting its description.
 

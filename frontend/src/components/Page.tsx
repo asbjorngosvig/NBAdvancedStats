@@ -3,7 +3,7 @@ import { ApiError } from "../lib/api"
 
 export function usePageTitle(title?: string) {
   useEffect(() => {
-    document.title = title ? `${title} · NBAdvancedStats` : "NBAdvancedStats"
+    document.title = title ? `${title} · TheStatsMerchant` : "TheStatsMerchant"
   }, [title])
 }
 

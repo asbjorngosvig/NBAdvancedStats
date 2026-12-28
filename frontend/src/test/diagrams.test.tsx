@@ -170,9 +170,9 @@ it("has the title, the season and the site in the image, at any length", () => {
   expect(Number(e.getAttribute("width"))).toBe(1600)
   const texts = words(e)
   expect(texts.slice(0, 2).join(" ")).toBe(picture.title)
-  expect(texts.slice(2)).toEqual(["2026-27 · 30 teams", "A low number is good.", "NBAdvancedStats"])
+  expect(texts.slice(2)).toEqual(["2026-27 · 30 teams", "A low number is good.", "TheStatsMerchant"])
   expect(e.style.getPropertyValue("--ink")).toBe("#123456")
-  expect(fileName("Nikola Jokić: 3P%")).toBe("nbadvancedstats-nikola-jokic-3p.png")
+  expect(fileName("Nikola Jokić: 3P%")).toBe("thestatsmerchant-nikola-jokic-3p.png")
 })
 
 // The page
@@ -587,7 +587,7 @@ it("has no season in the title of careers, which show them all", async () => {
   reply(person(2544, "LeBron James", [season(2003, { PTS_PG: 21 })]))
   open("/diagrams?type=career&season=2015-16")
   await title("Points per game, season by season")
-  expect(document.title).toBe("Diagrams · NBAdvancedStats")
+  expect(document.title).toBe("Diagrams · TheStatsMerchant")
 })
 
 it("leaves no room for a subtitle that is not there", () => {
