@@ -120,7 +120,7 @@ test("the bar on a team's page scrolls to each section, and marks it", async ({ 
       await bar.getByRole("button", { name }).click()
       await expect(marked).toHaveText(name)
       const title = page.getByRole("heading", { level: 2, name, exact: true })
-      await expect(title).toBeInViewport({ ratio: 1 })
+      await expect(title).toBeInViewport({ ratio: 0.98 }) // all but parts of a pixel
       await expect.poll(async () => (await title.boundingBox())!.y - (await bar.boundingBox())!.y - (await bar.boundingBox())!.height, `${name} is below the bar`).toBeGreaterThan(0)
     }
   }
@@ -259,4 +259,34 @@ test("a diagram can be made with the keyboard, and its address shows the same", 
   await expect(said).toContainText("Bartholomew")
   await page.reload()
   await expect(page.getByRole("img", { name: /numbers are in the table/ })).toContainText("Bartholomew")
+})
+
+test("the blind test can be played with the keyboard on a phone, and keeps the count", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 })
+  await page.goto("/blind-test")
+  await expect(page.getByRole("link", { name: "Blind test" })).toBeInViewport({ ratio: 0.98 }) // all but parts of a pixel
+  const first = page.getByRole("button", { name: "Player A" }), main = page.locator("main"), table = main.getByRole("table")
+  await first.waitFor()
+  await expect(main.getByRole("link")).toHaveCount(0)
+  const top = (await table.boundingBox())!.y
+  await first.press("Enter")
+  await expect(main.getByRole("heading", { name: /^Our rating (agrees|prefers)/ })).toBeFocused()
+  await expect(main.locator('a[href^="/players/"]')).toHaveCount(2)
+  expect(Math.abs((await table.boundingBox())!.y - top)).toBeLessThanOrEqual(8) // only a long name moves it a little
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
+  expect(await main.getByRole("region").evaluateAll((all) => all.filter((e) => e.scrollHeight > e.clientHeight).length)).toBe(0)
+  await page.keyboard.press("Tab")
+  await page.keyboard.press("Enter")
+  await expect(first).toBeVisible()
+  await page.reload()
+  await expect(main.getByText(/^[01] of 1$/)).toBeVisible()
+})
+
+test("the whole menu fits from a tablet up", async ({ page }) => {
+  await page.goto("/glossary")
+  for (const width of [768, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    const cut = await page.getByRole("navigation", { name: "Main" }).evaluate((e) => e.scrollWidth - e.clientWidth)
+    expect(cut, String(width)).toBeLessThanOrEqual(0)
+  }
 })

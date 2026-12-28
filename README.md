@@ -26,6 +26,7 @@ version of the website work. It is not online yet.
 - [x] Website: the best games of the latest day
 - [x] Website: a preview before each game, with the chances of winning
 - [x] Website: diagrams of players and teams, which can be downloaded as images
+- [x] Website: a blind test, a game of picking the better of two players without their names
 - [x] Website: scores of games being played, up to about ten minutes old
 - [ ] Website: playoffs
 - [ ] Automatic updates after games
@@ -254,6 +255,7 @@ to the API and answer every other unknown address with `index.html`.
 | `/leaders/players`, `/leaders/teams` | The five best in twelve stats, and in every stat of a category |
 | `/compare/players?ids=1,2`, `/compare/teams?ids=1,2` | Up to four side by side, two of them with the stats between them, and with the best number in each row marked. Players with too few minutes also get bars |
 | `/diagrams` | Make a diagram of players or teams: scatter plot, bars, radar or the trend of a stat through the season. The address holds everything that is chosen |
+| `/blind-test` | Two players without their names. Pick the better one, and see who they are and which one our rating prefers |
 | `/glossary` | Every stat in plain words |
 | `/ratings` | How the ratings and the tiers work |
 | `/standings`, `/schedule` | Both conferences, and a week of games with the top scorers of finished ones and a button for more |
@@ -271,6 +273,14 @@ places in a tier. The colours of single stats use the same limits on the percent
 Player and team pages show the last five results, and the next game of the team with the day, time and channel, but not
 when an earlier season is chosen. Team pages also have a bar that scrolls to the stats, schedule, injuries, depth, roster and game log. The schedule has two weeks and a button for more. The page of a game compares the leaders of both teams in points, assists, rebounds and stocks, and has the last five games between them. Every list with stats of players, games, lineups, plays or shots can be
 sorted by pressing the name of a stat: in tables, box scores, and on player and team pages.
+
+#### Blind test
+
+The pairs are players with at least 24 minutes per game, whose ratings are 2 to 6 points apart, where neither is ahead in all
+six stats. They have the same main position if possible. The last 300 pairs do not come again while there are others, and nobody
+is in two pairs in a row. How often the visitor agreed with the rating is kept in their own browser, as `blind-test`, and is
+never sent anywhere. If the browser stores nothing, it is kept until the page is closed. The names are in the answer from the
+API, but not in the page before the choice.
 
 #### Diagrams
 
@@ -368,6 +378,7 @@ failed, incomplete or outdated datasets. It exits with code 1 if the data has er
 | `backend/check.py` | Runs all code checks, also for the website |
 | `backend/tests/` | Tests |
 | `frontend/src/lib/stats.ts` | The categories and columns of the stats tables |
+| `frontend/src/lib/blind.ts` | The pairs and the results of the blind test |
 | `frontend/src/lib/period.ts` | The chosen season, and which stats exist for it |
 | `frontend/src/lib/diagram.ts`, `frontend/src/lib/picture.tsx`, `frontend/src/components/Diagrams.tsx` | The numbers, the image and the drawing of the diagrams |
 | `frontend/src/lib/` | Loading from the API, dates, number formats, tiers, team colours |
