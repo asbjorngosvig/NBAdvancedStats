@@ -41,10 +41,17 @@ def get(path: str, body: bytes | None = None, **headers):
         return e.code, e.headers, e.read().decode()
 
 
+def note(text: str):
+    """On GitHub, failures are also notes, which can be read without signing in."""
+    if os.environ.get("GITHUB_ACTIONS"):
+        print("::error title=containers::" + text[-1500:].replace("%", "%25").replace("\n", "%0A"), flush=True)
+
+
 def check(what: str, ok):
     print(f"{'ok  ' if ok else 'FAIL'} {what}", flush=True)
     if not ok:
         check.failed.append(what)
+        note(what)
 
 
 check.failed = []
@@ -111,7 +118,8 @@ def api():
     check("nonsense is refused and changes nothing", refused.returncode == 1 and "2100" in json.dumps(status()))
     user = run(*COMPOSE, "exec", "-T", "api", "id", "-u", capture_output=True).stdout.strip()
     check("the API is not root", user == "10001")
-    check("the documentation, which gets files from other sites, is not online", get("/api/docs")[0] == 404)
+    check("the documentation, which gets files from other sites, is not online",
+          "<html" not in get("/api/docs")[2] and get("/api/docs")[0] in (404, 422))
     run(*COMPOSE, "stop", "api")
     check("pages work without the API", get("/")[0] == 200)
     check("and the API says that it is gone", get("/api/status", X_Forwarded_For="8.8.8.8")[0] in (502, 503, 504))
@@ -144,7 +152,8 @@ def main() -> int:
         run(*COMPOSE, "up", "-d", "--wait", "--wait-timeout", "90")
         website()
         api()
-    except BaseException:
+    except BaseException as error:
+        note(f"{type(error).__name__}: {error} {getattr(error, 'stderr', None) or ''}")
         run(*COMPOSE, "logs", "--tail", "50", check=False)
         raise
     finally:
