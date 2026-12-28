@@ -40,6 +40,8 @@
 }
 
 @layer base {
+  /* Keep the footer below the fold while a whole page is waiting for data. */
+  #main:has(> [role="status"]) { min-height: 100svh; }
   body { background: var(--ground); color: var(--ink); font-size: 14px; line-height: 1.45; font-weight: var(--weight-text); }
   body::before { /* soft light from two sides, like the lamps of an arena */
     content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
