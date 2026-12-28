@@ -5,8 +5,8 @@
 A free, non-commercial website for NBA team and player stats, from box scores to advanced
 metrics, updated after games.
 
-**Status:** in development. The data download, the calculated stats, the API and a first
-version of the website work. Everything needed to put it online is ready, at https://thestatsmerchant.com.
+**Status:** online at https://thestatsmerchant.com, and still in development. New data is sent there by hand,
+see [Deployment](#deployment).
 
 > Unofficial project, not affiliated with or endorsed by the NBA. Statistics come from
 > [NBA.com](https://www.nba.com/stats).
