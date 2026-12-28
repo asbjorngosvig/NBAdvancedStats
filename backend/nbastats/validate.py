@@ -269,26 +269,27 @@ def validate_threes(con, season: str) -> tuple[list[str], list[str]]:
 
 
 def validate_trophies(con, season: str) -> tuple[list[str], list[str]]:
-    """Championships, MVPs and other honors, see trophies.py."""
+    """Championships, MVPs and other honors, see trophies.py. Only warnings, because the
+    mistakes would be NBA.com's, and they must not keep new games from the site."""
     if not periods.has_table(con, trophies.ASKED):
         return [], ["trophies: none, run nbastats.trophies"]
-    errors, warnings = [], []
+    warnings = []
     # An honor that a player can only get once a season, so a second one is a mistake.
     twice = con.execute(f"""SELECT COUNT(*) FROM (SELECT 1 FROM {trophies.TABLE} WHERE AWARD IN
                             ({', '.join('?' * len(trophies.SHOWN))})
                             GROUP BY PLAYER_ID, AWARD, AWARD_SEASON HAVING COUNT(*) > 1)""",
                         list(trophies.SHOWN)).fetchone()[0]
     if twice:
-        errors.append(f"trophies: {twice} are there twice for the same season")
+        warnings.append(f"trophies: {twice} are there twice for the same season")
     for award in ("NBA Most Valuable Player", "NBA Finals Most Valuable Player"):
         for r in con.execute(f"""SELECT AWARD_SEASON, COUNT(DISTINCT PLAYER_ID) n FROM {trophies.TABLE} WHERE AWARD = ?
                                  GROUP BY AWARD_SEASON HAVING n > 1""", (award,)):
-            errors.append(f"trophies: {r['n']} players have {award} in {r['AWARD_SEASON']}")
+            warnings.append(f"trophies: {r['n']} players have {award} in {r['AWARD_SEASON']}")
     missing = con.execute(f"""SELECT COUNT(DISTINCT PERSON_ID) FROM players WHERE SEASON = ? AND PERSON_ID NOT IN
                               (SELECT PLAYER_ID FROM {trophies.ASKED})""", (season,)).fetchone()[0]
     if missing:
         warnings.append(f"trophies: {missing} players were not asked for yet")
-    return errors, warnings
+    return [], warnings
 
 
 def main(argv=None) -> int:

@@ -2,7 +2,7 @@
 
 NBA.com only has them one player at a time. Run it once for everyone in the league, and with --everyone also for those
 who played in earlier seasons. It continues where it stopped. After that the update job asks for a few players every
-day, those who were asked for the longest ago first, so that new trophies appear within about a month.
+day, those who were asked for the longest ago first, so that new trophies appear within about six weeks.
 """
 import argparse
 import sys
@@ -47,22 +47,27 @@ def wanted(con, season: str, now: datetime, everyone=False) -> list[int]:
     asked = dict(con.execute(f"SELECT PLAYER_ID, ASKED_AT FROM {ASKED}").fetchall()) if has_table(con, ASKED) else {}
     players = [r[0] for r in con.execute(
         "SELECT DISTINCT PERSON_ID FROM players WHERE SEASON = ? ORDER BY PERSON_ID", (season,))]
-    old = (now - OLD).isoformat(timespec="seconds")
-    found = [p for p in players if p not in asked]
-    found += sorted((p for p in players if p in asked and asked[p] < old), key=asked.get)
-    if everyone:
-        found += [r[0] for r in con.execute("SELECT DISTINCT PLAYER_ID FROM calc_player ORDER BY PLAYER_ID DESC")
-                  if r[0] not in asked and r[0] not in set(players)]
-    return found
+    old = long_ago(now)
+
+    def in_order(ids):
+        return [p for p in ids if p not in asked] + sorted((p for p in ids if asked.get(p, "9") <= old), key=asked.get)
+    if not everyone:
+        return in_order(players)
+    stopped = [r[0] for r in con.execute("SELECT DISTINCT PLAYER_ID FROM calc_player ORDER BY PLAYER_ID DESC")]
+    return in_order(players) + in_order([p for p in stopped if p not in set(players)])
+
+
+def long_ago(now: datetime) -> str:
+    return (now - OLD).isoformat(timespec="seconds")
 
 
 def store(con, player: int, table, now: datetime):
-    """NBA.com has a few awards twice, and those are only kept once."""
-    at = [table.columns.index(c) for c in (*KEPT, "PERSON_ID")]
-    rows = list(dict.fromkeys(tuple(r[i] for i in at) for r in table.rows))
-    if any(r[-1] != player for r in rows):
+    """NBA.com has a few awards twice, and those are only kept once. It also has several ways to say "no team"."""
+    award, season, team, person = (table.columns.index(c) for c in (*KEPT, "PERSON_ID"))
+    if any(r[person] != player for r in table.rows):
         raise ValueError("these are the awards of someone else")
-    rows = [r[:-1] for r in rows if r[0] and r[1]]
+    rows = list(dict.fromkeys((r[award], r[season], r[team] if str(r[team]) in ("1", "2", "3") else None)
+                              for r in table.rows if r[award] and r[season]))
     const = {"PLAYER_ID": player}
     db.save_slices(con, [(TABLE, list(KEPT.values()), rows, const),
                          (ASKED, ["ASKED_AT"], [[now.isoformat(timespec="seconds")]], const)],
@@ -83,6 +88,9 @@ def fill(con, source, season: str, limit: int | None = A_DAY, everyone=False, no
             streak = 0
         except Exception as e:  # one player must not stop the others
             failed += 1
+            # Behind the others next time, so that a few players who always fail do not keep everyone else waiting.
+            db.save_slice(con, ASKED, ["ASKED_AT"], [[long_ago(now)]], WHOLE_SEASON, WHOLE_SEASON,
+                          {"PLAYER_ID": player})
             log(f"Trophies of player {player}: FAILED {str(e)[:200]}")
             streak = streak + 1 if isinstance(e, SourceError) else 0
             if streak >= MAX_FAILURES:
