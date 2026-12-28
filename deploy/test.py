@@ -118,7 +118,8 @@ def api():
     check("nonsense is refused and changes nothing", refused.returncode == 1 and "2100" in json.dumps(status()))
     user = run(*COMPOSE, "exec", "-T", "api", "id", "-u", capture_output=True).stdout.strip()
     check("the API is not root", user == "10001")
-    check("the documentation, which gets files from other sites, is not online", get("/api/docs")[0] == 404)
+    check("the documentation, which gets files from other sites, is not online",
+          "<html" not in get("/api/docs")[2] and get("/api/docs")[0] in (404, 422))
     run(*COMPOSE, "stop", "api")
     check("pages work without the API", get("/")[0] == 200)
     check("and the API says that it is gone", get("/api/status", X_Forwarded_For="8.8.8.8")[0] in (502, 503, 504))
