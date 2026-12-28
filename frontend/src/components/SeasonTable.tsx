@@ -1,4 +1,4 @@
-import { Link } from "react-router"
+import { Link, useSearchParams } from "react-router"
 import { useApi, type Career, type Player, type SeasonRow } from "../lib/api"
 import { format, type Format } from "../lib/format"
 import { usePeriod } from "../lib/period"
@@ -16,7 +16,7 @@ const COLUMNS: [name: string, stat: string, format: Format, title: string][] = [
 
 /** One row for each regular season, which leads to it, and the career from the top of the page. Not for a single season, which the page shows already. */
 export function SeasonTable({ player }: { player: Player }) {
-  const { last10, earlier } = usePeriod()
+  const { last10, earlier } = usePeriod(), view = useSearchParams()[0].get("view") // the category of stats stays open
   // The same for every choice of season, so it is not loaded again. `season` in the answer is the latest one.
   const { data, error, retry } = useApi<{ season: string; rows: SeasonRow[] }>(`/players/${player.id}/seasons`)
   if (error) return <div className="mt-4"><PanelFailed title="Season by season" error={error} retry={retry} /></div>
@@ -28,7 +28,7 @@ export function SeasonTable({ player }: { player: Player }) {
     return {
       key: season, marked: shown, values: [parseInt(season), null, ...values(stats)],
       cells: [
-        <Link to={`/players/${player.id}${season === data.season ? "" : `?season=${season}`}`} aria-current={shown ? "page" : undefined} onClick={() => window.scrollTo(0, 0)}
+        <Link to={{ pathname: `/players/${player.id}`, search: String(new URLSearchParams({ ...(view && { view }), ...(season !== data.season && { season }) })) }} aria-current={shown ? "page" : undefined} onClick={() => window.scrollTo(0, 0)}
           className={`whitespace-nowrap after:absolute after:inset-0 hover:underline ${shown ? "font-bold text-accent" : ""}`}>{season}</Link>,
         <span className="flex justify-end gap-2">{teams.map((team) => <TeamMark key={team} team={team} />)}</span>, ...cells(stats)],
     }

@@ -193,7 +193,7 @@ describe("closing", () => {
 it("is one stop for the Tab key, and the arrows go through the names", async () => {
   const season = await player(), names = season.getAllByRole("button")
   const stops = () => names.map((n, i) => (n.tabIndex === 0 ? i : -1)).filter((i) => i >= 0)
-  expect([names.length, stops()]).toEqual([9, [0]])
+  await waitFor(() => expect([names.length, stops()]).toEqual([9, [0]])) // set just after the names are there
   act(() => names[0].focus())
   await userEvent.keyboard("{ArrowRight}{ArrowDown}")
   expect([document.activeElement, stops()]).toEqual([names[2], [2]])

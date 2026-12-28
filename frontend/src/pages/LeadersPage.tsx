@@ -5,6 +5,7 @@ import { Choices } from "../components/Choices"
 import { PeriodChoice } from "../components/PeriodChoice"
 import { Failed, Loading, PageHead, usePageTitle } from "../components/Page"
 import { NameLink } from "../components/Names"
+import { Tabs } from "../components/Tabs"
 import { TeamMark } from "../components/TeamMark"
 import { join } from "../components/StatsTable"
 import { useApiAll, type Kind, type Row, type Table } from "../lib/api"
@@ -79,11 +80,8 @@ export function LeadersPage({ kind }: { kind: Kind }) {
               className={`flex items-center rounded px-3 font-semibold -outline-offset-2 ${kind === k ? "bg-accent text-on-accent" : "text-soft hover:text-ink"}`}>{k === "players" ? "Players" : "Teams"}</Link>
           ))}
         </nav>}
-        tabs={<div role="tablist" aria-label="Category" className="flex gap-6">
-          {[{ id: null, name: "Highlights" }, ...CATEGORIES[kind]].map(({ id, name }) => (
-            <button key={name} role="tab" aria-selected={id === (category?.id ?? null)} className="tab" onClick={() => set({ view: id }, id !== (category?.id ?? null))}>{name}</button>
-          ))}
-        </div>} />
+        tabs={<Tabs label="Category" options={[["", "Highlights"], ...CATEGORIES[kind].map((c) => [c.id, c.name] as const)]} value={category?.id ?? ""}
+          onChange={(id) => set({ view: id || null }, id !== (category?.id ?? ""))} />} />
       <div className="mb-4 flex flex-wrap gap-2">
         <PeriodChoice set={set} />
         <Choices<Mode> label="Box score numbers" options={MODES_FOR[kind].map((m) => [m, MODES[m].label])} value={mode} onChange={(m) => set({ mode: m === "game" ? null : m })} />

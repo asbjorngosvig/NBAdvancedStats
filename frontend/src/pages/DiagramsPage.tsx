@@ -5,6 +5,7 @@ import { Choices } from "../components/Choices"
 import { NameLink } from "../components/Names"
 import { Failed, Loading, PageHead, usePageTitle } from "../components/Page"
 import { PeriodChoice } from "../components/PeriodChoice"
+import { Tabs } from "../components/Tabs"
 import { Search } from "../components/Search"
 import type { GameRow } from "../components/Sections"
 import { SmallTable, type SmallRow } from "../components/SmallTable"
@@ -82,29 +83,14 @@ export default function DiagramsPage() {
   const types = typesOf(kind), type = types.find(([id]) => id === params.get("type"))?.[0] ?? "scatter"
   const period = usePeriod()
   usePageTitle(type === "career" ? "Diagrams" : period.title("Diagrams")) // careers have all seasons
-  // On phones the tabs are wider than the screen, so bring the chosen one into view.
-  const tabs = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    let gone = false
-    const reveal = () => {
-      const place = tabs.current?.parentElement, here = tabs.current?.querySelector<HTMLElement>("[aria-selected=true]")
-      if (gone || !place || !here) return
-      const box = place.getBoundingClientRect(), tab = here.getBoundingClientRect()
-      if (tab.left < box.left || tab.right > box.right) place.scrollLeft += tab.left - box.left - (box.width - tab.width) / 2
-    }
-    reveal()
-    void (document.fonts as FontFaceSet | undefined)?.ready.then(reveal) // the names get wider when the font arrives
-    return () => { gone = true }
-  }, [type, kind])
   // The stats of players and teams are not the same, so only the type and the season stay.
   const other = (to: Kind) => set({ ...Object.fromEntries(["ids", "x", "y", "stat", "stats", "mode", "order", "all", "group"].map((k) => [k, null])), of: to === "players" ? null : to, ...(!typesOf(to).some(([id]) => id === type) && { type: null }) }, true)
   return (
     <>
       <PageHead title="Diagrams"
         feature={<Choices<Kind> label="Diagram of" options={[["players", "Players"], ["teams", "Teams"]]} value={kind} onChange={other} />}
-        tabs={<div ref={tabs} role="tablist" aria-label="Type of diagram" className="flex gap-6 max-sm:gap-3.5">
-          {types.map(([id, name]) => <button key={id} role="tab" aria-selected={id === type} className="tab" onClick={() => set({ type: id === "scatter" ? null : id, ...(id === "career" && { season: null }) }, id !== type)}>{name}</button>)}
-        </div>} />
+        tabs={<Tabs label="Type of diagram" className="max-sm:gap-3.5" options={types} value={type}
+          onChange={(id) => set({ type: id === "scatter" ? null : id, ...(id === "career" && { season: null }) }, id !== type)} />} />
       {type === "career" ? <CareerMaker params={params} set={set} /> : type === "duel" ? <DuelMaker params={params} set={set} /> : <Maker key={kind} kind={kind} type={type} params={params} set={set} />}
     </>
   )

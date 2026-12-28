@@ -285,7 +285,7 @@ to the API and answer every other unknown address with `index.html`.
 |---|---|
 | `/` | Search, my team, the five best players in overall, offensive and defensive rating, points, assists and rebounds, the best teams, and the top of the standings |
 | `/players`, `/teams` | Tables divided into categories, with tiers from S+ to F. The address holds the category, sorting and filters, so a view can be shared. The back button goes to the category before, as with the tabs of leaders and diagrams. Players can be filtered by position, conference, team and age |
-| `/players/{id}`, `/teams/{id}` | This season, the career and the trophies of a player, with a table of all seasons where each leads to its page. Percentiles, games, shot zones, play types, on/off, for players season highs, and for teams lineups, players, injuries and depth |
+| `/players/{id}`, `/teams/{id}` | This season, the career and the trophies of a player, with a table of all seasons where each leads to its page. Percentile bars, for a player of every stat in the tables in the same categories, games, shot zones, play types, on/off, for players season highs, and for teams lineups, players, injuries and depth |
 | `/leaders/players`, `/leaders/teams` | The five best in twelve stats, and in every stat of a category |
 | `/compare/players?ids=1,2`, `/compare/teams?ids=1,2` | Up to four side by side, two of them with the stats between them, and with the best number in each row marked. The names stay at the top, and on phones the cards are small so that the numbers start on the first screen. Players with too few minutes also get bars. Two players have a link to a graphic of them |
 | `/diagrams` | Make a diagram of players or teams: scatter plot, bars, radar, the trend of a stat through the season, careers side by side, or two players against each other. The address holds everything that is chosen |
@@ -297,7 +297,7 @@ to the API and answer every other unknown address with `index.html`.
 
 The tables, leaders, comparison, diagrams and the pages of players and teams have a choice of season: this one, the last ten games, or an
 earlier one. The address holds it as `season=2015-16` or `season=last-10`, and links between these pages keep it. Stats that
-don't exist for the choice are left out, and so are the filters for conference and age in earlier seasons. The page of a player offers the seasons in which that player played. On a phone it has the size, age, school and draft after the numbers.
+don't exist for the choice are left out, and so are the filters for conference and age in earlier seasons. The page of a player has the choice as buttons above the categories of stats, with a menu of the earlier seasons in which that player played. The category is in the address as `view=scoring`, as in the tables, and stays when the season changes. The games and minutes are on top of the numbers of the season. On a phone the size, age, school and draft come after the numbers.
 
 Pressing the name of a stat opens a small box with its full name, what it means and a link to the glossary. On the pages of players and teams, in the comparison
 and in the preview of a game it also has the number, its rank, the average, and everyone in the league as a dot, the best to the right.

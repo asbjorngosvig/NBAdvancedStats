@@ -93,7 +93,7 @@ it("names the country of a player, and where they played before the NBA if that 
 it("shows a player", async () => {
   open("/players/11")
   await screen.findByRole("heading", { name: "Ann Čapek" }, { timeout: 5000 })
-  for (const text of ["6′8″, 230 lb", "25 years", "Denmark", "3rd pick in 2020", "Also played for T3 this season", /^30 games, /, "#7", "Guard"]) expect(screen.getByText(text)).toBeTruthy()
+  for (const text of ["6′8″, 230 lb", "25 years", "Denmark", "3rd pick in 2020", "Also played for T3 this season", "30 games", "#7", "Guard"]) expect(screen.getByText(text)).toBeTruthy()
   expect(["Offense", "Defense"].map((name) => screen.getAllByRole("term").find((t) => t.textContent === name)!.nextSibling!.textContent)).toEqual(["95", "84"])
   expect(screen.getAllByText("Not ranked").length).toBeGreaterThan(0)
   expect(await screen.findByText("Season average 20.5")).toBeTruthy()
@@ -335,10 +335,9 @@ it("puts a player called exactly this before a team that only starts with it", a
   await waitFor(() => expect(address).toBe("/players/11"))
 })
 
-it("says why a player has no rating, and that some have not played", async () => {
+it("says why a player has no rating", async () => {
   open("/players/13")
   expect(await screen.findByText("Too few minutes to be ranked")).toBeTruthy()
-  expect(screen.getByText("No games this season")).toBeTruthy()
 })
 
 it.each([["plus minus", "+/−"], ["box plus minus", "BPM"], ["last 10", "L10"]])("finds %s in the glossary as %s", async (text, stat) => {

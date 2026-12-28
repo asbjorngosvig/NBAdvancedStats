@@ -7,6 +7,9 @@ import { CATEGORIES, columnsOf } from "../lib/stats"
 import { address, back, cells, fake, names, open } from "./site"
 
 const choice = () => screen.findByRole<HTMLSelectElement>("combobox", { name: "Season" })
+/** On the page of a player it is in the open: buttons, and a menu with the earlier seasons. */
+const buttons = async () => within(await screen.findByRole("group", { name: "Season" }))
+const offered = async () => { const all = await buttons(); return [...all.getAllByRole("button"), ...all.getAllByRole("option")].map((e) => e.textContent) }
 const options = async () => within(await choice()).getAllByRole("option").map((o) => o.textContent)
 /** What was asked for stats, without the bar with games and the lists of seasons, which are the same for every choice. */
 const asked = () => fake.asked.filter((u) => /^\/api\/(players|teams)/.test(u) && !u.endsWith("/seasons"))
@@ -67,7 +70,7 @@ it.each(["players", "teams"] as const)("has something in every category of %s fo
 })
 
 it.each([["/players?season=1901-02", "There are no stats for 1901-02. Choose another season."], ["/teams?season=nonsense", "There is no such season. Choose another one."],
-  ["/players/11?season=1901-02", "There are no stats for 1901-02. Choose another season."], ["/leaders/teams?season=nonsense", "There is no such season. Choose another one."],
+  ["/leaders/teams?season=nonsense", "There is no such season. Choose another one."],
   ["/compare/players?ids=11,12&season=1901-02", "There are no stats for 1901-02. Choose another season."]])("says so when %s does not exist, and lets choose another", async (path, text) => {
   open(path)
   expect(await screen.findByText(text)).toBeTruthy()
@@ -75,6 +78,15 @@ it.each([["/players?season=1901-02", "There are no stats for 1901-02. Choose ano
   await userEvent.selectOptions(await choice(), "")
   await waitFor(() => expect(screen.queryByText(text)).toBeNull())
   expect(address).not.toContain("season")
+})
+
+it("lets choose another season when a player has none in this one", async () => {
+  open("/players/11?season=1901-02")
+  expect(await screen.findByText("There are no stats for 1901-02. Choose another season.")).toBeTruthy()
+  await waitFor(async () => expect(await offered()).toEqual(["This season", "Last 10 games", "1901-02", "2025-26", "2003-04"]))
+  await userEvent.click((await buttons()).getByRole("button", { name: "This season" }))
+  expect(await screen.findByRole("region", { name: "2026-27" })).toBeTruthy()
+  expect(address).toBe("/players/11")
 })
 
 it("shows the last ten games of a player, without the parts that are about the whole season", async () => {
@@ -86,7 +98,7 @@ it("shows the last ten games of a player, without the parts that are about the w
   expect(screen.getByRole("region", { name: "Recent games" }).textContent).toContain("120-111") // of the last ten, the latest five
   expect(screen.queryByRole("region", { name: "Shot zones" })).toBeNull()
   expect(asked().filter((u) => !u.includes("last_10=true"))).toEqual([])
-  expect(await options()).toEqual(["This season", "Last 10 games", "2025-26"]) // not in 2003-04
+  expect(await offered()).toEqual(["This season", "Last 10 games", "2025-26"]) // not in 2003-04
 })
 
 it("shows a player in an earlier season, and says when there was nothing", async () => {

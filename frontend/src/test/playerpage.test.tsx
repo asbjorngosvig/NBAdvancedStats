@@ -3,7 +3,8 @@ import userEvent from "@testing-library/user-event"
 import { expect, it, vi } from "vitest"
 import { seasonHighs } from "../components/SeasonHighs"
 import type { GameRow } from "../components/Sections"
-import { address, fake, open } from "./site"
+import { CATEGORIES, columnsOf, groupsNeeded } from "../lib/stats"
+import { address, back, fake, open, stat } from "./site"
 
 const NONE = { PTS: 0, REB: 0, AST: 0, STL: 0, BLK: 0, FG3M: 0 }
 const row = (day: string, stats: Record<string, number | null>, changes: Partial<GameRow> = {}): GameRow =>
@@ -107,4 +108,110 @@ it("has the details and the button to compare once, after the numbers on a phone
   expect(screen.getAllByText("Denmark")).toHaveLength(1)
   expect(within(details).getByRole("link", { name: "Compare" }).getAttribute("href")).toBe("/compare/players?ids=11")
   expect(within(screen.getByRole("main")).getAllByRole("link", { name: "Compare" })).toHaveLength(1)
+})
+
+const stats = async () => within((await screen.findByRole("heading", { name: "Stats" })).closest("section")!)
+const shown = async () => (await stats()).getAllByRole("listitem").map((li) => li.children[0].textContent)
+const line = async (name: string) => { const li = (await stats()).getAllByRole("listitem").find((e) => e.children[0].textContent === name)!; return [...li.children].slice(2).map((e) => e.textContent) }
+const width = async (name: string) => (await stats()).getAllByRole("listitem").find((e) => e.children[0].textContent === name)!.querySelector<HTMLElement>(".grow-bar")?.style
+const DEFENSE = { group: "track_defense", stats: { DEF_RIM_FGA: { ...stat(6.5, 88), rank: 12 }, DEF_RIM_FG_PCT: stat(0.612, 35) } }
+const HUSTLE = { group: "hustle", stats: { DEFLECTIONS: stat(2.2, 55), CHARGES_DRAWN: stat(0.25, 80), BLK_PG: stat(9, 1) } }
+
+it("has every stat of the players table, in the same categories", async () => {
+  open("/players/11")
+  for (const category of CATEGORIES.players) {
+    await userEvent.click(await (await stats()).findByRole("tab", { name: category.name }))
+    expect(await shown(), category.name).toEqual(columnsOf(category).map((c) => c.label))
+    expect((await stats()).getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(category.sections.map((s) => s.name))
+    for (const group of Object.keys(groupsNeeded(columnsOf(category), "game")).filter((g) => g !== "calculated")) expect(fake.asked).toContain(`/api/players/11/stats/${group}`)
+  }
+})
+
+it("has the category in the address, which the back button knows, and loads only what it needs", async () => {
+  Object.assign(fake.replies, { "/api/players/11/stats/track_defense": DEFENSE, "/api/players/11/stats/hustle": HUSTLE })
+  open("/players/11")
+  expect((await (await stats()).findByRole("tab", { selected: true })).textContent).toBe("Overview")
+  expect(fake.asked.filter((u) => /stats\/(?!shot_zones)/.test(u))).toEqual([])
+  await userEvent.click((await stats()).getByRole("tab", { name: "Defense" }))
+  expect(address).toBe("/players/11?view=defense")
+  await waitFor(async () => expect(await line("Rim FGA")).toEqual(["6.5", "Rank 12th", "88 percentile"]))
+  expect([(await width("Rim FGA"))!.width, (await width("Rim FGA"))!.background]).toEqual(["88%", "var(--tier-a)"])
+  expect((await width("Charges"))!.background).toBe("var(--bar)") // neither good nor bad
+  expect(await line("Contests")).toEqual(["–", "–", "–"]) // not in the answer
+  expect(await line("BLK")).toEqual(["1.0", "–", "–"]) // from the page, not from the group with the same name
+  back()
+  await waitFor(async () => expect((await stats()).getByRole("tab", { selected: true }).textContent).toBe("Overview"))
+})
+
+it("opens the first category for an unknown one", async () => {
+  open("/players/11?view=nonsense")
+  expect((await (await stats()).findByRole("tab", { selected: true })).textContent).toBe("Overview")
+})
+
+it("keeps the category with another season, also from the table of seasons, and leaves out stats that are not there", async () => {
+  fake.replies["/api/players/11/seasons"] = { season: "2026-27", rows: ["2026-27", "2025-26"].map((season) => ({ season, teams: ["T1"], stats: { GP: 10 } })) }
+  open("/players/11?view=defense")
+  const season = within(await screen.findByRole("group", { name: "Season" }))
+  await userEvent.click(await season.findByRole("button", { name: "Last 10 games" }))
+  expect(address).toBe("/players/11?view=defense&season=last-10")
+  await screen.findByRole("region", { name: "Last 10 games" })
+  expect(await shown()).toEqual(["STL", "BLK", "PF", "STL%", "BLK%", "DBPM", "DWS"])
+  await userEvent.selectOptions((await stats()).getByRole("combobox", { name: "Earlier seasons" }), "2025-26")
+  expect(address).toBe("/players/11?view=defense&season=2025-26")
+  await screen.findByRole("region", { name: "2025-26" })
+  expect((await stats()).getByRole<HTMLSelectElement>("combobox", { name: "Earlier seasons" }).value).toBe("2025-26")
+  expect((await stats()).queryAllByRole("button", { pressed: true })).toEqual([])
+  await userEvent.click(await screen.findByRole("link", { name: "2026-27" }))
+  expect(address).toBe("/players/11?view=defense")
+  await screen.findByRole("region", { name: "2026-27" })
+  expect((await stats()).getByRole("button", { pressed: true }).textContent).toBe("This season")
+})
+
+it("stays on the page while another season loads, so that the choice keeps its place and the keyboard", async () => {
+  open("/players/11")
+  const button = await (await stats()).findByRole("button", { name: "Last 10 games" })
+  button.focus()
+  await userEvent.keyboard("{Enter}")
+  expect(screen.queryByText("Loading…")).toBeNull()
+  await screen.findByRole("region", { name: "Last 10 games" })
+  expect(document.activeElement).toBe(button)
+})
+
+it("gives the keyboard the choice again when it moves, from a season without stats to one with some", async () => {
+  open("/players/14")
+  await screen.findByText(/has not played this season/)
+  await userEvent.selectOptions(await screen.findByRole("combobox", { name: "Earlier seasons" }), "2025-26")
+  await screen.findByRole("region", { name: "2025-26" })
+  await waitFor(() => expect((document.activeElement as HTMLSelectElement).value).toBe("2025-26"))
+  expect((await stats()).getByRole("combobox")).toBe(document.activeElement)
+})
+
+it("says when some stats could not be loaded, and tries again", async () => {
+  fake.broken = /stats\/hustle/
+  Object.assign(fake.replies, { "/api/players/11/stats/track_defense": DEFENSE, "/api/players/11/stats/hustle": HUSTLE })
+  open("/players/11?view=defense")
+  expect((await (await stats()).findByRole("alert")).textContent).toContain("Some stats could not be loaded.")
+  expect(await line("BLK")).toEqual(["1.0", "–", "–"])
+  fake.broken = /^$/
+  await userEvent.click((await stats()).getByRole("button", { name: "Try again" }))
+  await waitFor(async () => expect(await line("Deflections")).toEqual(["2.2", "Rank 1st", "55 percentile"]))
+  expect((await stats()).queryByRole("alert")).toBeNull()
+})
+
+it("shows the numbers of a player with too few minutes without bars, and says why", async () => {
+  open("/players/13")
+  expect(await (await stats()).findByText("Too few minutes to be ranked")).toBeTruthy()
+  expect(await line("PTS")).toEqual(["33.3", "–", "–"])
+  expect(await width("PTS")).toBeUndefined()
+})
+
+it.each([
+  ["/players/11?season=last-10", "Last 10 games", {}, "10 games, 33.0 min per game"],
+  ["/players/14", "2026-27", { GP: stat(1, null), MIN_PG: stat(3.84, null) }, "1 game, 3.8 min per game"],
+])("has the games and minutes on top of the numbers of the season and not in the card: %s", async (path, name, stats, text) => {
+  if (path === "/players/14") fake.replies[PLAYER] = { ...OLD, stats }
+  open(path)
+  const box = await screen.findByRole("region", { name })
+  expect(within(box).getByRole("heading").nextSibling!.textContent).toBe(text)
+  expect(screen.getAllByText(/min per game/)).toHaveLength(1)
 })

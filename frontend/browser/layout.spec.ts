@@ -162,7 +162,7 @@ test("ranks up to three digits line up beside the percentiles", async ({ page })
     for (const [stat, rank] of [["PTS_PG", 303], ["FGA_PG", 2], ["FTA_PG", null]] as const) body.stats[stat].rank = rank
     await route.fulfill({ response, json: body })
   })
-  await ready(page, "/players/101")
+  await ready(page, "/players/101?view=scoring")
   const rows = page.locator("section", { has: page.getByRole("heading", { name: "Stats", exact: true }) }).locator("section").first().locator("li")
   await expect(rows.nth(0)).toContainText("303rd")
   for (const width of [360, 375, 768, 1280]) {
@@ -294,3 +294,40 @@ for (const path of ["/", "/standings", "/standings?view=expected", "/teams/1"]) 
     }
   })
 }
+
+test("every category of stats fits on the page of a player, with the choice of season above it", async ({ page }) => {
+  for (const width of [360, 768, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    await ready(page, "/players/101?view=impact")
+    const box = page.locator("#stats"), tabs = box.getByRole("tab")
+    await expect(box.getByRole("tab", { selected: true })).toHaveText("Impact")
+    const chosen = await box.getByRole("tab", { selected: true }).evaluate((e) => { const a = e.getBoundingClientRect(), b = e.closest(".overflow-x-auto")!.getBoundingClientRect(); return a.left >= b.left && a.right <= b.right })
+    expect(chosen, `the last tab is in view at ${width}`).toBe(true)
+    const [season, more] = [await box.getByRole("button", { name: "This season" }).boundingBox(), await box.getByRole("combobox", { name: "Earlier seasons" }).boundingBox()]
+    expect(Math.abs(season!.y + season!.height / 2 - more!.y - more!.height / 2), `one row at ${width}`).toBeLessThan(3)
+    for (const tab of await tabs.all()) {
+      await tab.click()
+      const cut = await box.locator("li > *").evaluateAll((all) => all.filter((e) => e.scrollWidth > e.clientWidth || e.clientHeight > 24).map((e) => e.textContent))
+      expect(cut, `${await tab.textContent()} at ${width}`).toEqual([])
+      expect(await box.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0)
+    }
+  }
+})
+
+test("another season leaves the choice where it was on the screen", async ({ page }) => {
+  for (const width of [375, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    await ready(page, "/players/101")
+    const box = page.locator("#stats"), group = box.getByRole("group", { name: "Season" })
+    await box.evaluate((e) => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 300))
+    const before = (await group.boundingBox())!.y
+    await box.getByRole("button", { name: "Last 10 games" }).click()
+    await expect(page.getByRole("region", { name: "Last 10 games" })).toBeAttached()
+    await page.waitForLoadState("networkidle")
+    expect(Math.abs((await group.boundingBox())!.y - before), `last ten at ${width}`).toBeLessThan(5)
+    await box.getByRole("combobox", { name: "Earlier seasons" }).selectOption("2024-25")
+    await expect(page.getByRole("region", { name: "2024-25", exact: true })).toBeAttached()
+    await page.waitForLoadState("networkidle")
+    expect(Math.abs((await group.boundingBox())!.y - before), `a season at ${width}`).toBeLessThan(5)
+  }
+})
