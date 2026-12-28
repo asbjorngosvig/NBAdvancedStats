@@ -293,7 +293,7 @@ export type Picture = { title: string; subtitle: string; notes: string[]; draw: 
 export const FONT = '"Figtree Variable", system-ui, sans-serif'
 /** The whole image for the download: the title, the season and what it is about, the diagram, and where it comes from. */
 export function PictureSvg({ picture: { title, subtitle, notes, draw }, width, scale, colors }: { picture: Picture; width: number; scale: number; colors: Record<string, string> }) {
-  const pad = 28, room = width - 2 * pad, titles = wrap(title, 24, room), under = wrap(subtitle, 14, room), small = notes.flatMap((n) => wrap(n, 12, room))
+  const pad = 28, room = width - 2 * pad, titles = wrap(title, 24, room), under = subtitle ? wrap(subtitle, 14, room) : [], small = notes.flatMap((n) => wrap(n, 12, room))
   const top = pad + titles.length * 29 + under.length * 19 + 16, { height: tall, body } = draw(room), after = top + tall + 16
   const height = Math.round(after + small.length * 16 + 34)
   return (

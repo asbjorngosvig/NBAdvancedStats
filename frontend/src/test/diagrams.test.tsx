@@ -589,3 +589,14 @@ it("has no season in the title of careers, which show them all", async () => {
   await title("Points per game, season by season")
   expect(document.title).toBe("Diagrams · NBAdvancedStats")
 })
+
+it("leaves no room for a subtitle that is not there", () => {
+  const draw = () => ({ height: 100, body: null, spots: [] })
+  const height = (subtitle: string) => {
+    const { container, unmount } = render(<PictureSvg picture={{ title: "A", subtitle, notes: [], draw }} width={600} scale={1} colors={{}} />)
+    const tall = Number(container.querySelector("svg")!.getAttribute("height"))
+    unmount()
+    return tall
+  }
+  expect(height("One line") - height("")).toBe(19)
+})

@@ -348,12 +348,12 @@ function Result({ made, busy, kind, marked, onMark }: { made: Made; busy: boolea
   return (
     <section aria-label={made.title} aria-busy={busy} className={`panel p-4 sm:p-6 ${busy ? "opacity-60" : ""}`}>
       <div className="mx-auto mb-4 flex max-w-[960px] flex-wrap items-start justify-between gap-x-6 gap-y-3">
-        <div className="min-w-0 flex-1 basis-[260px]"><h2 className="text-[20px]! leading-tight">{made.title}</h2><p className="mt-1 text-soft">{made.subtitle}</p></div>
+        <div className="min-w-0 flex-1 basis-[260px]"><h2 className="text-[20px]! leading-tight">{made.title}</h2>{made.subtitle && <p className="mt-1 text-soft">{made.subtitle}</p>}</div>
         {!phone && buttons}
       </div>
       {!phone && problems}
       <div className="mx-auto max-w-[960px]">
-        <DiagramView kind={kind} marked={marked} onMark={onMark} draw={made.draw} label={`${made.title}. ${made.subtitle}. The numbers are in the table below.`} />
+        <DiagramView kind={kind} marked={marked} onMark={onMark} draw={made.draw} label={`${made.title}. ${made.subtitle && `${made.subtitle}. `}The numbers are in the table below.`} />
         {made.notes.length > 0 && <div className="mt-3 text-[13px] text-soft">{made.notes.map((n) => <p key={n}>{n}</p>)}</div>}
         {phone && <div className="mt-4">{buttons}{problems}</div>}
       <button className="mt-4 text-soft underline hover:text-ink" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide the numbers" : "Show the numbers"}</button>
