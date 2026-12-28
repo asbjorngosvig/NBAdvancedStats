@@ -6,12 +6,12 @@ import { CATEGORIES, columnsOf, formatOf, statName, type Column, type Mode } fro
 
 // The numbers and the geometry of the diagrams, without any drawing.
 
-export type DiagramType = "scatter" | "bars" | "radar" | "line" | "career"
-export const TYPES: [DiagramType, string][] = [["scatter", "Scatter plot"], ["bars", "Bars"], ["radar", "Radar"], ["line", "Trend"], ["career", "Careers"]]
-/** Only players have a career. */
-export const typesOf = (kind: Kind) => TYPES.filter(([id]) => kind === "players" || id !== "career")
+export type DiagramType = "scatter" | "bars" | "radar" | "line" | "career" | "duel"
+export const TYPES: [DiagramType, string][] = [["scatter", "Scatter plot"], ["duel", "Two players"], ["bars", "Bars"], ["radar", "Radar"], ["line", "Trend"], ["career", "Careers"]]
+/** Careers and two players against each other are not for teams. */
+export const typesOf = (kind: Kind) => TYPES.filter(([id]) => kind === "players" || (id !== "career" && id !== "duel"))
 /** How many players or teams can be picked for each type. */
-export const MOST: Record<DiagramType, number> = { scatter: 10, bars: 20, radar: 3, line: 3, career: 4 }
+export const MOST: Record<DiagramType, number> = { scatter: 10, bars: 20, radar: 3, line: 3, career: 4, duel: 2 }
 /** James, Durant, Curry and Dončić, the careers that are there before anyone is picked. */
 export const CAREERS = [2544, 201142, 201939, 1629029]
 export const MOST_STATS = 10, LEAST_STATS = 3
@@ -23,6 +23,14 @@ export const START: Record<Kind, { x: string; y: string; stat: string; stats: st
     stats: ["EFG_PCT", "TOV_PCT", "OREB_PCT", "FTM_RATE", "OPP_EFG_PCT", "OPP_TOV_PCT", "DREB_PCT", "OPP_FTM_RATE"] },
   players: { x: "USG_PCT", y: "TS_PCT", stat: "PTS", log: "PTS", stats: ["PTS", "TS_PCT", "FG3_PCT", "AST", "TOV", "REB", "STL", "BLK"] },
 }
+
+/** The stats when two players are compared. All of them are calculated, so that every season has them. */
+export const DUELS: { id: string; name: string; stats: string[] }[] = [
+  { id: "overall", name: "All-round", stats: ["PTS", "REB", "AST", "STL", "BLK", "TOV", "FG3_PCT", "TS_PCT"] },
+  { id: "scoring", name: "Scoring", stats: ["PTS", "FG_PCT", "FG3M", "FG3_PCT", "FTA", "FT_PCT", "EFG_PCT", "TS_PCT"] },
+  { id: "defense", name: "Defense", stats: ["DREB", "STL", "BLK", "PF", "STL_PCT", "BLK_PCT", "DBPM", "DWS"] },
+  { id: "impact", name: "Impact", stats: ["PER", "BPM", "OBPM", "DBPM", "VORP", "WS", "OWS", "DWS"] },
+]
 
 /** The stats to choose from, each one once, in the categories of the tables. */
 export function choices(kind: Kind, exists: (c: Column) => boolean): { name: string; columns: Column[] }[] {
@@ -60,6 +68,14 @@ export function percentileOf(kind: Kind, rows: Row[], row: Row, c: Column, mode:
   if (known != null) return known
   const others = rows.filter((r) => r.id !== row.id && isRanked(kind, r, c, mode)).map((r) => valueOf(r, c, mode)!)
   return others.length ? (100 * others.filter((o) => (c.low ? o > value : o < value)).length) / others.length : null
+}
+
+/** Which of two is ahead, judged by what is shown so that equal numbers are equal. Nobody is when a number is missing, or when
+ *  only one of them has enough minutes or shots to be ranked. */
+export function aheadIn(kind: Kind, pair: [Row, Row], c: Column, mode: Mode): 0 | 1 | null {
+  const [a, b] = pair.map((r) => valueOf(r, c, mode))
+  if (a === null || b === null || show(a, c, mode) === show(b, c, mode) || isRanked(kind, pair[0], c, mode) !== isRanked(kind, pair[1], c, mode)) return null
+  return a > b === !c.low ? 0 : 1
 }
 
 export const mean = (values: number[]) => values.reduce((sum, v) => sum + v, 0) / values.length
@@ -175,6 +191,15 @@ export function wrap(text: string, size: number, width: number): string[] {
     else lines.push(word)
   }
   return lines
+}
+
+/** Names in at most two lines, as large as they can be while all have the same size. A name with a hyphen is broken there
+ *  before it gets very small. */
+export function fitNames(names: string[], width: number, sizes: number[]): { size: number; lines: string[][] } {
+  const lines = (size: number, hyphens: boolean) => names.map((n) => wrap(n, size, width).flatMap((l) => (hyphens && textWidth(l, size) > width ? l.split(/(?<=-)/) : [l])))
+  const tries = [...sizes.map((size) => ({ size, hyphens: false })), ...[15, 13, 11, 9].map((size) => ({ size, hyphens: true }))].map((t) => ({ size: t.size, lines: lines(t.size, t.hyphens), most: t.hyphens ? 4 : 2 }))
+  const { size, lines: found } = tries.find((t) => t.lines.every((l) => l.length <= t.most && l.every((part) => textWidth(part, t.size) <= width))) ?? tries.at(-1)!
+  return { size, lines: found }
 }
 
 export type Box = { x: number; y: number; w: number; h: number }

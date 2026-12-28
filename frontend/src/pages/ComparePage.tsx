@@ -61,10 +61,10 @@ export function ComparePage({ kind }: { kind: Kind }) {
   return (
     <>
       <PageHead title="Compare" feature={<PeriodChoice />}
-        tabs={<nav aria-label="Compare" className="flex gap-6">
+        tabs={<><nav aria-label="Compare" className="flex gap-6">
           <Link to={link("/compare/players")} className="tab" aria-current={kind === "players" ? "page" : undefined}>Players</Link>
           <Link to={link("/compare/teams")} className="tab" aria-current={kind === "teams" ? "page" : undefined}>Teams</Link>
-        </nav>} />
+        </nav>{kind === "players" && two && <Link to={link(`/diagrams?type=duel&ids=${chosen.map((d) => d.id).join(",")}`)} className="ml-auto self-center rounded-md font-semibold whitespace-nowrap text-accent hover:underline">Make a graphic</Link>}</>} />
       {/* On phones the cards are small and beside each other, so that the first numbers are on the first screen. */}
       <div className="mb-4 grid gap-3 max-sm:mb-3 max-sm:grid-cols-[repeat(var(--cards),minmax(0,1fr))] max-sm:gap-2 sm:grid-cols-2 lg:grid-cols-4" style={{ "--cards": chosen.length || 1 } as CSSProperties}>
         {chosen.map((d, i) => (

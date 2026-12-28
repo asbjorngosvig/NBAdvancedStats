@@ -284,7 +284,7 @@ test("the filters of the players open and fit on a phone", async ({ page }) => {
   await expect(page).toHaveURL(/\/players$/)
 })
 
-for (const [name, address, width] of [["scatter plot", "/diagrams?of=teams", 1280], ["bars", "/diagrams?type=bars", 360], ["radar", "/diagrams?type=radar", 1280], ["trend", "/diagrams?type=line&of=teams", 360], ["careers", "/diagrams?type=career&ids=101,203", 360]] as const) {
+for (const [name, address, width] of [["scatter plot", "/diagrams?of=teams", 1280], ["bars", "/diagrams?type=bars", 360], ["radar", "/diagrams?type=radar", 1280], ["trend", "/diagrams?type=line&of=teams", 360], ["careers", "/diagrams?type=career&ids=101,203", 360], ["two players", "/diagrams?type=duel&ids=101,203", 360]] as const) {
   test(`a diagram is downloaded as a large image with everything in it: ${name}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })
     await page.goto(address)
@@ -315,6 +315,49 @@ for (const [name, address, width] of [["scatter plot", "/diagrams?of=teams", 128
     expect(seen.site).toBeGreaterThan(5)
   })
 }
+
+test("the names and numbers of two players don't cover each other or leave the graphic, with the real font", async ({ page }) => {
+  for (const width of [360, 375, 768, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    for (const [ids, group] of [["101,103", "overall"], ["106,301", "scoring"], ["101,203", "defense"], ["403,205", "impact"]]) { // the longest names
+      await page.goto(`/diagrams?type=duel&ids=${ids}&group=${group}`)
+      const drawing = page.getByRole("img", { name: /numbers are in the table/ })
+      await expect(drawing).toBeVisible()
+      await page.evaluate(() => document.fonts.ready)
+      const bad = await drawing.evaluate((svg) => {
+        const place = svg.getBoundingClientRect()
+        const boxes = [...svg.querySelectorAll("text, image")].map((e) => ({ name: e.textContent || "logo", ...(({ left, right, top, bottom }) => ({ left, right, top: top + 3, bottom: bottom - 3 }))(e.getBoundingClientRect()) }))
+        return [...boxes.filter((b) => b.left < place.left - 1 || b.right > place.right + 1 || b.bottom > place.bottom).map((b) => `${b.name} is outside`),
+          ...boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom).map((b) => `${a.name} and ${b.name}`))]
+      })
+      expect(bad, `${ids} at ${width}`).toEqual([])
+    }
+  }
+})
+
+test("a graphic of two players is made from the comparison, and changed with the keyboard on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto("/compare/players?ids=101,203")
+  await page.getByRole("link", { name: "Make a graphic" }).click()
+  await expect(page).toHaveURL(/\/diagrams\?type=duel&ids=101,203$/)
+  await expect(page.getByRole("tab", { name: "Two players" })).toBeInViewport({ ratio: 0.98 })
+  const drawing = page.getByRole("img", { name: /numbers are in the table/ })
+  await expect(drawing).toContainText("Ahead in")
+  expect((await drawing.boundingBox())!.y).toBeLessThan(812 * 0.85)
+  await page.getByRole("combobox", { name: /^Second player/ }).focus()
+  await page.keyboard.type("theo")
+  await expect(page.getByRole("listbox").getByRole("option").first()).toContainText("Theo")
+  await page.keyboard.press("Enter")
+  await expect(page).toHaveURL(/ids=101%2C\d+$/)
+  await expect(drawing).toContainText("Theo")
+  await page.getByRole("combobox", { name: "Stats" }).selectOption("Defense")
+  await page.reload()
+  await expect(drawing).toContainText("Theo")
+  await expect(drawing).toContainText("Personal fouls")
+  await page.getByRole("tab", { name: "Careers" }).focus()
+  await page.keyboard.press("Enter")
+  await expect(page.getByRole("tab", { name: "Careers" })).toBeInViewport({ ratio: 0.98 })
+})
 
 test("names in a scatter plot don't cover each other, with the real font", async ({ page }) => {
   for (const width of [360, 1280]) {

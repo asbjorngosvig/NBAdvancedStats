@@ -1,12 +1,12 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { MemoryRouter } from "react-router"
 import { beforeAll, beforeEach, expect, it, vi } from "vitest"
 import { DiagramView } from "../components/DiagramView"
-import { bars, careers, course, PictureSvg, radar, scatter, type Drawn } from "../components/Diagrams"
+import { bars, careers, course, duel, PictureSvg, radar, scatter, type Drawn } from "../components/Diagrams"
 import type { GameRow } from "../components/Sections"
-import type { Careers, Row, SeasonRow } from "../lib/api"
-import { around, careerLine, choices, dayTicks, examples, LOG_STATS, nameOf, ordered, overlap, parseIds, percentileOf, placeLabels, rolling, START, textWidth, ticks, tickTexts, wrap, type LogStat } from "../lib/diagram"
+import { clearAnswers, type Careers, type Row, type SeasonRow } from "../lib/api"
+import { aheadIn, around, careerLine, choices, dayTicks, DUELS, examples, fitNames, LOG_STATS, nameOf, ordered, overlap, parseIds, percentileOf, placeLabels, rolling, START, textWidth, ticks, tickTexts, wrap, type LogStat } from "../lib/diagram"
 import { addDays, localDay, visitorDay } from "../lib/dates"
 import { downloadPicture, fileName } from "../lib/picture"
 import { share } from "../lib/share"
@@ -599,4 +599,157 @@ it("leaves no room for a subtitle that is not there", () => {
     return tall
   }
   expect(height("One line") - height("")).toBe(19)
+})
+
+// Two players
+
+it("says who of two is ahead by what is shown, and not with a missing number or against someone who is not ranked", () => {
+  const pair = (a: object, b: object, ranked = [50, 50]) => [row(1, a, { PTS_PG: ranked[0], TOV_PG: ranked[0] }), row(2, b, { PTS_PG: ranked[1], TOV_PG: ranked[1] })] as [Row, Row]
+  const ahead = (c: typeof PTS, ...of: Parameters<typeof pair>) => aheadIn("players", pair(...of), c, "game")
+  expect([ahead(PTS, { PTS_PG: 30 }, { PTS_PG: 20 }), ahead(PTS, { PTS_PG: 20 }, { PTS_PG: 30 }), ahead(PTS, { PTS_PG: -1 }, { PTS_PG: 0 })]).toEqual([0, 1, 1])
+  expect([ahead(TOV, { TOV_PG: 3 }, { TOV_PG: 2 }), ahead(TOV, { TOV_PG: 0 }, { TOV_PG: 2 })]).toEqual([1, 0]) // low is good
+  expect([ahead(PTS, { PTS_PG: 20.01 }, { PTS_PG: 20.04 }), ahead(PTS, { PTS_PG: 20 }, { PTS_PG: null }), ahead(PTS, {}, {})]).toEqual([null, null, null])
+  const none = null as unknown as number
+  expect([ahead(PTS, { PTS_PG: 30 }, { PTS_PG: 20 }, [none, 50]), ahead(PTS, { PTS_PG: 30 }, { PTS_PG: 20 }, [none, none])]).toEqual([null, 0])
+})
+
+it("compares two players in stats that every season has", () => {
+  for (const g of DUELS) for (const s of g.stats) expect(stat("players", s)).toMatchObject({ group: "calculated" })
+  for (const g of DUELS) expect(new Set(g.stats).size).toBe(8)
+})
+
+it("makes long names smaller, and breaks them at a hyphen before they are too small", () => {
+  const sizes = [26, 20, 14], fits = (names: string[], width: number) => { const f = fitNames(names, width, sizes); expect(f.lines.flat().every((l) => textWidth(l, f.size) <= width)).toBe(true); return f }
+  expect(fits(["Al Bo", "Bo Berg"], 300)).toEqual({ size: 26, lines: [["Al Bo"], ["Bo Berg"]] })
+  expect(fits(["Al Bo", "Giannis Antetokounmpo"], 148).size).toBeLessThan(26) // both get the size of the longer one
+  expect(fits(["Bartholomew Featherstonehaugh-Smith", "Al Bo"], 148).lines).toEqual([["Bartholomew", "Featherstonehaugh-", "Smith"], ["Al Bo"]])
+  expect(fitNames(["X".repeat(80)], 100, sizes).lines).toEqual([["X".repeat(80)]]) // nothing can be done
+})
+
+it("draws the bars of two from zero towards their sides, with a box around the number that is ahead", () => {
+  const rows = [{ column: PTS, values: [30, 15], percentiles: [99, 50], ahead: 0 as const }, { column: TOV, values: [4, 1], percentiles: [5, 90], ahead: 1 as const },
+    { column: stat("players", "BPM"), values: [-2, 0], percentiles: [20, null], ahead: 1 as const }, { column: stat("players", "FG3_PCT"), values: [null, 0.4], percentiles: [null, 60], ahead: null }]
+  const sides = [{ name: "Ann Čapek", team: "BOS" }, { name: "Old Timer", team: "SEA" }]
+  for (const width of [311, 912]) {
+    const drawn = duel({ sides, rows, mode: "game" })(width), e = svg(drawn)
+    const thick = width < 560 ? 10 : 18, rects = [...e.querySelectorAll("rect")].map((r) => ({ x: Number(r.getAttribute("x")), w: Number(r.getAttribute("width")), h: Number(r.getAttribute("height")), fill: r.getAttribute("fill") }))
+    const bar = rects.filter((r) => r.h === thick)
+    expect(bar.map((b) => b.fill)).toEqual(["var(--accent)", "var(--bar)", "var(--bar)", "var(--accent)", "var(--bar)"]) // none below or at zero, or without a number
+    expect(bar[0].w).toBeCloseTo(2 * bar[1].w)
+    expect(bar[2].w).toBeCloseTo(4 * bar[3].w)
+    expect([bar[0].x, bar[4].x + bar[4].w]).toEqual([expect.closeTo(0), expect.closeTo(width)])
+    expect(rects.filter((r) => r.h === 28)).toHaveLength(3)
+    expect(words(e)).toEqual(expect.arrayContaining(["Ahead in 1 of 4", "Ahead in 2 of 4", "BOS", "SEA", "30.0", "−2.0", "0.0", "–", "40.0%"]))
+    expect(words(e).join(" ")).toMatch(/Turnovers.*low is good/)
+    expect([...e.querySelectorAll("image")].map((i) => i.getAttribute("href"))).toEqual(["/logos/BOS.svg"]) // Seattle has no logo
+    expect(drawn.spots[0]).toMatchObject({ name: "Points per game", row: true, text: ["Ann Čapek: 30.0, better than 99%", "Old Timer: 15.0, better than 50%"] })
+    expect(drawn.spots[2].text[1]).toBe("Old Timer: 0.0")
+    expect(e.innerHTML).not.toContain("NaN")
+  }
+  expect(words(svg(duel({ sides, rows: rows.slice(3), mode: "game" })(311))).join(" ")).not.toContain("Ahead")
+})
+
+const found = async (box: RegExp, name: string) => {
+  await userEvent.type(screen.getByRole("combobox", { name: box }), name)
+  await userEvent.click(await screen.findByRole("option", { name: new RegExp(name, "i") }))
+}
+
+it("starts with the two best, and lets one be replaced without touching the other", async () => {
+  players()
+  open("/diagrams")
+  await userEvent.click(await screen.findByRole("tab", { name: "Two players" }))
+  await title("Ann Čapek vs. Bo Berg")
+  expect(address).toBe("/diagrams?type=duel")
+  expect(words(drawing())).toEqual(expect.arrayContaining(["Ann Čapek", "Bo Berg", "30.0", "Ahead in 2 of 8", "Ahead in 1 of 8"]))
+  expect((await numbers())[0]).toEqual(["Points per game", "30.0", "60", "20.0", "40"])
+  fake.replies["/api/search"] = { teams: [], players: SOME.filter((p) => p.id === 13 || p.id === 11) }
+  await userEvent.type(screen.getByRole("combobox", { name: "First player: Ann Čapek" }), "c")
+  await screen.findByRole("option", { name: /Cy Young/ })
+  expect(screen.queryByRole("option", { name: /Čapek/ })).toBeNull() // nobody can be there twice
+  await userEvent.click(screen.getByRole("option", { name: /Cy Young/ }))
+  await title("Cy Young vs. Bo Berg")
+  expect(address).toBe("/diagrams?type=duel&ids=13%2C12")
+  const box = screen.getByRole("combobox", { name: "First player: Cy Young" })
+  expect(box.getAttribute("placeholder")).toBe("Cy Young") // and not what the box says while someone types
+  await found(/^Second player: Bo Berg/, "Čapek")
+  await title("Cy Young vs. Ann Čapek")
+  back()
+  await title("Cy Young vs. Bo Berg")
+})
+
+it("has other stats to compare, in the address", async () => {
+  players()
+  open("/diagrams?type=duel&ids=12,11")
+  await title("Bo Berg vs. Ann Čapek") // in the order of the address
+  await userEvent.selectOptions(screen.getByRole("combobox", { name: "Stats" }), "Scoring")
+  await waitFor(() => expect(words(drawing()).join(" ")).toContain("Free throws attempted"))
+  expect(address).toBe("/diagrams?type=duel&ids=12%2C11&group=scoring")
+  expect(fake.asked.at(-1)).toMatch(/columns=PTS_PG,FG_PCT,FG3M_PG,FG3_PCT,FTA_PG,FT_PCT,EFG_PCT,TS_PCT,RATING&percentiles=true$/)
+  await userEvent.selectOptions(screen.getByRole("combobox", { name: "Stats" }), "Impact")
+  expect(await screen.findByText("There are not enough numbers for this diagram yet.")).toBeTruthy()
+  await userEvent.click(screen.getByRole("button", { name: "Teams" }))
+  await screen.findByRole("tab", { name: "Scatter plot", selected: true })
+  expect(address).toBe("/diagrams?of=teams")
+  expect(screen.queryByRole("tab", { name: "Two players" })).toBeNull()
+})
+
+it("asks for another player when one is there twice, alone, or did not play in the season", async () => {
+  players()
+  open("/diagrams?type=duel&ids=11,11")
+  expect(await screen.findByText("Choose another player to compare with Ann Čapek.")).toBeTruthy()
+  expect(screen.queryByText(/^Someone in this address/)).toBeNull()
+  await found(/^Second player$/, "berg")
+  await title("Ann Čapek vs. Bo Berg")
+  expect(address).toBe("/diagrams?type=duel&ids=11%2C12")
+  cleanup()
+  open("/diagrams?type=duel&ids=none")
+  expect(await screen.findByText("Choose two players to start.")).toBeTruthy()
+})
+
+it("keeps the place of someone without stats in the season", async () => {
+  open("/diagrams?type=duel&ids=11,14&season=2025-26") // only the second one played
+  expect(await screen.findByText("Choose another player to compare with Old Timer.")).toBeTruthy()
+  expect(screen.getByText(/^Someone in this address has no stats for this season/)).toBeTruthy()
+  expect(screen.getByRole("combobox", { name: "Second player: Old Timer" })).toBeTruthy()
+  expect(screen.getByRole("combobox", { name: "First player" }).getAttribute("placeholder")).toBe("First player")
+  expect(fake.asked.some((a) => a.includes("VORP") && !a.includes("RATING") && a.includes("season=2025-26"))).toBe(true)
+})
+
+it("says why nobody is ahead of someone with too few minutes or shots", async () => {
+  players()
+  open("/diagrams?type=duel&ids=11,14")
+  await title("Ann Čapek vs. Di Few")
+  expect(screen.getByText("Di Few has too few minutes to be ranked, so nobody is ahead.")).toBeTruthy()
+  expect(words(drawing()).join(" ")).not.toContain("Ahead")
+  cleanup()
+  clearAnswers()
+  const shooter = { ...SOME[2], id: 15, name: "El Shy", FG3_PCT: 1, percentiles: { ...SOME[2].percentiles, FG3_PCT: null } }
+  fake.replies["/api/players"] = { season: "2026-27", rows: [{ ...SOME[0], FG3_PCT: 0.4, percentiles: { ...SOME[0].percentiles, FG3_PCT: 80 } }, shooter] }
+  open("/diagrams?type=duel&ids=11,15")
+  await title("Ann Čapek vs. El Shy")
+  expect(screen.getByText("El Shy has too few shots to be ranked in 3P%, so nobody is ahead there.")).toBeTruthy()
+  cleanup()
+  clearAnswers()
+  fake.replies["/api/players"] = { season: "2026-27", rows: [SOME[3], { ...SOME[3], id: 16, name: "Fo Few", PTS_PG: 1 }] } // two of the same kind can be compared
+  open("/diagrams?type=duel&ids=14,16")
+  await title("Di Few vs. Fo Few")
+  expect(screen.getByText("Fo Few has too few minutes to be ranked.")).toBeTruthy()
+  expect(words(drawing())).toContain("Ahead in 1 of 8")
+})
+
+it("compares the last ten games, and tries again after a failure", async () => {
+  fake.broken = /api\/players/
+  open("/diagrams?type=duel&ids=11,12&season=last-10")
+  await screen.findByRole("alert")
+  fake.broken = /^$/
+  players()
+  await userEvent.click(screen.getByRole("button", { name: "Try again" }))
+  await title("Ann Čapek vs. Bo Berg")
+  expect(screen.getByText("2026-27, last 10 games · Per game")).toBeTruthy()
+  await userEvent.click(screen.getByRole("button", { name: "Download image" }))
+  const picture = vi.mocked(downloadPicture).mock.calls[0][0]
+  const texts = words(render(<PictureSvg picture={picture} width={800} scale={2} colors={{}} />).container)
+  expect(texts.filter((t) => t!.includes("Ann Čapek"))).toEqual(["Ann Čapek"]) // the names are only there once
+  expect([texts[0], texts.at(-1)]).toEqual(["2026-27, last 10 games · Per game", "TheStatsMerchant"])
+  expect(fileName(picture.title)).toBe("thestatsmerchant-ann-capek-vs-bo-berg.png")
 })
