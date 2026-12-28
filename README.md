@@ -30,6 +30,7 @@ version of the website work. It is not online yet.
 - [x] Website: the record each team would be expected to have from its points
 - [x] Website: diagrams of players and teams, which can be downloaded as images
 - [x] Website: careers of players beside each other in a diagram
+- [x] Website: my team, with its games first
 - [x] Website: a blind test, a game of picking the better of two players without their names
 - [x] Website: scores of games being played, up to about ten minutes old
 - [ ] Website: playoffs
@@ -268,7 +269,7 @@ to the API and answer every other unknown address with `index.html`.
 
 | Address | Contents |
 |---|---|
-| `/` | Search, the five best players in overall, offensive and defensive rating, points, assists and rebounds, the best teams, and the top of the standings |
+| `/` | Search, my team, the five best players in overall, offensive and defensive rating, points, assists and rebounds, the best teams, and the top of the standings |
 | `/players`, `/teams` | Tables divided into categories, with tiers from S+ to F. The address holds the category, sorting and filters, so a view can be shared. The back button goes to the category before, as with the tabs of leaders and diagrams. Players can be filtered by position, conference, team and age |
 | `/players/{id}`, `/teams/{id}` | This season and the career of a player, with a table of all seasons where each leads to its page. Percentiles, games, shot zones, play types, on/off, for players season highs, and for teams lineups, players, injuries and depth |
 | `/leaders/players`, `/leaders/teams` | The five best in twelve stats, and in every stat of a category |
@@ -297,6 +298,16 @@ game that the player missed. Those before the first one played are left out, and
 the trade is not in the data. Each game opens with a press, and the arrow keys go through them. On a phone the first press on a bar only shows which game it is.
 Season highs are the most points, rebounds, assists, steals, blocks and threes in a game of this season, and each leads to that game. Of equal games it is the latest. They are not shown for the last ten games, for seasons without a game log, or for a player with a single game. The schedule has two weeks and a button for more. The page of a game compares the leaders of both teams in points, assists, rebounds and stocks, and has the last five games between them. Every list with stats of players, games, lineups, plays or shots can be
 sorted by pressing the name of a stat: in tables, box scores, and on player and team pages.
+
+#### My team
+
+A visitor can choose one team, with the star on the page of the team or with "Choose my team" on the front page, which can be dismissed for good.
+The front page then has the record and the place of the team, and its most important game: the one being played with the score, or else the next one.
+A result stays until twelve hours after the start of the game, and the last one is there when no games are left. Postponed games are
+skipped until they have a new day. The game of the team comes first in its day in the bar at the top, and its row is marked in the standings.
+
+The choice is kept in the visitor's own browser, as `my-team` and `my-team-dismissed`, without an account, and never sent anywhere: the
+page loads the games of all teams and finds those of the chosen one. Other open tabs follow at once. If the browser stores nothing, it is kept until the page is closed.
 
 #### Blind test
 
@@ -409,6 +420,7 @@ failed, incomplete or outdated datasets. It exits with code 1 if the data has er
 | `backend/check.py` | Runs all code checks, also for the website |
 | `backend/tests/` | Tests |
 | `frontend/src/lib/stats.ts` | The categories and columns of the stats tables |
+| `frontend/src/lib/myteam.ts` | The team the visitor has chosen |
 | `frontend/src/lib/blind.ts` | The pairs and the results of the blind test |
 | `frontend/src/lib/period.ts` | The chosen season, and which stats exist for it |
 | `frontend/src/lib/expected.ts` | Records beside the expected ones |

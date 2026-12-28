@@ -14,11 +14,12 @@ export function useNextGames(team: number) {
   return { ...rest, games: games?.filter((g) => (g.status !== "final" || g.score_at) && (g.date >= today || isPlaying(g) || g.score_at)) }
 }
 
-/** Today and tomorrow by name, because they are what most people look for. */
-function dayName(day: string): string {
+/** Yesterday, today and tomorrow by name, because they are what most people look for. */
+export function dayName(day: string, weekday: "long" | "short" = "long"): string {
   const today = visitorDay()
   if (day === today) return "Today"
-  return day === addDays(today, 1) ? "Tomorrow" : showDay(day, { weekday: "long", month: "short", day: "numeric" })
+  if (day === addDays(today, -1)) return "Yesterday"
+  return day === addDays(today, 1) ? "Tomorrow" : showDay(day, { weekday, month: "short", day: "numeric" })
 }
 
 function Team({ side, home = false }: { side: Side; home?: boolean }) {
