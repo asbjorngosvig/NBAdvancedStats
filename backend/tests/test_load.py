@@ -50,7 +50,7 @@ def test_the_same_copy_twice_is_still_a_new_version(tmp_path):
     assert len(versions) == 2
 
 
-@pytest.mark.parametrize("bad", ["empty", "cut off", "not a database", "no games", "not ours"])
+@pytest.mark.parametrize("bad", ["empty", "cut off", "last byte missing", "not a database", "no games", "not ours"])
 def test_a_bad_copy_changes_nothing(tmp_path, bad, capsys):
     live = make(tmp_path / "live", 3)
     if bad == "no games":
@@ -62,7 +62,8 @@ def test_a_bad_copy_changes_nothing(tmp_path, bad, capsys):
         with closing(sqlite3.connect(tmp_path / "copy")) as con:
             con.execute("DROP TABLE data_version")
     whole = (tmp_path / "copy").read_bytes()
-    sent = {"empty": b"", "cut off": whole[:len(whole) // 2], "not a database": b"Permission denied" * 100}
+    sent = {"empty": b"", "cut off": whole[:len(whole) // 2], "last byte missing": whole[:-1],
+            "not a database": b"Permission denied" * 100}
     assert send(sent.get(bad, whole), live) == 1
     assert "Nothing was changed" in capsys.readouterr().out
     assert games(live) == 3
@@ -75,3 +76,27 @@ def test_an_older_copy_only_when_asked(tmp_path):
     assert games(live) == 3
     assert send(fewer, live, "--allow-older") == 0
     assert games(live) == 2
+
+
+@pytest.mark.parametrize("change, said", [
+    ("DELETE FROM dataset_status WHERE season = '2025-26'", "lacks seasons: 2025-26"),
+    ("DROP TABLE player_history", "lacks tables: player_history"),
+    ("DELETE FROM player_history", "lacks tables: player_history"),
+    ("UPDATE dataset_status SET updated_at = '2026-12-01T00:00:00+00:00'", "is from 2026-12-01"),
+    ("UPDATE dataset_status SET error = 'x'", None),  # a failed download keeps its old data
+])
+def test_as_many_games_but_less_of_the_rest(tmp_path, capsys, change, said):
+    live = make(tmp_path / "live", 3)
+    with closing(db.connect(live)) as con:
+        con.execute("CREATE TABLE player_history AS SELECT 1 AS PLAYER_ID")
+        for season in ("2025-26", "2026-27"):
+            db.set_status(con, "team_games", season, "Regular Season", 3, 6)
+        con.execute("PRAGMA journal_mode=DELETE")
+        con.execute("VACUUM INTO ?", (str(tmp_path / "copy"),))
+    with closing(sqlite3.connect(tmp_path / "copy")) as con:
+        con.execute(change)
+        con.commit()
+    assert send(tmp_path / "copy", live) == int(said is not None)
+    if said:
+        assert said in capsys.readouterr().out
+        assert send(tmp_path / "copy", live, "--allow-older") == 0

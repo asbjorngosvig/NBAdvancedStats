@@ -81,14 +81,14 @@ def api():
         with closing(sqlite3.connect(copy)) as con:
             con.execute("""INSERT INTO team_games (SEASON, SEASON_TYPE, GAME_ID, TEAM_ID, WL)
                            VALUES ('2026-27', 'Regular Season', 'more', 1, 'W')""")
-            con.execute("UPDATE dataset_status SET updated_at = '2098-01-01T00:00:00+00:00'")
+            con.execute("UPDATE dataset_status SET updated_at = '2100-01-01T00:00:00+00:00'")
             con.commit()
         publish.snapshot(copy, Path(folder) / "sent.sqlite")
         with (Path(folder) / "sent.sqlite").open("rb") as sent:
             loaded = run(*COMPOSE, *publish.LOAD.split("docker compose ")[1].split(), stdin=sent, check=False)
-    check("data that is sent shows without a restart", loaded.returncode == 0 and "2098" in json.dumps(status()))
+    check("data that is sent shows without a restart", loaded.returncode == 0 and "2100" in json.dumps(status()))
     refused = run(*COMPOSE, "run", "--rm", "-T", "job", input="nonsense", check=False, capture_output=True)
-    check("nonsense is refused and changes nothing", refused.returncode == 1 and "2098" in json.dumps(status()))
+    check("nonsense is refused and changes nothing", refused.returncode == 1 and "2100" in json.dumps(status()))
     user = run(*COMPOSE, "exec", "-T", "api", "id", "-u", capture_output=True).stdout.strip()
     check("the API is not root", user == "10001")
     run(*COMPOSE, "stop", "api")

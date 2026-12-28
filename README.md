@@ -390,8 +390,9 @@ Then send the data from your own computer, which must be able to log in with an 
 backend\.venv\Scripts\python deploy\publish.py
 ```
 
-It downloads what is new, checks it and sends it. Data with errors is not sent, and the server refuses a damaged database or one with fewer games
-than it has. `--no-download` only sends what is there, and other options, such as `--force`, go to the download job.
+It downloads what is new, checks it and sends it. Run `python -m nbastats.history` once before, as described [above](#earlier-seasons-and-careers), or
+the earlier seasons are missing online. Data with errors is not sent, and the server refuses a database that is damaged, older, or has fewer games, seasons or tables
+than its own. To send one anyway, for example an old backup, pipe it to `python -m nbastats.load --allow-older` in the container, as `publish.py` does. `--no-download` only sends what is there, and other options, such as `--force`, go to the download job.
 
 Last, on the server, start it with `docker compose up -d --wait`. Copy `deploy/site.caddy` to where the shared Caddy reads its sites, and
 reload that. It expects shared settings there called `common`.
