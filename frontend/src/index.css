@@ -9,7 +9,7 @@
   --ground: #07080b; --surface: #1a1e26; --raised: #272d37; --line: #3a424f;
   --ink: #eef0f4; --soft: #969eab; --accent: #a9a2ff; --on-accent: #14121f; --live: #58d08d; --bar: #6a7280;
   --tier-top: #f2bf49; --tier-s: #b98bf5; --tier-a: #58a9e6; --tier-b: #6f9c92; --tier-c: #7e8692; --tier-d: #565d67; --tier-f: #7d4448; --on-tier-d: #ffffff;
-  --text-top: #ffc53d; --weight-top: 700; --text-s: #b794ff; --text-a: #5cb3ff; --text-b: var(--ink); --text-c: #b9bfca; --text-d: var(--soft); --text-f: #f4777b; --good: #5ccb8a; --bad: #f4777b; --row: #434b59;
+  --text-top: #ffc53d; --weight-top: 700; --weight-text: 450; --weight-thin: 400; --weight-middle: 500; --weight-low: 500; --text-s: #b794ff; --text-a: #5cb3ff; --text-b: var(--ink); --text-c: #b9bfca; --text-d: var(--soft); --text-f: #f4777b; --good: #5ccb8a; --bad: #f4777b; --row: #434b59;
   --badge-top: linear-gradient(135deg, #fff0b8, #f2bf49 45%, #ee8a3c);
   --glow-1: #4d3fae; --glow-2: #8a5a1c; --glow: 26%;
   --series-1: #9887ef; --series-2: #00a888; --series-3: #d28e05; --series-4: #e5484d; /* of diagrams, tested for colour blindness */
@@ -19,11 +19,12 @@
   --on-game-0: var(--ink); --on-game-1: var(--ink); --on-game-2: var(--ink); --on-game-3: #14121f; --on-game-4: var(--on-accent);
   color-scheme: dark;
 }
+/* Dark letters on white look thinner than light ones on black, so everything is a little heavier there, and the red of the lowest tier bold. */
 :root[data-theme="light"] {
   --ground: #f2f2f6; --surface: #ffffff; --raised: #ecedf2; --line: #dcdee6;
   --ink: #17191f; --soft: #5b6270; --accent: #5a4fd0; --on-accent: #ffffff; --live: #0f6e3e; --bar: #9097a4;
   --tier-top: #dd9a00; --tier-s: #a36ee8; --tier-a: #4597d6; --tier-b: #6d9d92; --tier-c: #8b929d; --tier-d: #b3b8c1; --tier-f: #d9a3a3; --on-tier-d: #14121f;
-  --text-top: #e87400; --weight-top: 800; --text-s: #a03dfe; --text-a: #0073e6; --text-b: #343a46; --text-c: #5a6170; --text-d: var(--soft); --text-f: #d42a63; --good: #037c37; --bad: #d42a63; --row: #c3c7d3;
+  --text-top: #e87400; --weight-top: 800; --weight-text: 500; --weight-thin: 450; --weight-middle: 550; --weight-low: 700; --text-s: #a03dfe; --text-a: #0073e6; --text-b: #343a46; --text-c: #5a6170; --text-d: var(--soft); --text-f: #d42a63; --good: #037c37; --bad: #d42a63; --row: #c3c7d3;
   --glow-1: #8f86f5; --glow-2: #f0b04a; --glow: 16%;
   --series-1: #5a4fd0; --series-2: #00a58a; --series-3: #dd8a00; --series-4: #c0392b;
   color-scheme: light;
@@ -34,11 +35,12 @@
   --color-line: var(--line); --color-row: var(--row); --color-ink: var(--ink); --color-soft: var(--soft);
   --color-accent: var(--accent); --color-on-accent: var(--on-accent); --color-live: var(--live);
   --color-tier-top: var(--tier-top); --color-good: var(--good); --color-bad: var(--bad);
+  --font-weight-normal: var(--weight-thin);
   --font-sans: "Figtree Variable", system-ui, sans-serif;
 }
 
 @layer base {
-  body { background: var(--ground); color: var(--ink); font-size: 14px; line-height: 1.45; font-weight: 450; }
+  body { background: var(--ground); color: var(--ink); font-size: 14px; line-height: 1.45; font-weight: var(--weight-text); }
   body::before { /* soft light from two sides, like the lamps of an arena */
     content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
     background:

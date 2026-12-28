@@ -10,6 +10,7 @@ import { Section, SectionBar } from "../components/SectionBar"
 import { SmallTable } from "../components/SmallTable"
 import { useApi, type GameDetails, type GameSide } from "../lib/api"
 import { StatName, useStatGroup } from "../components/StatName"
+import { Signed } from "../components/Tier"
 import { TeamLogo, TeamMark } from "../components/TeamMark"
 import { localDay, showDay, showTime } from "../lib/dates"
 import { useLive } from "../lib/live"
@@ -99,7 +100,7 @@ function BoxScore({ side, other }: { side: GameSide; other: GameSide }) {
     <strong>{format(s.PTS, "whole")}</strong>, ...COUNTS.slice(1).map((c) => format(s[c], "whole")),
     ...SHOTS.map(([, m, a]) => made(s, m, a)), format(s.OREB, "whole"), format(s.DREB, "whole"), format(s.PF, "whole"),
     format(s.TS_PCT, "share"), s.USG_PCT == null ? "–" : format(s.USG_PCT, "percent"),
-    <span className={(plusMinus ?? 0) > 0 ? "text-good" : (plusMinus ?? 0) < 0 ? "text-bad" : ""}>{format(plusMinus, "signed").replace(".0", "")}</span>,
+    <Signed whole value={plusMinus} />,
   ]
   const name = side.name ?? side.team ?? ""
   return (

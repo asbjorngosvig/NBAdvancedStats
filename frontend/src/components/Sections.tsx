@@ -7,7 +7,7 @@ import { isMissing, Panel, PanelFailed } from "./Page"
 import { SmallTable } from "./SmallTable"
 import { GameLink, Matchup, NameLink } from "./Names"
 import { TeamMark } from "./TeamMark"
-import { Rated } from "./Tier"
+import { Rated, Signed } from "./Tier"
 
 export type GameRow = { GAME_ID: string; GAME_DATE: string; START_UTC: string | null; MATCHUP: string; WL: string | null } & Record<string, number | string | null>
 type PlayType = { PLAY_TYPE: string; TYPE_GROUPING: string; TEAM_ID: number; TEAM_ABBREVIATION: string; PERCENTILE: number | null; POSS: number | null; POSS_PCT: number | null; PPP: number | null; EFG_PCT: number | null; RANK: number | null; OF: number }
@@ -39,7 +39,7 @@ export function GameLog({ rows, kind }: { rows: GameRow[]; kind: Kind }) {
           <span className={`font-bold ${r.WL === "W" ? "text-good" : r.WL === "L" ? "text-bad" : ""}`}>{r.WL}</span>,
           ...(kind === "players" ? [whole(r, "MIN")] : []),
           <strong>{whole(r, "PTS")}</strong>, whole(r, "REB"), whole(r, "AST"), whole(r, "STL"), whole(r, "BLK"), whole(r, "TOV"),
-          shots(r, "FGM", "FGA"), shots(r, "FG3M", "FG3A"), shots(r, "FTM", "FTA"), <span className={Number(r.PLUS_MINUS) > 0 ? "text-good" : Number(r.PLUS_MINUS) < 0 ? "text-bad" : ""}>{format(r.PLUS_MINUS, "signed").replace(".0", "")}</span>,
+          shots(r, "FGM", "FGA"), shots(r, "FG3M", "FG3A"), shots(r, "FTM", "FTA"), <Signed whole value={r.PLUS_MINUS} />,
         ] }))} />
     </Panel>
   )
@@ -111,7 +111,7 @@ export function OnOff({ kind, id }: { kind: Kind; id: string }) {
         rows={rows.map((r) => ({ key: `${r.player_id}-${r.team_id}`, values: [null, r.on?.MIN, r.on?.NET_RATING, r.off?.NET_RATING, r.net_difference, r.rank], cells: [
           kind === "players" ? <TeamMark team={r.team} id={r.team_id} /> : <NameLink kind="players" id={r.player_id} className="[overflow-wrap:anywhere]">{r.name}</NameLink>,
           format(r.on?.MIN, "whole"), format(r.on?.NET_RATING, "signed"), format(r.off?.NET_RATING, "signed"),
-          <strong>{format(r.net_difference, "signed")}</strong>, <Rank rank={r.rank} of={r.of} />] }))} />
+          <Signed value={r.net_difference} />, <Rank rank={r.rank} of={r.of} />] }))} />
     </Panel>
   )
 }
