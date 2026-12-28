@@ -80,7 +80,8 @@ function People({ kind, chosen, own, most, full, label, onIds, onAll }: {
 export default function DiagramsPage() {
   const [params, set] = useAddress(), kind: Kind = params.get("of") === "teams" ? "teams" : "players"
   const types = typesOf(kind), type = types.find(([id]) => id === params.get("type"))?.[0] ?? "scatter"
-  usePageTitle(usePeriod().title("Diagrams"))
+  const period = usePeriod()
+  usePageTitle(type === "career" ? "Diagrams" : period.title("Diagrams")) // careers have all seasons
   // The stats of players and teams are not the same, so only the type and the season stay.
   const other = (to: Kind) => set({ ...Object.fromEntries(["ids", "x", "y", "stat", "stats", "mode", "order", "all"].map((k) => [k, null])), of: to === "players" ? null : to, ...(type === "career" && { type: null }) }, true)
   return (
@@ -288,8 +289,8 @@ function CareerMaker({ params, set }: { params: URLSearchParams; set: ReturnType
     if (!drawn.length) return notes.join(" ") || (found.length ? "There are not enough numbers for this diagram yet." : "Add a player to start.")
     const most = Math.max(...drawn.flatMap((l) => l.points.map((p) => p.number))), short = shortNames(drawn.map((l) => l.name))
     return {
-      title: `${title}, season by season`, subtitle: `Regular seasons until ${answer.season}${column.low ? ". Low is good" : ""}`,
-      notes: [...notes, ...lines.filter((l) => !drawn.includes(l)).map((l) => `No numbers for ${l.name}.`), ...(answer.unfinished && drawn.some((l) => l.points.some((p) => p.season === answer.unfinished)) ? [`${answer.unfinished} is not over yet, and is dashed.`] : [])],
+      title: `${title}, season by season`, subtitle: column.low ? "Low is good" : "",
+      notes: [...notes, ...lines.filter((l) => !drawn.includes(l)).map((l) => `No numbers for ${l.name}.`)],
       draw: careers({ lines: drawn, column, mode, title, unfinished: answer.unfinished }),
       table: { head: [["Season", "The number of the season in the career"], ...short.map((n, i): [string, string] => [n, `${title}, ${drawn[i].name}`])],
         rows: Array.from({ length: most }, (_, i) => ({ key: i + 1, cells: [i + 1, ...drawn.map((l) => show(l.points.find((p) => p.number === i + 1)?.value ?? null, column, mode))] })) },

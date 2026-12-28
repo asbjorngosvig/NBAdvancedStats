@@ -519,13 +519,12 @@ it("opens with examples, which make room for the first one who is chosen", async
   expect(fake.asked).toContain("/api/careers?ids=2544,201142,201939,1629029&columns=PTS_PG,GP")
   expect(await numbers()).toEqual([["1", "21.0", "21.2"], ["2", "27.0", "–"]])
   expect(screen.queryByRole("combobox", { name: "Season" })).toBeNull()
-  expect(screen.queryByText(/is not over yet/)).toBeNull() // nobody has played in it
   reply(person(11, "Ann Čapek", [season(2025, { PTS_PG: 9 }), season(2026, { PTS_PG: 11 })]))
   await userEvent.type(screen.getByRole("combobox", { name: "Add a player" }), "ann{Enter}")
   await waitFor(() => expect(address).toBe("/diagrams?type=career&ids=11"))
   await waitFor(() => expect(words(drawing())).toContain("Ann Čapek"))
   expect(words(drawing())).not.toContain("LeBron James")
-  expect(screen.getByText("2026-27 is not over yet, and is dashed.")).toBeTruthy()
+  expect(screen.queryByText(/not over yet|Regular seasons/)).toBeNull() // hovering tells it
   await userEvent.click(screen.getByRole("button", { name: "Remove Ann Čapek" }))
   expect(await screen.findByText("Add a player to start.")).toBeTruthy()
   expect(address).toBe("/diagrams?type=career&ids=none")
@@ -581,4 +580,12 @@ it("says when four are chosen, when there are no careers, and tries again", asyn
   await title("Points per game, season by season")
   expect(screen.getByText("4 is the most here.")).toBeTruthy()
   expect(new Set([...drawing().querySelectorAll("circle[r='5.5']")].map((c) => c.getAttribute("fill"))).size).toBe(4)
+})
+
+it("has no season in the title of careers, which show them all", async () => {
+  players()
+  reply(person(2544, "LeBron James", [season(2003, { PTS_PG: 21 })]))
+  open("/diagrams?type=career&season=2015-16")
+  await title("Points per game, season by season")
+  expect(document.title).toBe("Diagrams · NBAdvancedStats")
 })
