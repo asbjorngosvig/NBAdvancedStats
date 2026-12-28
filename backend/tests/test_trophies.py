@@ -89,11 +89,33 @@ def test_validate_finds_impossible_trophies(con):
     fill(con, Fake({1: [(mvp, None, "2024-25")], 2: [(mvp, None, "2024-25"), ("All-NBA", "1", "2024-25"),
                                                      ("All-NBA", "2", "2024-25")]}), limit=3)
     errors, warnings = validate.validate_trophies(con, S)
-    assert errors == ["trophies: 1 are there twice for the same season", f"trophies: 2 players have {mvp} in 2024-25"]
-    assert warnings == ["trophies: 1 players were not asked for yet"]
+    assert errors == []  # they must not stop the publishing of new games
+    assert warnings == ["trophies: 1 are there twice for the same season",
+                        f"trophies: 2 players have {mvp} in 2024-25", "trophies: 1 players were not asked for yet"]
 
 
 def test_without_players(tmp_path, capsys):
     assert trophies.main(["--db", str(tmp_path / "none.sqlite")]) == 1
     db.connect(tmp_path / "empty.sqlite").close()
     assert trophies.main(["--db", str(tmp_path / "empty.sqlite")]) == 1
+
+
+def test_the_same_trophy_with_different_empty_teams_is_kept_once(con):
+    title = [("NBA Champion", team, "2021-22") for team in (None, "", " ", "0", "(null)")]
+    fill(con, Fake({1: [*title, ("All-NBA", "2", "2021-22")]}))
+    assert [tuple(r) for r in con.execute("SELECT AWARD, TEAM_NUMBER FROM player_awards")] == [
+        ("NBA Champion", None), ("All-NBA", "2")]
+    assert validate.validate_trophies(con, S) == ([], [])
+
+
+def test_players_who_always_fail_do_not_keep_the_others_waiting(con):
+    source = Fake(fail=[1, 2, 3])
+    assert fill(con, source) == 4 and source.asked == [1, 2, 3]
+    assert trophies.wanted(con, S, NOW) == [4, 1, 2, 3]
+    fill(con, source, NOW + timedelta(days=1))
+    assert source.asked[3] == 4
+
+
+def test_everyone_also_asks_again_for_a_player_who_stopped(con):
+    fill(con, Fake(fail=[9]), limit=None, everyone=True)
+    assert trophies.wanted(con, S, NOW, everyone=True) == [9] and trophies.wanted(con, S, NOW) == []

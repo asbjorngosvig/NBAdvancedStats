@@ -146,6 +146,7 @@ def test_update_calculates_after_a_download(path, con, monkeypatch, capsys, brok
         return 0
     monkeypatch.setattr(update, "update", download)
     monkeypatch.setattr(update, "update_schedule", lambda *args: 0)
+    monkeypatch.setattr(update.trophies, "fill", lambda *args, **options: 0)
     assert update.main(["--db", path, "--season", S, "--season-type", ST]) == (1 if broken else 0)
     assert ("calculation FAILED" in capsys.readouterr().out) == broken
     assert len(dump(con, "team_games")) == 60  # the download is kept either way
