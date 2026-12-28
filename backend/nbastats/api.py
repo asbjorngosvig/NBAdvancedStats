@@ -503,6 +503,22 @@ def compare(season: CurrentSeason, kind: KindName, ids: Annotated[str, Query(exa
         for i in wanted])
 
 
+@app.get("/api/spread/{kind}")
+def spread(season: CurrentSeason, kind: KindName, stat: Annotated[str, Query(max_length=60)],
+           group: str = "calculated"):
+    """How one stat is spread over the league: the average of everyone who is ranked, and each of them as [id, value],
+    the best first."""
+    k = KINDS[kind]
+    table = group_table(k, group)
+    if stat not in season.columns(table):
+        raise HTTPException(422, f"Unknown stat in {group}")
+    counts = qualifier(season, k)
+    ranks = [[r[k.id], r[stat]] for r in season.table(table) if r[stat] is not None and counts(r[k.id], stat, r)]
+    ranks.sort(key=lambda r: r[1], reverse=not lower_is_better(stat))
+    return season.answer(group=group, stat=stat, ranked=ranks,
+                         average=sum(v for _, v in ranks) / len(ranks) if ranks else None)
+
+
 MOST_CAREERS = 10
 
 

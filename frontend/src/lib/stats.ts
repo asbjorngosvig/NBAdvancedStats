@@ -215,12 +215,15 @@ export const formatOf = (c: Column, mode: Mode): Format => (c.scaled && mode ===
 
 export const columnsOf = (category: Category) => category.sections.flatMap((s) => s.columns)
 
-/** The hover text of a stat, for use outside the big tables. */
-export function titleOf(kind: Kind, stat: string): string {
-  const column = CATEGORIES[kind].flatMap(columnsOf).find((c) => c.stat === stat)
+/** A stat by its name, for use outside the big tables. */
+export function columnOf(kind: Kind, stat: string): Column {
+  const column = stat === STOCKS.stat ? STOCKS : CATEGORIES[kind].flatMap(columnsOf).find((c) => c.stat === stat)
   if (!column) throw new Error(`No description of ${stat}`)
-  return column.title
+  return column
 }
+
+/** The hover text of a stat. */
+export const titleOf = (kind: Kind, stat: string) => columnOf(kind, stat).title
 
 /** Each group is one request, with only the columns that are needed. */
 export function groupsNeeded(columns: Column[], mode: Mode): Record<string, string[]> {

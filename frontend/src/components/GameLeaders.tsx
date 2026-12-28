@@ -1,9 +1,11 @@
 import type { GameDetails, GameSide } from "../lib/api"
 import { format } from "../lib/format"
-import { STOCKS, titleOf } from "../lib/stats"
+import { explain } from "../lib/explain"
+import { columnOf } from "../lib/stats"
 import { teamColor } from "../lib/teams"
 import { NameLink } from "./Names"
 import { Panel } from "./Page"
+import { StatName, useStatGroup } from "./StatName"
 import { TeamMark } from "./TeamMark"
 
 type Player = GameSide["players"][number]
@@ -53,13 +55,14 @@ function Leader({ side, other, stat, more, home = false }: { side: GameSide; oth
 
 /** The best of both teams beside each other, with the visiting team to the left. */
 export function GameLeaders({ away, home }: Pick<GameDetails, "away" | "home">) {
+  const group = useStatGroup<HTMLUListElement>()
   return (
     <Panel title="Game leaders" className="mb-4">
-      <ul aria-label="Game leaders" className="grid gap-x-8 sm:grid-cols-2">
+      <ul {...group} aria-label="Game leaders" className="grid gap-x-8 sm:grid-cols-2">
         {LED.map(({ stat, name, more }) => (
           <li key={stat} aria-label={name} className="border-t border-row py-3.5">
             <div className="mb-3 flex items-center justify-between">
-              <TeamMark team={away.team} /><h3 title={stat === "STOCKS" ? STOCKS.title : titleOf("players", stat)} className="caps">{name}</h3><TeamMark team={home.team} />
+              <TeamMark team={away.team} /><h3 aria-label={name} title={columnOf("players", stat).title} className="relative caps"><StatName cover label={name} about={explain("players", columnOf("players", stat))} className="after:-inset-2!" /></h3><TeamMark team={home.team} />
             </div>
             <div className="grid grid-cols-2 gap-4">
               <Leader side={away} other={home} stat={stat} more={more} /><Leader side={home} other={away} stat={stat} more={more} home />

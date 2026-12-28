@@ -9,11 +9,13 @@ import { Preview, PreviewInjuries } from "../components/Preview"
 import { Section, SectionBar } from "../components/SectionBar"
 import { SmallTable } from "../components/SmallTable"
 import { useApi, type GameDetails, type GameSide } from "../lib/api"
+import { StatName, useStatGroup } from "../components/StatName"
 import { TeamLogo, TeamMark } from "../components/TeamMark"
 import { localDay, showDay, showTime } from "../lib/dates"
 import { useLive } from "../lib/live"
 import { format, type Format } from "../lib/format"
-import { titleOf } from "../lib/stats"
+import { explain } from "../lib/explain"
+import { columnOf, titleOf } from "../lib/stats"
 import { teamColor, teamName } from "../lib/teams"
 
 /** One half of the card: the team's logo at the edge and its score towards the middle. Phones have it all below each other. */
@@ -122,10 +124,10 @@ const COMPARED: { stat: string; name: string; as: Format; shots?: [string, strin
 ]
 
 function TeamStats({ away, home }: { away: GameSide; home: GameSide }) {
-  const sides = [away, home]
+  const sides = [away, home], group = useStatGroup<HTMLTableElement>()
   return (
     <Panel title="Team stats">
-      <table aria-label="Team stats" className="w-full table-fixed">
+      <table {...group} aria-label="Team stats" className="w-full table-fixed">
         <thead><tr>
           <th scope="col" className="w-[30%] pb-2 text-right text-[15px] sm:w-[36%]"><TeamMark team={away.team} /></th><td />
           <th scope="col" className="w-[30%] pb-2 text-left text-[15px] sm:w-[36%]"><TeamMark team={home.team} /></th>
@@ -148,7 +150,8 @@ function TeamStats({ away, home }: { away: GameSide; home: GameSide }) {
             return (
               <tr key={stat}>
                 {cell(away, a, b, false)}
-                <th scope="row" title={titleOf("teams", stat) || undefined} className="border-t border-row px-2 py-2 text-center text-[13px] font-medium text-soft">{name}</th>
+                <th scope="row" aria-label={name} title={titleOf("teams", stat)} className="relative border-t border-row px-2 py-2 text-center text-[13px] font-medium text-soft">
+                  <StatName cover label={name} about={explain("teams", columnOf("teams", stat))} /></th>
                 {cell(home, b, a, true)}
               </tr>
             )

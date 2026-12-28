@@ -1,6 +1,8 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
+import { useLocation } from "react-router"
 import { Page } from "../components/Page"
 import type { Kind } from "../lib/api"
+import { entryOf, otherEntry } from "../lib/explain"
 import { FULL_NAMES, OTHER_STATS } from "../lib/names"
 import { CATEGORIES } from "../lib/stats"
 
@@ -20,8 +22,18 @@ export function glossary(kind: Kind) {
   })).filter((c) => c.stats.length)
 }
 
+/** The entry that an address asks for. None if the address is damaged, such as a link that was cut off. */
+function entryIn(hash: string) {
+  try { return decodeURIComponent(hash.slice(1)) } catch { return "" }
+}
+
 export function GlossaryPage() {
-  const [text, setText] = useState("")
+  const [text, setText] = useState(""), asked = entryIn(useLocation().hash)
+  useEffect(() => {
+    const entry = document.getElementById(asked)
+    entry?.scrollIntoView({ block: "center" })
+    entry?.focus({ preventScroll: true })
+  }, [asked])
   const parts = (["players", "teams"] as const).map((kind) => ({
     kind, categories: glossary(kind).map((c) => ({
       ...c, stats: c.stats.filter((s) => describes(text, s.label, FULL_NAMES[s.stat], s.title)),
@@ -42,7 +54,7 @@ export function GlossaryPage() {
                 <h3 className="caps pt-5 pb-1">{c.name}</h3>
                 <dl>
                   {c.stats.map((s) => (
-                    <Entry key={s.stat} label={s.label} name={FULL_NAMES[s.stat]} title={`${s.title}${s.low ? ". Lower is better" : ""}`} />
+                    <Entry key={s.stat} id={entryOf(kind, s.stat)} asked={asked} label={s.label} name={FULL_NAMES[s.stat]} title={`${s.title}${s.low ? ". Lower is better" : ""}`} />
                   ))}
                 </dl>
               </section>
@@ -52,7 +64,7 @@ export function GlossaryPage() {
         {others.length > 0 && (
           <section className="panel p-5">
             <h2>Other tables</h2>
-            <dl className="mt-3">{others.map((s) => <Entry key={s.label} {...s} />)}</dl>
+            <dl className="mt-3">{others.map((s) => <Entry key={s.label} id={otherEntry(s.label)} asked={asked} {...s} />)}</dl>
           </section>
         )}
       </div>
@@ -60,8 +72,8 @@ export function GlossaryPage() {
   )
 }
 
-const Entry = ({ label, name, title }: { label: string; name?: string; title: string }) => (
-  <div className="grid grid-cols-[96px_1fr] gap-3 border-t border-line py-2">
+const Entry = ({ id, asked, label, name, title }: { id: string; asked: string; label: string; name?: string; title: string }) => (
+  <div id={id} tabIndex={id === asked ? -1 : undefined} className={`grid grid-cols-[96px_1fr] gap-3 border-t border-line py-2 outline-none ${id === asked ? "-mx-2 rounded-md bg-raised px-2" : ""}`}>
     <dt className="font-semibold">{label}</dt>
     <dd className="text-soft">{name && name !== title && <span className="block text-ink">{name}</span>}{title}</dd>
   </div>

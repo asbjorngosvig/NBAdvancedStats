@@ -1,6 +1,6 @@
 # TheStatsMerchant
 
-[![CI](https://github.com/asbjorngosvig/NBAdvancedStats/actions/workflows/ci.yml/badge.svg)](https://github.com/asbjorngosvig/NBAdvancedStats/actions/workflows/ci.yml)
+[![CI](https://github.com/asbjorngosvig/TheStatsMerchant/actions/workflows/ci.yml/badge.svg)](https://github.com/asbjorngosvig/TheStatsMerchant/actions/workflows/ci.yml)
 
 A free, non-commercial website for NBA team and player stats, from box scores to advanced
 metrics, updated after games.
@@ -32,6 +32,7 @@ see [Deployment](#deployment).
 - [x] Website: careers of players beside each other in a diagram
 - [x] Website: my team, with its games first
 - [x] Website: a blind test, a game of picking the better of two players without their names
+- [x] Website: press a stat to see what it means, and what the number is worth
 - [x] Website: scores of games being played, up to about ten minutes old
 - [ ] Website: playoffs
 - [ ] Automatic updates after games
@@ -173,6 +174,7 @@ http://localhost:8000/api/docs shows every option and lets you try it out.
 | `/api/search?q=jokic` | Teams and players by name, accents optional, the highest rated first |
 | `/api/teams`, `/api/players` | Everyone with their stats. Can be sorted and filtered, for tables and leaderboards, with `percentiles=true` for the percentile of every stat, `award_eligible_only=true` for players on pace for season awards, and `conference`, `min_age` and `max_age` for this season |
 | `/api/compare/players?ids=1,2` | Two to ten players, or `teams`, side by side |
+| `/api/spread/teams?stat=DRTG` | One stat of all teams, or of the `players` who are ranked, the best first, with the average. `group` for stats of another group |
 | `/api/careers?ids=2544,1629029&columns=PTS_PG,GP` | Every season of up to ten players, the first one first. `began` is when the career began, and without `complete` seasons since then are missing |
 | `/api/teams/{id}`, `/api/players/{id}` | Details and calculated stats, and for players the career until this season and `seasons`, those with stats. A player who did not play in the season has empty `stats` |
 | `/api/players/{id}/stats/{group}` | Another group, such as `shot_zones` or `track_drives`. Also for teams |
@@ -284,6 +286,12 @@ to the API and answer every other unknown address with `index.html`.
 The tables, leaders, comparison, diagrams and the pages of players and teams have a choice of season: this one, the last ten games, or an
 earlier one. The address holds it as `season=2015-16` or `season=last-10`, and links between these pages keep it. Stats that
 don't exist for the choice are left out, and so are the filters for conference and age in earlier seasons. The page of a player offers the seasons in which that player played. On a phone it has the size, age, school and draft after the numbers.
+
+Pressing the name of a stat opens a small box with its full name, what it means and a link to the glossary. On the pages of players and teams, in the comparison
+and in the preview of a game it also has the number, its rank, the average, and everyone in the league as a dot, the best to the right.
+The average of players is that of those who are ranked. A career has no rank or average, and a single game only the explanation. In the
+blind test the numbers come after the choice. In tables a press on a name sorts, so there the box opens when the name is held, or with Shift and Enter, and in the
+tables of all players and teams also when a number is pressed. For the Tab key each group of names is one stop, and the arrows go through them.
 
 The badge next to a player or team comes from their overall rating: S+ from 97, S from 90, A from 70,
 B from 50, C from 40, D from 30 and F below, so that S is rare and S+ very rare. There is no fixed number of

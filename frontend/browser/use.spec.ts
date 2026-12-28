@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright"
 import { readFileSync } from "node:fs"
 import { expect, test } from "./check"
 
@@ -448,5 +449,73 @@ test("the name of the site and its logo fit on narrow phones", async ({ page }) 
     await page.setViewportSize({ width, height: 700 })
     expect((await heading.locator("svg").boundingBox())!.width, String(width)).toBe(width < 640 ? 40 : 52)
     expect(await heading.evaluate((h) => h.scrollWidth - h.clientWidth), String(width)).toBe(0)
+  }
+})
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 375, height: 740 }, hasTouch: true, isMobile: true })
+
+  for (const theme of ["dark", "light"]) test(`pressing a stat explains it, on the screen and readable in ${theme} mode`, async ({ page }) => {
+    const box = page.getByRole("dialog")
+    await page.addInitScript((t) => localStorage.setItem("theme", t), theme)
+    for (const [path, ...names] of [["/players/101", "TS%, True shooting percentage", "PER, Player Efficiency Rating"], ["/teams/1", "OPP PTS, Opponents' points per game"],
+      ["/compare/players?ids=101,203,305,406", "TOV, Turnovers per game"], ["/games/g000", "Rebounds"]]) {
+      await page.goto(path, { waitUntil: "networkidle" }) // parts that come later push the others down
+      for (const name of names) {
+        const button = page.getByRole("button", { name }).last()
+        await button.tap()
+        if (!path.startsWith("/games")) await expect(box).toContainText(/average/i)
+        await expect(box).toBeInViewport({ ratio: 1 })
+        const own = (await box.boundingBox())!, cell = await button.evaluate((b) => { const { top, bottom } = (b as HTMLElement).offsetParent!.getBoundingClientRect(); return { top, bottom } })
+        expect(own.y >= cell.bottom || own.y + own.height <= cell.top, `${name} covers its own number`).toBe(true)
+        expect(await box.evaluate((b) => b.scrollWidth - b.clientWidth)).toBe(0)
+      }
+      const { violations } = await new AxeBuilder({ page }).include("[role=dialog]").analyze()
+      expect(violations.map((v) => `${path} ${v.id}: ${v.nodes[0].any[0]?.message}`)).toEqual([])
+      await page.touchscreen.tap(3, 300)
+      await expect(box).toHaveCount(0)
+    }
+  })
+
+  test("in a table a press sorts, and holding explains", async ({ page }) => {
+    await page.goto("/players", { waitUntil: "networkidle" })
+    const name = page.getByRole("button", { name: "AST", exact: true }), box = page.getByRole("dialog", { name: "Assists per game" })
+    await name.evaluate((e) => e.scrollIntoView({ inline: "center", block: "center" }))
+    const { x, y, width } = (await name.boundingBox())!, touch = await page.context().newCDPSession(page)
+    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: x + width - 8, y: y + 12 }] })
+    await expect(box).toBeInViewport({ ratio: 1 })
+    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+    await page.waitForTimeout(400) // it stays, and nothing is sorted
+    await expect(box).toBeVisible()
+    expect(page.url()).not.toContain("sort=")
+    await page.keyboard.press("Escape")
+    await name.tap()
+    await expect(page).toHaveURL(/sort=AST/)
+    await expect(box).toHaveCount(0)
+    await page.locator('td[data-stat="AST"]').first().tap()
+    await expect(box).toContainText(/1st of \d+/)
+    await page.mouse.wheel(0, 600)
+    await expect(box).toHaveCount(0)
+  })
+})
+
+test("the numbers of a profile can be selected, and pressing them explains the stat", async ({ page }) => {
+  await page.goto("/teams/1", { waitUntil: "networkidle" })
+  const box = page.getByRole("dialog"), selected = () => page.evaluate(() => getSelection()!.toString().trim())
+  const headline = page.locator("dl div", { has: page.getByRole("button", { name: "OPP PTS, Opponents' points per game" }) }).locator("dd").first()
+  const row = page.locator("li:has(> [data-cover]) > span:nth-of-type(2)").first()
+  for (const number of [headline, row]) {
+    await number.scrollIntoViewIfNeeded()
+    const { x, y, width, height } = (await number.boundingBox())!, text = (await number.innerText()).trim()
+    await page.mouse.move(x + width - 1, y + height / 2)
+    await page.mouse.down()
+    await page.mouse.move(x - 2, y + height / 2, { steps: 5 })
+    await page.mouse.up()
+    expect(await selected()).toContain(text.slice(1, -1))
+    await expect(box).toHaveCount(0)
+    await number.click()
+    await expect(box).toBeVisible()
+    await number.click()
+    await expect(box).toHaveCount(0)
   }
 })
