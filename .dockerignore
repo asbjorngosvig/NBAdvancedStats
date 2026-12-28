@@ -1,0 +1,12 @@
+# Only what the images need, so that the database and private files can never end up in one.
+*
+!backend/nbastats/**
+!backend/requirements.txt
+!frontend/**
+!deploy/Caddyfile
+**/__pycache__
+frontend/node_modules
+frontend/dist
+frontend/coverage
+frontend/test-results
+frontend/playwright-report

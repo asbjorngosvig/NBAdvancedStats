@@ -43,6 +43,12 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: python3 ../backend/check.py website
+  containers:
+    runs-on: ubuntu-latest # has Docker
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 backend/check.py containers
   browser:
     runs-on: ubuntu-latest # has Chrome
     timeout-minutes: 15
