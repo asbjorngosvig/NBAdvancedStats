@@ -444,7 +444,8 @@ Only the code comes this way. A version that needs new data shows it after the n
 | `cd deploy && docker compose logs api` | Messages of the API |
 
 The containers keep no list of visits. Only errors are in their logs, without addresses of visitors. The shared Caddy tells `web` who
-a visitor is, and logs what its own settings say.
+a visitor is. It keeps no list of ordinary visits either, but a request that fails there is logged with the visitor's address, in a log that is limited by size and not by time.
+The page about privacy says so, and must change if this does.
 
 ## Testing
 

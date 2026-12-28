@@ -20,10 +20,11 @@ export function PrivacyPage() {
         </Part>
         <Part title="Your answers in Pick a player">
           <p>When you pick a player, we count it, so that everyone can see how many picked each one. We only save the totals, and not who answered or when. That also means that we can't find your answer again and delete it. The totals are kept for good.</p>
-          <p>So that nobody can vote many times, the server remembers your IP address and which pairs were answered from it. This is only kept in memory, for an hour at most, and is never saved.</p>
+          <p>So that nobody can vote many times, the server remembers your IP address and which pairs were answered from it. This is only kept in memory, for an hour at most.</p>
         </Part>
         <Part title="When you visit a page">
-          <p>Your browser asks our server for pages and numbers, and for what you type in the search. As on every website, the server then sees your IP address and which browser you use. The programs that run this site keep no list of visits or searches. In front of them is a web server that several sites share, and everything passes through it.</p>
+          <p>Your browser asks our server for pages and numbers, and for what you type in the search. As on every website, the server then sees your IP address and which browser you use. We keep no list of visits or searches.</p>
+          <p>If something fails, for example because the site doesn't answer, the server writes down the error with your IP address, so that we can find out what went wrong. There is no fixed time for how long that stays. The log has a limited size, and old errors go away as new ones come.</p>
           <p>Your team is not sent. But the browser gets its logo from us, like all other pictures.</p>
         </Part>
         <Part title="Other sites">
