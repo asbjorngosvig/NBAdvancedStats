@@ -1,9 +1,13 @@
 import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
 import { defineConfig } from "vitest/config"
+import { buildSearch } from "./searchBuild"
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), {
+    name: "search-pages", apply: "build",
+    writeBundle({ dir }) { if (dir) buildSearch(dir) },
+  }],
   server: { proxy: { "/api": process.env.API_URL ?? "http://127.0.0.1:8000" } },
   test: {
     include: ["src/**/*.test.{ts,tsx}"], // the browser tests have their own program

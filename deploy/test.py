@@ -9,6 +9,7 @@ import sys
 import tempfile
 import urllib.error
 import urllib.request
+import xml.etree.ElementTree as ET
 from contextlib import closing
 from pathlib import Path
 
@@ -59,10 +60,33 @@ check.failed = []
 
 def website():
     status, headers, page = get("/")
-    check("the front page", status == 200 and "<title>TheStatsMerchant</title>" in page)
+    origin = "https://thestatsmerchant.com"
+    check("the front page", status == 200 and "<title>NBA Stats," in page and 'href="/players"' in page)
     check("pages are asked for again, so a new version shows at once", headers["Cache-Control"] == "no-cache")
     check("browsers don't guess types", headers["X-Content-Type-Options"] == "nosniff")
-    check("the address of a page", get("/players/101?season=2025-26")[::2] == (200, page))
+    for path in ("/players/101?season=2025-26", "/teams/1", "/games/00123", "/privacy"):
+        code, _, html = get(path)
+        check(path, code == 200 and 'src="/assets/' in html and 'rel="canonical"' not in html)
+    code, headers, robots = get("/robots.txt")
+    check("robots", code == 200 and "text/plain" in headers["Content-Type"]
+          and f"Sitemap: {origin}/sitemap.xml" in robots)
+    code, headers, xml = get("/sitemap.xml")
+    check("XML sitemap", code == 200 and "xml" in headers["Content-Type"])
+    urls = [node.text for node in ET.fromstring(xml).findall(".//{http://www.sitemaps.org/schemas/sitemap/0.9}loc")]
+    check("core destinations", len(set(urls)) == len(urls) and {origin + p for p in
+          ("/", "/players", "/teams", "/leaders/players", "/glossary", "/ratings")} <= set(urls))
+    for url in urls:
+        code, headers, html = get(url.removeprefix(origin))
+        check(url, code == 200 and "X-Robots-Tag" not in headers and "?" not in url and "<h1" in html
+              and html.count('rel="canonical"') == 1 and f'rel="canonical" href="{url}"' in html
+              and 'property="og:title"' in html and 'name="description"' in html)
+    check("definitions without JavaScript", "VORP" in get("/glossary")[2])
+    check("ratings without JavaScript", "The higher the better, and 50 is average." in get("/ratings")[2])
+    check("a tracking link", get("/?utm_source=test")[2] == page)
+    code, headers, html = get("/compare/players?ids=1,2")
+    check("custom view", code == 200 and headers.get("X-Robots-Tag") == "noindex" and "canonical" not in html)
+    check("old links keep filters", get("/leaders/?season=2020-21")[1].get("X-Robots-Tag") == "noindex")
+    check("unknown pages", all(get(path)[0] == 404 for path in ("/missing", "/players/abc", "/_pages/players.html")))
     script = page.split('src="/assets/')[1].split('"')[0]
     status, headers, _ = get(f"/assets/{script}")
     check("scripts are kept", status == 200 and "immutable" in headers["Cache-Control"])

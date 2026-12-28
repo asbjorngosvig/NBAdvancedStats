@@ -50,11 +50,58 @@
 		file_server
 	}
 
-	# Every other address is a page, which the website itself finds.
+	@discovery path /robots.txt /sitemap.xml
+	handle @discovery {
+		header Cache-Control "no-cache"
+		file_server
+	}
+
+	# Serve only public routes, never the build's internal filenames.
 	handle {
 		header Cache-Control "no-cache"
-		try_files {path} /index.html
-		file_server
+		map {path} {destination} {
+			/leaders /leaders/players
+			/compare /compare/players
+			/games /schedule
+			/blind-test /pick-a-player
+			/index.html /
+			default ""
+		}
+		map {query} {suffix} {
+			"" ""
+			default ?{query}
+		}
+		@alias expression `{destination} != ""`
+		@slash path_regexp slash ^(/[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)*)/+$
+		@built {
+			path_regexp ^/[a-z-]*(/[a-z-]+)?$
+			file /_pages{path}.html
+		}
+		@dynamic path_regexp ^/(privacy|(players|teams)/[0-9]+|games/[a-zA-Z0-9_-]+)$
+		@custom expression `!{query}.matches("(?i)^((utm_[^=&]*|gclid|fbclid)=[^&]*&?)*$")`
+		route {
+			redir @alias {destination}{suffix} 301
+			redir @slash {re.slash.1}{suffix} 301
+			handle @built {
+				# A shared view may describe a different season or a particular comparison.
+				handle @custom {
+					header X-Robots-Tag noindex
+					rewrite * /index.html
+					file_server
+				}
+				handle {
+					rewrite * {file_match.relative}
+					file_server
+				}
+			}
+			handle @dynamic {
+				rewrite * /index.html
+				file_server
+			}
+			handle {
+				error 404
+			}
+		}
 	}
 
 	handle_errors {

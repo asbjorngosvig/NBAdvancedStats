@@ -32,5 +32,8 @@ it("is still true: whoever saves more or asks other sites must change the page, 
   expect(using(/sessionStorage|indexedDB|document\.cookie|cookieStore|serviceWorker|sendBeacon|geolocation|new WebSocket|EventSource/)).toEqual([])
   expect(using(/\bfetch\(/)).toEqual(["api.ts", "live.ts", "pick.ts"])
   expect(using(/(fetch\(|src=|url\(|@import )["'`{( ]*(https?:)?\/\//)).toEqual([]) // everything comes from our own server
-  expect(using(/https?:\/\/(?!www\.w3\.org)/)).toEqual(["Footer.tsx"]) // only the link to X
+  // Check the exact addresses, including the site's own canonical origin.
+  expect(code.flatMap(([name, text]) =>
+    [...text.matchAll(/https?:\/\/(?!www\.w3\.org)[^"'`\s]+/g)].map(([url]) => `${name}: ${url}`)).sort())
+    .toEqual(["Footer.tsx: https://x.com/ThStatsMerchant", "searchPages.ts: https://thestatsmerchant.com"])
 })
