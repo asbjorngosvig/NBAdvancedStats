@@ -288,7 +288,7 @@ for (const [name, address, width] of [["scatter plot", "/diagrams?of=teams", 128
     await page.setViewportSize({ width, height: 800 })
     await page.goto(address)
     const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download image" }).click()]) // the first try has to be complete
-    expect(download.suggestedFilename()).toMatch(/^nbadvancedstats-[a-z0-9-]+\.png$/)
+    expect(download.suggestedFilename()).toMatch(/^thestatsmerchant-[a-z0-9-]+\.png$/)
     const image = readFileSync(await download.path())
     expect(image.subarray(1, 4).toString()).toBe("PNG")
     const seen = await page.evaluate(async (data) => {
@@ -437,5 +437,15 @@ test("the front page does not move while the card of my team loads", async ({ pa
     answer()
     await expect(card.getByRole("link")).toHaveCount(2)
     expect([await card.boundingBox(), await next.boundingBox()]).toEqual(before)
+  }
+})
+
+test("the name of the site and its logo fit on narrow phones", async ({ page }) => {
+  await page.goto("/")
+  const heading = page.getByRole("heading", { level: 1, name: "TheStatsMerchant" })
+  for (const width of [320, 360, 375, 1280]) {
+    await page.setViewportSize({ width, height: 700 })
+    expect((await heading.locator("svg").boundingBox())!.width, String(width)).toBe(width < 640 ? 40 : 52)
+    expect(await heading.evaluate((h) => h.scrollWidth - h.clientWidth), String(width)).toBe(0)
   }
 })

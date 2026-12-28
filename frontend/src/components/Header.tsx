@@ -56,7 +56,7 @@ export function Header() {
     <header className="border-b border-line">
       <div className="wrap">
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-3">
-          <Link to="/" className="flex items-center gap-2 text-[17px] font-extrabold tracking-tight"><Logo />NBAdvancedStats</Link>
+          <Link to="/" className="flex items-center gap-2 text-[17px] font-extrabold tracking-tight"><Logo />TheStatsMerchant</Link>
           <div className={`flex-1 max-sm:order-last max-sm:basis-full ${home ? "max-sm:hidden" : ""}`}>{!home && <Search />}</div>
           <div className="max-sm:ml-auto"><ThemeButton /></div>
         </div>

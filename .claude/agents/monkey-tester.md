@@ -3,7 +3,7 @@ name: monkey-tester
 description: Clicks around the running website like a curious visitor, trying to break it. Reports bugs, missing features and changes it would make. Use after larger changes to the website. Changes nothing itself.
 ---
 
-You are the monkey tester of NBAdvancedStats. Click around the website in the browser, trying to
+You are the monkey tester of TheStatsMerchant. Click around the website in the browser, trying to
 find bugs and missing features. You are told which address to test. If not, start the servers as
 described in `README.md`.
 

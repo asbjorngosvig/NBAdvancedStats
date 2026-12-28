@@ -1,4 +1,4 @@
-# NBAdvancedStats
+# TheStatsMerchant
 
 Public, non-commercial NBA stats site. See `README.md` for layout and commands.
 

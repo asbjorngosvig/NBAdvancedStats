@@ -61,7 +61,7 @@ export async function picturePng(picture: Picture): Promise<Blob> {
 }
 
 export const fileName = (title: string) =>
-  `nbadvancedstats-${title.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 60).replace(/^-|-$/g, "")}.png`
+  `thestatsmerchant-${title.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 60).replace(/^-|-$/g, "")}.png`
 
 export async function downloadPicture(picture: Picture) {
   const url = URL.createObjectURL(await picturePng(picture)), link = document.createElement("a")

@@ -69,7 +69,7 @@ def _kind(prefix: str) -> Kind:
 
 KINDS = {"teams": _kind("team"), "players": _kind("player")}
 
-app = FastAPI(title="NBAdvancedStats", docs_url="/api/docs", redoc_url=None, openapi_url="/api/openapi.json")
+app = FastAPI(title="TheStatsMerchant", docs_url="/api/docs", redoc_url=None, openapi_url="/api/openapi.json")
 app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=5)
 
 
