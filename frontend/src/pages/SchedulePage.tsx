@@ -3,7 +3,9 @@ import { Navigate, useLocation, useSearchParams } from "react-router"
 import { gameState, isPlaying, won } from "../components/GamesBar"
 import { Failed, isMissing, Loading, MoreGames, Page } from "../components/Page"
 import { GameLink, NameLink } from "../components/Names"
+import { StatName } from "../components/StatName"
 import { TeamMark } from "../components/TeamMark"
+import { Rated } from "../components/Tier"
 import type { Game, Side } from "../lib/api"
 import { addDays, isDay, showDay, visitorDay } from "../lib/dates"
 import { useSchedule } from "../lib/schedule"
@@ -35,6 +37,17 @@ function TopScorer({ side }: { side: Side }) {
   )
 }
 
+/** How worth watching a game is expected to be. Pressing it tells why. */
+function Watchability({ watch }: { watch: NonNullable<Game["watch"]> }) {
+  const about = { name: "Watchability", text: `How good the game is expected to be, from 0 to 100. Half of all possible games are below 50. Strong teams ${watch.strength}, even game ${watch.even}, stars who can play ${watch.stars}` }
+  return (
+    <span className="relative z-1 flex shrink-0 items-baseline gap-1.5 text-[13px] text-soft">
+      <StatName cover label="Watchability" about={about} />
+      <strong className="min-w-6 text-right text-[16px] tabular-nums"><Rated percentile={watch.score}>{watch.score}</Rated></strong>
+    </span>
+  )
+}
+
 function GameLine({ game }: { game: Game }) {
   const { away, home } = game, state = gameState(game), final = game.status === "final"
   const label = [game.label, game.sub_label, game.type !== "Regular Season" && game.type !== game.label && game.type].filter(Boolean).join(" · ")
@@ -52,7 +65,10 @@ function GameLine({ game }: { game: Game }) {
       <Team side={home} bold={final && won(home, away)} home />
       <div className="col-span-full min-w-0 lg:col-span-1">
         {final ? <div className="grid grid-cols-1 gap-x-2 gap-y-0.5 sm:grid-cols-2"><TopScorer side={away} /><TopScorer side={home} /></div>
-          : <p className="truncate text-[13px] text-soft">{[place, game.national_tv && `US TV: ${game.national_tv}`].filter(Boolean).join(" · ")}</p>}
+          : <div className="flex items-baseline justify-between gap-3">
+            <p className="truncate text-[13px] text-soft">{[place, game.national_tv && `US TV: ${game.national_tv}`].filter(Boolean).join(" · ")}</p>
+            {game.watch && game.status === "scheduled" && !isPlaying(game) && <Watchability watch={game.watch} />}
+          </div>}
         {label && <p className="truncate text-[12px] text-soft">{label}</p>}
       </div>
     </article>

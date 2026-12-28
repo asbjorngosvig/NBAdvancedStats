@@ -20,7 +20,23 @@ from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
-from . import awards, calculate, career, chances, db, depth, game, injuries, live, nicknames, periods, rating, starters
+from . import (
+    awards,
+    calculate,
+    career,
+    chances,
+    db,
+    depth,
+    game,
+    injuries,
+    live,
+    nicknames,
+    periods,
+    rating,
+    starters,
+    trophies,
+    watch,
+)
 from .calc import recent
 from .calc.common import BOX
 from .datasets import SCHEDULE, WHOLE_SEASON, build_catalog
@@ -606,6 +622,28 @@ def scheduled_game(g: dict, best: dict[tuple, list[dict]]) -> dict:
             "home": side("HOME"), "away": side("AWAY")}
 
 
+def watchability(database: Database, season: str, today: date) -> dict[str, dict]:
+    """How worth watching the games of the next days are, by game. See watch.py."""
+    con, regular = database.con, Season(database, season, career.SEASON_TYPE)
+    ratings = defaultdict(list)
+    for p in regular.table("calc_player"):
+        if p.get("RATING") is not None:
+            ratings[p["TEAM_ID"]].append((p["PLAYER_ID"], p["RATING"]))
+    out = {p["id"] for team in ratings for p in hurt(regular, team, only_hurt=False)[1] if p["status"] == "Out"}
+    everyone, able, others, result = watch.stars(ratings), watch.stars(ratings, out), None, {}
+    days = (today.isoformat(), (today + timedelta(days=watch.DAYS)).isoformat())
+    strength, home, _ = chances.at(con, season, days[0])
+    for g in con.execute("""SELECT * FROM schedule WHERE SEASON = ? AND STATUS = 'scheduled'
+                            AND GAME_DATE BETWEEN ? AND ?""", (season, *days)):
+        chance = chances.of_home_team(g, (strength, home, chances.tired(con, season, g["GAME_DATE"])))
+        if chance is None or not ratings:
+            continue
+        others = others or watch.usual(strength, home, everyone)
+        result[g["GAME_ID"]] = watch.score(
+            watch.parts(g["HOME_TEAM_ID"], g["AWAY_TEAM_ID"], strength, able, chance), others)
+    return result
+
+
 @app.get("/api/schedule")
 def schedule(database: OpenDatabase,
              season: Annotated[str | None, Query(pattern=r"^\d{4}-\d{2}$", description="Default: the latest")] = None,
@@ -618,7 +656,8 @@ def schedule(database: OpenDatabase,
     """Upcoming and played games. Dates are in US Eastern time, `start` is the exact time in UTC.
 
     `start` is empty when the time is not decided, and a team is empty when it is not known yet.
-    Whether a game is live is only as recent as `updated_at`.
+    Whether a game is live is only as recent as `updated_at`. `watch` is how worth watching a game of the next seven
+    days is expected to be, from 0 to 100.
     """
     known = database.con.execute("""SELECT season, updated_at FROM dataset_status WHERE dataset = ? AND season_type = ?
                                     AND updated_at IS NOT NULL ORDER BY season DESC""",
@@ -632,6 +671,9 @@ def schedule(database: OpenDatabase,
     whole = Season(database, found["season"], WHOLE_SEASON)
     best = whole.cached("best", "player_games", lambda: top_scorers(database.con, found["season"]))
 
+    today = game_day()
+    worth = whole.cached(f"watch {today}", SCHEDULE.table, lambda: watchability(database, found["season"], today))
+
     rows = [g for g in whole.table(SCHEDULE.table)
             if (not start or g["GAME_DATE"] >= start.isoformat()) and (not end or g["GAME_DATE"] <= end.isoformat())
             and (team_id is None or team_id in (g["HOME_TEAM_ID"], g["AWAY_TEAM_ID"]))
@@ -639,7 +681,7 @@ def schedule(database: OpenDatabase,
     # Games without a time come last on their day.
     rows.sort(key=lambda g: (g["GAME_DATE"], g["START_UTC"] or "9", g["GAME_ID"]), reverse=order == "desc")
     return JSONResponse({"season": found["season"], "updated_at": found["updated_at"], "total": len(rows),
-                         "rows": [scheduled_game(g, best) for g in rows[:limit]]})
+                         "rows": [{**scheduled_game(g, best), "watch": worth.get(g["GAME_ID"])} for g in rows[:limit]]})
 
 
 scores = live.Scores()
@@ -874,7 +916,7 @@ def player(season: CurrentSeason, id: Id):
     """A player's details, calculated stats and career. Stats are empty for a player without games.
 
     The career covers the regular seasons until this one. It is empty if earlier seasons are not in the database.
-    `seasons` are those with stats of this player, the latest first.
+    `seasons` are those with stats of this player, the latest first. `trophies` are from the whole career.
     """
     info = next(iter(season.rows("players", "AND PERSON_ID = ?", (id,))), None)
     row = next((r for r in season.table("calc_player") if r["PLAYER_ID"] == id), None)
@@ -898,7 +940,7 @@ def player(season: CurrentSeason, id: Id):
         college=info.get("COLLEGE"), country=info.get("COUNTRY"),
         draft={"year": info.get("DRAFT_YEAR"), "round": info.get("DRAFT_ROUND"), "pick": info.get("DRAFT_NUMBER")},
         qualified=qualifier(season, k)(id), stats=player_stats(season, id) if row else {},
-        career=whole, seasons=seasons)
+        career=whole, seasons=seasons, trophies=trophies.of_player(season.con, id))
 
 
 SEASON_BY_SEASON = ("GP", "MIN_PG", "PTS_PG", "REB_PG", "AST_PG", "FG_PCT", "FG3_PCT", "TS_PCT", "BPM")
@@ -1044,7 +1086,8 @@ def injured(season: CurrentSeason, id: Id):
     return season.answer(updated=updated, rows=rows)
 
 
-def hurt(season: Season, id: int) -> tuple[str | None, list[dict]]:
+def hurt(season: Season, id: int, only_hurt=True) -> tuple[str | None, list[dict]]:
+    """The injury report of a team. Without `only_hurt` also those who rest or are away for other reasons."""
     updated, listed = injuries.of_team(season.con, season.season, id)
     minutes = {p["PLAYER_ID"]: p["MIN"] for p in season.whole.table("calc_player")}
     names = {}
@@ -1052,21 +1095,35 @@ def hurt(season: Season, id: int) -> tuple[str | None, list[dict]]:
         names[same_name(full_name(p))] = {"id": p["PERSON_ID"], "name": full_name(p), "position": p["POSITION"]}
     rows = [{**names.get(same_name(p["PLAYER_NAME"]), {"id": None, "name": p["PLAYER_NAME"], "position": None}),
              "status": p["STATUS"], "injury": p["REASON"] or None}
-            for p in listed if p["KIND"] == "Injury/Illness" and p["STATUS"] in UNAVAILABLE]
+            for p in listed if (p["KIND"] == "Injury/Illness" or not only_hurt) and p["STATUS"] in UNAVAILABLE]
     rows.sort(key=lambda p: (UNAVAILABLE.index(p["status"]), -(minutes.get(p["id"]) or 0), p["name"]))
     return updated, rows
 
 
+def positions_of(season: Season, id: int) -> tuple[dict, dict]:
+    """The official starts of a team's players, and how well each position fits everyone. See depth.py."""
+    guesses = {p["PLAYER_ID"]: p["BPM_POSITION"] for p in season.whole.table("calc_player")}
+    track = {p["PLAYER_ID"]: p for p in season.whole.table("player_track_possessions")}
+    fits = {(i := p["PERSON_ID"]): depth.misfits(depth.size(p, guesses.get(i)), depth.ball(track.get(i)))
+            for p in season.whole.table("players")}
+    return starters.positions(season.con, season.season, id), fits
+
+
+def ids_in(lineup: dict) -> list[int]:
+    return [int(p) for p in lineup["GROUP_ID"].split("-") if p]
+
+
 @app.get("/api/teams/{id}/depth")
 def depth_chart(season: CurrentSeason, id: Id):
-    """The players of a team at each position, the starter first. `starts` and `minutes` are from the last ten games
-    that the player played for the team, and `status` is from the injury report."""
+    """The players of a team at each position, the starter first. Some are at more than one. `starts` and `minutes` are
+    from the last ten games that the player played for the team, and `status` is from the injury report."""
     listed = {p["PERSON_ID"]: p for p in season.whole.rows("players", "AND TEAM_ID = ?", (id,))}
     played = [g for g in season.whole.rows("player_games", "AND TEAM_ID = ? ORDER BY GAME_DATE DESC, GAME_ID DESC",
                                            (id,)) if g["PLAYER_ID"] in listed]
-    guesses = {p["PLAYER_ID"]: p["BPM_POSITION"] for p in season.whole.table("calc_player")}
+    starts, fits = positions_of(season, id)
+    together = [(ids_in(r), r["MIN"]) for r in season.whole.rows("lineups_base", "AND TEAM_ID = ?", (id,)) if r["MIN"]]
     status = {p["id"]: p["status"] for p in hurt(season, id)[1]}
-    places = depth.chart(depth.roles(played, starters.positions(season.con, season.season, id), guesses))
+    places = depth.chart(depth.roles(played, starts, depth.minutes_at(together, starts, fits)))
     return season.answer(rows=[] if not played else [
         {"position": position, "players": [
             {"id": p["id"], "name": full_name(listed[p["id"]]), "games": p["games"], "starts": p["starts"],
@@ -1078,17 +1135,14 @@ def depth_chart(season: CurrentSeason, id: Id):
 def lineups(season: CurrentSeason, id: Id, min_minutes: Annotated[int, Query(ge=0, le=5000)] = 0,
             limit: Annotated[int, Query(ge=1, le=500)] = 50):
     """Five-man lineups, most used first. MIN is the season total, and PLAYERS go from guard to center."""
-    at = defaultdict(list)
-    for (_, player), position in starters.positions(season.con, season.season, id).items():
-        at[player].append(position)
-    guesses = {p["PLAYER_ID"]: p["BPM_POSITION"] for p in season.whole.table("calc_player")}
+    _, fits = positions_of(season, id)
 
     def five(r):
-        ids, names = [int(p) for p in r["GROUP_ID"].split("-") if p], r["GROUP_NAME"].split(" - ")
+        ids, names = ids_in(r), r["GROUP_NAME"].split(" - ")
         if len(ids) != len(names):
-            ids = [None] * len(names)  # not known who is who
-        players = [{"id": i, "name": n} for i, n in zip(ids, names, strict=True)]
-        return sorted(players, key=lambda p: depth.place(at[p["id"]], guesses.get(p["id"])))
+            return [{"id": None, "name": n} for n in names]  # not known who is who
+        name = dict(zip(ids, names, strict=True))
+        return [{"id": i, "name": name[i]} for i in (depth.line_up(ids, fits) if len(ids) == 5 else ids)]
 
     advanced = {r["GROUP_ID"]: r for r in season.rows("lineups_advanced", "AND TEAM_ID = ?", (id,))}
     rows = [{**r, **{c: v for c, v in advanced.get(r["GROUP_ID"], {}).items() if c not in r},

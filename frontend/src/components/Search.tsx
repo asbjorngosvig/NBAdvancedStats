@@ -7,9 +7,10 @@ import { TeamMark } from "./TeamMark"
 type Found = { id: number; name: string; team: string | null; position?: string | null; nickname?: boolean }
 type Answer = { players: Found[]; teams: Found[] }
 
-/** Goes to the page of what is found, or with `onPick` hands it over instead. `kind` limits it to players or teams. */
-export function Search({ big = false, kind, label = "Search for a player or team", onPick, exclude = [] }: {
-  big?: boolean; kind?: Kind; label?: string; onPick?: (id: number) => void; exclude?: number[]
+/** Goes to the page of what is found, or with `onPick` hands it over instead. `kind` limits it to players or teams.
+ *  `chosen` is the name that is replaced by the one who is picked, and stands in the box until someone types. */
+export function Search({ big = false, kind, label = "Search for a player or team", onPick, exclude = [], chosen: current }: {
+  big?: boolean; kind?: Kind; label?: string; onPick?: (id: number) => void; exclude?: number[]; chosen?: string
 }) {
   const list = useId()
   const [text, setText] = useState("")
@@ -49,6 +50,7 @@ export function Search({ big = false, kind, label = "Search for a player or team
     if (!found) return
     setText("")
     setQuery("")
+    if (current) setOpen(false) // so that the new name can be seen
     if (onPick) return onPick(found.id) // and the next one can be typed at once
     navigate(found.to)
     input.current?.blur()
@@ -67,16 +69,17 @@ export function Search({ big = false, kind, label = "Search for a player or team
   return (
     <div className="relative w-full min-w-0 text-left" onFocus={() => setOpen(true)}
       onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}>
-      <input ref={input} type="search" role="combobox" aria-label={label} aria-expanded={shown}
+      <input ref={input} type="search" role="combobox" aria-label={current ? `${label}: ${current}` : label} aria-expanded={shown}
         aria-controls={list} aria-activedescendant={shown && results[active] ? `${list}-${active}` : undefined}
-        placeholder={onPick ? label : "Search player or team"} value={text} onChange={(e) => { hurried.current = false; setText(e.target.value) }}
-        className={`control w-full placeholder:text-soft ${big ? "h-13! border-line! px-5! text-[17px]" : "h-9!"}`}
+        placeholder={current ? (open ? "Type a name" : current) : onPick ? label : "Search player or team"} onClick={() => setOpen(true)} value={text} onChange={(e) => { hurried.current = false; setOpen(true); setText(e.target.value) }}
+        className={`control w-full text-ellipsis ${current && !open ? "pr-8! font-bold! placeholder:text-ink placeholder:opacity-100" : "placeholder:text-soft"} ${big ? "h-13! border-line! px-5! text-[17px]" : "h-9!"}`}
         onKeyDown={(e) => {
           if (e.key === "Enter") enter()
           if (e.key === "Escape") { hurried.current = false; setText(""); input.current?.blur() }
           const step = { ArrowDown: 1, ArrowUp: -1 }[e.key]
           if (step && results.length) { e.preventDefault(); setActive((active + step + results.length) % results.length) }
         }} />
+      {current && !open && <svg viewBox="0 0 12 12" aria-hidden className="pointer-events-none absolute top-1/2 right-3 size-3 -translate-y-1/2" fill="none" stroke="currentColor" strokeWidth="2"><path d="m2 4 4 4 4-4" /></svg>}
       {shown && (
         <ul id={list} role="listbox" className="panel absolute inset-x-0 z-40 mt-1 overflow-hidden py-1 shadow-xl">
           {results.map((r, i) => (

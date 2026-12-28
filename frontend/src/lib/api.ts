@@ -22,6 +22,8 @@ export type Game = {
   score_at?: string
   label: string | null; sub_label: string | null; series: string | null; if_necessary: boolean
   arena: string | null; city: string | null; neutral: boolean; national_tv: string | null; home: Side; away: Side
+  /** How worth watching it is expected to be, and what that is made of. Only the next seven days. */
+  watch?: { score: number; strength: number; even: number; stars: number } | null
 }
 /** A team in one game, with `record` its games at home or away until then. */
 export type GameSide = Side & {
@@ -39,12 +41,15 @@ export type Careers = {
   season: string; unfinished: string | null
   players: { id: number; name: string; began: string | null; complete: boolean; rows: SeasonRow[] }[]
 }
+/** An honor with the seasons it was won in, the latest first. */
+export type Trophy = { name: string; seasons: string[] }
 export type Player = {
   id: number; name: string; team_id: number | null; team: string | null; teams_this_season: string[]
   position: string | null; age: number | null; number: string | null; height: string | null; weight: string | null
   college: string | null; country: string | null; qualified: boolean; season: string; stats: Stats
   draft: { year: number | null; round: number | null; pick: number | null }
   last_10?: boolean; seasons?: string[] // those with stats of this player, the latest first
+  trophies?: Trophy[] // from the whole career, the most important first
   career?: Career | null // missing when earlier seasons are not in the database
 }
 export type Standing = {

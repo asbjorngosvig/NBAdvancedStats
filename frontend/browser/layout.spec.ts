@@ -32,6 +32,25 @@ test("only the best numbers in light mode may have less contrast, and not less t
   expect(await unreadable(page)).toHaveLength(1)
 })
 
+for (const path of ["/players", "/teams/1", "/players/101", "/games/g000", "/games/0590", "/standings", "/standings?view=expected"]) {
+  test(`small coloured numbers are heavy enough in light mode on ${path}`, async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("theme", "light"))
+    await ready(page, path)
+    const numbers = await page.locator("main").evaluate((main) => {
+      const style = getComputedStyle(document.documentElement), probe = document.body.appendChild(document.createElement("i"))
+      const colors = ["top", "s", "a", "f"].map((t) => `--text-${t}`).concat("--good", "--bad").map((name) => {
+        probe.style.color = style.getPropertyValue(name)
+        return getComputedStyle(probe).color
+      })
+      probe.remove()
+      return [...main.querySelectorAll("*")].filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()) && colors.includes(getComputedStyle(e).color))
+        .map((e) => ({ text: e.textContent, weight: Number(getComputedStyle(e).fontWeight) }))
+    })
+    expect(numbers.length).toBeGreaterThan(0)
+    expect(numbers.filter((n) => n.weight < 700)).toEqual([])
+  })
+}
+
 for (const path of PAGES) {
   test(`${path} fits every screen and is accessible`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "dark" })

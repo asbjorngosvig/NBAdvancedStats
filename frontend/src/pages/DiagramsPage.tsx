@@ -1,5 +1,5 @@
 import { Children, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
-import { bars, careers, course, radar, scatter, type Picture } from "../components/Diagrams"
+import { bars, careers, course, duel, radar, scatter, type Picture } from "../components/Diagrams"
 import { DiagramView } from "../components/DiagramView"
 import { Choices } from "../components/Choices"
 import { NameLink } from "../components/Names"
@@ -13,14 +13,14 @@ import { TeamMark } from "../components/TeamMark"
 import { useAddress } from "../lib/address"
 import { useApiAll, useApiEach, type Careers, type Kind, type Row, type Table } from "../lib/api"
 import { localDay, showDay } from "../lib/dates"
-import { careerLine, CAREERS, choices, COUNTS, examples, inside, isRanked, LEAST_STATS, LOG_STATS, mean, MOST, MOST_STATS, nameOf, ordered, parseIds, percentileOf, rolling, show, single as plain, START,
+import { aheadIn, careerLine, CAREERS, choices, COUNTS, DUELS, examples, inside, isRanked, LEAST_STATS, LOG_STATS, mean, MOST, MOST_STATS, nameOf, ordered, parseIds, percentileOf, rolling, show, single as plain, START,
   typesOf, valueOf, WINDOWS, type DiagramType } from "../lib/diagram"
 import { format, unit } from "../lib/format"
 import { downloadPicture } from "../lib/picture"
 import { share } from "../lib/share"
 import { useNarrow } from "../lib/narrow"
 import { usePeriod } from "../lib/period"
-import { groupsNeeded, MODES, MODES_FOR, REAL_FG3, statName, type Column, type Mode } from "../lib/stats"
+import { columnOf, groupsNeeded, MODES, MODES_FOR, REAL_FG3, statName, type Column, type Mode } from "../lib/stats"
 import { teamName } from "../lib/teams"
 import { RATING, RATINGS } from "../lib/tiers"
 import { shortNames } from "./ComparePage"
@@ -82,21 +82,35 @@ export default function DiagramsPage() {
   const types = typesOf(kind), type = types.find(([id]) => id === params.get("type"))?.[0] ?? "scatter"
   const period = usePeriod()
   usePageTitle(type === "career" ? "Diagrams" : period.title("Diagrams")) // careers have all seasons
+  // On phones the tabs are wider than the screen, so bring the chosen one into view.
+  const tabs = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    let gone = false
+    const reveal = () => {
+      const place = tabs.current?.parentElement, here = tabs.current?.querySelector<HTMLElement>("[aria-selected=true]")
+      if (gone || !place || !here) return
+      const box = place.getBoundingClientRect(), tab = here.getBoundingClientRect()
+      if (tab.left < box.left || tab.right > box.right) place.scrollLeft += tab.left - box.left - (box.width - tab.width) / 2
+    }
+    reveal()
+    void (document.fonts as FontFaceSet | undefined)?.ready.then(reveal) // the names get wider when the font arrives
+    return () => { gone = true }
+  }, [type, kind])
   // The stats of players and teams are not the same, so only the type and the season stay.
-  const other = (to: Kind) => set({ ...Object.fromEntries(["ids", "x", "y", "stat", "stats", "mode", "order", "all"].map((k) => [k, null])), of: to === "players" ? null : to, ...(type === "career" && { type: null }) }, true)
+  const other = (to: Kind) => set({ ...Object.fromEntries(["ids", "x", "y", "stat", "stats", "mode", "order", "all", "group"].map((k) => [k, null])), of: to === "players" ? null : to, ...(!typesOf(to).some(([id]) => id === type) && { type: null }) }, true)
   return (
     <>
       <PageHead title="Diagrams"
         feature={<Choices<Kind> label="Diagram of" options={[["players", "Players"], ["teams", "Teams"]]} value={kind} onChange={other} />}
-        tabs={<div role="tablist" aria-label="Type of diagram" className="flex gap-6 max-sm:gap-3.5">
+        tabs={<div ref={tabs} role="tablist" aria-label="Type of diagram" className="flex gap-6 max-sm:gap-3.5">
           {types.map(([id, name]) => <button key={id} role="tab" aria-selected={id === type} className="tab" onClick={() => set({ type: id === "scatter" ? null : id, ...(id === "career" && { season: null }) }, id !== type)}>{name}</button>)}
         </div>} />
-      {type === "career" ? <CareerMaker params={params} set={set} /> : <Maker key={kind} kind={kind} type={type} params={params} set={set} />}
+      {type === "career" ? <CareerMaker params={params} set={set} /> : type === "duel" ? <DuelMaker params={params} set={set} /> : <Maker key={kind} kind={kind} type={type} params={params} set={set} />}
     </>
   )
 }
 
-function Maker({ kind, type, params, set }: { kind: Kind; type: Exclude<DiagramType, "career">; params: URLSearchParams; set: ReturnType<typeof useAddress>[1] }) {
+function Maker({ kind, type, params, set }: { kind: Kind; type: Exclude<DiagramType, "career" | "duel">; params: URLSearchParams; set: ReturnType<typeof useAddress>[1] }) {
   const period = usePeriod(), teams = kind === "teams", one = teams ? "team" : "player", start = START[kind]
   const groups = useMemo(() => choices(kind, (c) => period.has(kind, c)), [kind, period.complete, period.last10])
   const every = useMemo(() => choices(kind, () => true).flatMap((g) => g.columns), [kind])
@@ -319,6 +333,58 @@ function CareerMaker({ params, set }: { params: URLSearchParams; set: ReturnType
   )
 }
 
+/** Two players against each other. Each has a box with the name, where another one can be found. */
+function DuelMaker({ params, set }: { params: URLSearchParams; set: ReturnType<typeof useAddress>[1] }) {
+  const period = usePeriod(), group = DUELS.find((g) => g.id === params.get("group")) ?? DUELS[0], mode: Mode = "game"
+  const columns = useMemo(() => group.stats.map((s) => columnOf("players", s)), [group])
+  const best = period.has("players", columnOf("players", RATING)) ? RATING : "VORP"
+  const { data, error, loading, retry } = useApiAll<Table>([period.path(`/players?group=calculated&columns=${[...new Set([...columns.map((c) => statName(c, mode)), best])].join(",")}&percentiles=true`)])
+  const rows = data?.[0].rows ?? [], wanted = parseIds(params.get("ids"), MOST.duel), ids = wanted ?? examples(rows, best, 2)
+  const sides = [0, 1].map((i) => rows.find((r) => r.id === ids[i])), lost = !!data && !loading && ids.some((id, i) => id && !sides[i])
+  const pick = (i: number, id: number) => set({ ids: (i ? [ids[0], id] : [id, ids[1]]).filter(Boolean).join(",") }, true)
+  const made = useMemo((): Made | string | null => {
+    if (loading || !data) return null
+    const [a, b] = sides
+    if (!a || !b) return a || b ? `Choose another player to compare with ${(a ?? b)!.name}.` : "Choose two players to start."
+    const pair: [Row, Row] = [a, b], numbers = columns.map((c) => ({ column: c, values: pair.map((r) => valueOf(r, c, mode)), percentiles: pair.map((r) => percentileOf("players", rows, r, c, mode)), ahead: aheadIn("players", pair, c, mode) }))
+    if (numbers.every((n) => n.values.every((v) => v === null))) return "There are not enough numbers for this diagram yet."
+    // Without enough minutes nothing is ranked, and without enough shots only the percentages of those are not.
+    const notes = pair.flatMap((r, i) => {
+      const has = columns.filter((c) => valueOf(r, c, mode) !== null), few = has.filter((c) => !isRanked("players", r, c, mode)), alone = few.some((c) => isRanked("players", pair[1 - i], c, mode))
+      return !few.length ? [] : few.length === has.length ? [`${r.name} has too few minutes to be ranked${alone ? ", so nobody is ahead" : ""}.`]
+        : [`${r.name} has too few shots to be ranked in ${list(few.map((c) => c.label))}${alone ? ", so nobody is ahead there" : ""}.`]
+    })
+    const short = shortNames(pair.map((r) => r.name))
+    return {
+      title: `${a.name} vs. ${b.name}`, named: true, notes, draw: duel({ sides: pair, rows: numbers, mode }),
+      subtitle: data[0].season + (period.last10 ? ", last 10 games" : "") + (columns.some((c) => c.scaled) ? " · Per game" : ""),
+      table: { head: [["Stat", ""], ...short.flatMap((n): [string, string][] => [[n, `The number of ${n}`], ["Pct", `The percentile of ${n}, where 100 is best`]])],
+        rows: numbers.map((n) => ({ key: n.column.stat, cells: [nameOf(n.column, mode), ...n.values.flatMap((v, i) => [show(v, n.column, mode), format(n.percentiles[i], "whole")])] })) },
+    }
+  }, [data, loading, ids.join(), group, period.last10])
+  const [last, setLast] = useState<Made | string | null>(null)
+  useEffect(() => { if (made) setLast(made) }, [made])
+  const shown = made ?? last
+  return (
+    <>
+      <section aria-label="Choices" className="panel mb-4 grid grid-cols-[minmax(0,1fr)] gap-3 p-4">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5">
+          {["First player", "Second player"].map((label, i) => (
+            <div key={label} className="w-60 max-sm:w-full"><Search kind="players" label={label} chosen={sides[i]?.name} exclude={sides.flatMap((s) => s?.id ?? [])} onPick={(id) => pick(i, id)} /></div>
+          ))}
+          <select className="control max-sm:flex-1" aria-label="Stats" value={group.id} onChange={(e) => set({ group: e.target.value === DUELS[0].id ? null : e.target.value })}>
+            {DUELS.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+          </select>
+          <PeriodChoice set={set} />
+        </div>
+        {lost && <p role="status" className="text-[13px] text-soft">Someone in this address has no stats for this season, and is left out.</p>}
+      </section>
+      {error ? <Failed error={error} retry={retry} missing={period.missing("There are no stats for this part of the season yet.")} /> : !shown ? <Loading />
+        : typeof shown === "string" ? <p className="py-16 text-center text-soft">{shown}</p> : <Result made={shown} busy={!made} kind="players" marked={[]} />}
+    </>
+  )
+}
+
 function Result({ made, busy, kind, marked, onMark }: { made: Made; busy: boolean; kind: Kind; marked: number[]; onMark?: (id: number) => void }) {
   const [shared, setShared] = useState<"" | "copied" | "failed">("")
   useEffect(() => {
@@ -348,7 +414,7 @@ function Result({ made, busy, kind, marked, onMark }: { made: Made; busy: boolea
   return (
     <section aria-label={made.title} aria-busy={busy} className={`panel p-4 sm:p-6 ${busy ? "opacity-60" : ""}`}>
       <div className="mx-auto mb-4 flex max-w-[960px] flex-wrap items-start justify-between gap-x-6 gap-y-3">
-        <div className="min-w-0 flex-1 basis-[260px]"><h2 className="text-[20px]! leading-tight">{made.title}</h2>{made.subtitle && <p className="mt-1 text-soft">{made.subtitle}</p>}</div>
+        <div className="min-w-0 flex-1 basis-[260px]"><h2 className={made.named ? "sr-only" : "text-[20px]! leading-tight"}>{made.title}</h2>{made.subtitle && <p className="mt-1 text-soft">{made.subtitle}</p>}</div>
         {!phone && buttons}
       </div>
       {!phone && problems}

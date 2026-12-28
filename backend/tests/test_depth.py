@@ -126,39 +126,99 @@ def test_stops_when_nobody_answers(con):
     assert fill(con, source) == 6 and source.asked == [6, 5, 4]
 
 
+GUARD, CENTER = depth.misfits(1, 0.1), depth.misfits(5, 0.1)
+
+
+@pytest.mark.parametrize(("player", "guess", "expected"), [
+    ({"POSITION": "G", "HEIGHT": "6-1", "WEIGHT": "180"}, 1, 0.45 * 1.6 + 0.25 + 0.1 + 0.2),
+    ({"POSITION": "C", "HEIGHT": "7-1", "WEIGHT": "248"}, 5, 5),  # 1 + 12 / 3 and 1 + 68 / 17
+    ({"POSITION": "F", "HEIGHT": "6-7", "WEIGHT": None}, 2, 0.45 * 3.4 + 0.35 * 3 + 0.2 * 2),  # the height instead
+    ({"POSITION": "F", "HEIGHT": "", "WEIGHT": ""}, None, 3.4), ({"POSITION": None, "HEIGHT": None}, None, 3),
+    ({}, 4, 4)])
+def test_the_size_of_a_player(player, guess, expected):
+    assert depth.size(player, guess) == pytest.approx(expected)
+
+
+def test_who_has_the_ball():
+    assert depth.ball({"MIN": 30, "GP": 10, "TIME_OF_POSS": 6}) == 0.2
+    assert depth.ball({"MIN": 30, "GP": 10, "TIME_OF_POSS": 12}) == 0.25  # no more than that
+    for unknown in (None, {"MIN": 0, "GP": 3, "TIME_OF_POSS": 0}, {"MIN": 5, "GP": 9, "TIME_OF_POSS": 1},
+                    {"MIN": 30, "GP": 9, "TIME_OF_POSS": None}):
+        assert depth.ball(unknown) == 0.1
+
+
+def test_the_big_player_with_the_ball_is_the_point_guard():
+    fits = {n: depth.misfits(n, 0.1) for n in range(1, 6)}
+    assert depth.line_up([4, 2, 5, 1, 3], fits) == [1, 2, 3, 4, 5]
+    # 3 has the ball 20% of the time, worth 35 * (0.2 - 0.1) = 3.5. 1 and 2 move up, which costs 1 each, and 3 pays 4.
+    assert depth.line_up([4, 2, 5, 1, 3], {**fits, 3: depth.misfits(3, 0.2)}) == [1, 2, 3, 4, 5]
+    assert depth.line_up([4, 2, 5, 1, 3], {**fits, 3: depth.misfits(3, 0.3)}) == [3, 1, 2, 4, 5]  # 7 is more than 6
+    assert depth.line_up([4, 2, 9, 1, 5], fits) == [1, 2, 9, 4, 5]  # nothing is known about 9
+
+
+def test_minutes_come_from_lineups_starts_and_size():
+    fits = {n: depth.misfits(n, 0.1) for n in range(1, 6)} | {6: CENTER}
+    at = depth.minutes_at([([1, 2, 3, 4, 5], 20), ([1, 2, 3, 5, 6], 10), ([1, 2, 3], 99)],
+                          {("g", 5): 5, ("h", 5): 5}, fits)
+    assert at[1] == [60, 0, 0, 0, 0]  # 20 + 10, and 30 for the size
+    assert at[5][3] + at[6][3] == 10 and at[5][4] + at[6][4] == 140  # two centers: one is a forward for 10 minutes
+    assert sum(at[5]) == 20 + 10 + 30 + 2 * 25 and sum(at[6]) == 10 + 30
+
+
 def test_roles_use_the_last_ten_games_of_each_player():
     games = [{"GAME_ID": n, "PLAYER_ID": 7, "MIN": 30 if n < 10 else 0} for n in range(12)]
     games += [{"GAME_ID": 50, "PLAYER_ID": 8, "MIN": None}]
-    seven, eight = depth.roles(games, {(0, 7): 5, (1, 7): 5, (11, 7): 1}, {7: 2.0})
-    # Two starts at center and a guess of 2 that counts as two starts: (5 + 5 + 2 * 2) / 4
-    assert seven == {"id": 7, "games": 10, "starts": 2, "known": 2, "minutes": 30, "place": 3.5}
-    assert eight == {"id": 8, "games": 1, "starts": 0, "known": 0, "minutes": 0, "place": 3}  # nothing is known
+    seven, eight = depth.roles(games, {(0, 7): 5, (1, 7): 5, (11, 7): 1}, {7: [0, 0, 0, 25, 75]})
+    assert seven == {"id": 7, "games": 10, "starts": 2, "known": 2, "minutes": 30, "shares": [0, 0, 0, 0.25, 0.75]}
+    assert eight == {"id": 8, "games": 1, "starts": 0, "known": 0, "minutes": 0, "shares": [0, 0, 1, 0, 0]}  # not known
 
 
-def player(id_, minutes, place, starts=0, games=10):
-    return {"id": id_, "minutes": minutes, "place": place, "starts": starts, "known": games}
+def player(id_, minutes, *at, starts=0, games=10):
+    """`at` is the positions from 1 to 5 with equal time at each."""
+    return {"id": id_, "minutes": minutes, "shares": [(n in at) / len(at) for n in range(1, 6)], "starts": starts,
+            "known": games, "games": games}
 
 
 def ids(players):
     return [[p["id"] for p in place] for place in depth.chart(sorted(players, key=lambda p: -p["minutes"]))]
 
 
-def test_starters_come_first_at_the_position_that_fits_all_five():
-    starting = [player(1, 35, 1.6, 10), player(2, 34, 1.5, 10), player(3, 30, 3, 10), player(4, 28, 4, 10),
-                player(5, 20, 5, 5)]
-    bench = [player(6, 32, 1.4, 4), player(7, 15, 4.9), player(8, 10, 2.0), player(9, 9, 1.4)]
-    # 2 is the smallest guard, so 1 plays beside them. 6 plays more than 5, but starts less than half of the games.
-    assert ids(starting + bench) == [[2, 6, 9], [1, 8], [3], [4], [5, 7]]
+def five(*but):
+    return [player(n, 25, n, starts=10) for n in range(1, 6) if n not in but]
 
 
-def test_games_with_unknown_starters_do_not_count_against_a_starter():
-    regular, spare = {**player(1, 20, 1, 3), "known": 4}, player(6, 30, 1.5, 4)  # three of four, and four of ten
-    assert ids([regular, spare, *[player(n, 25, n, 10) for n in range(2, 6)]])[0] == [1, 6]
+def test_a_player_can_be_listed_at_two_positions():
+    sexton = player(6, 20, 1, 2)
+    assert ids([*five(), sexton, player(7, 15, 2), player(8, 5, 1)]) == [[1, 6, 8], [2, 7, 6], [3], [4], [5]]
 
 
-def test_fills_up_with_others_when_few_have_started():
-    assert ids([player(1, 10, 1, 10), *[player(n, 30 - n, n) for n in range(2, 6)]]) == [[1], [2], [3], [4], [5]]
-    assert ids([player(1, 10, 1.2, 10), player(2, 30, 4.8)]) == [[1], [], [], [], [2]]
+def test_no_guard_starts_at_center_when_the_center_is_gone():
+    third_guard = player(6, 30, 1, 2, starts=10)
+    assert ids([*five(5), third_guard, player(7, 12, 5)])[4] == [7]
+
+
+def test_a_starter_moves_to_make_room_for_another():
+    star = player(6, 36, 3, 4, starts=10)
+    assert [p[0] for p in ids([*five(3), star])] == [1, 2, 6, 4, 5]
+    assert [p[0] for p in ids([*five(4), star])] == [1, 2, 3, 6, 5]
+
+
+def test_starters_go_before_others_with_more_minutes():
+    assert ids([*five(), player(6, 32, 1, starts=4)])[0] == [1, 6]  # starts less than half of the games
+    unknown = {**player(1, 25, 1, starts=3), "known": 4}  # three of four, the starters of the others are not known
+    assert ids([*five(1), unknown, player(6, 30, 1, starts=4)])[0] == [1, 6]
+    hurt = player(6, 34, 1, starts=4, games=4)  # since the first weeks, and keeps the place
+    assert ids([*five(1), player(1, 26, 1, starts=10), hurt])[0] == [6, 1]
+
+
+def test_the_one_who_plays_the_position_goes_before_one_who_seldom_does():
+    seldom = {**player(6, 30, 1, starts=10), "shares": [0.8, 0.2, 0, 0, 0]}
+    assert [p[0] for p in ids([*five(2), seldom, player(7, 26, 2, starts=10)])] == [6, 7, 3, 4, 5]
+    assert [p[0] for p in ids([*five(2), seldom, player(7, 19, 2, starts=10)])] == [1, 6, 3, 4, 5]
+
+
+def test_a_team_without_five_players_has_no_starters_but_everyone_is_listed():
+    assert ids([player(1, 10, 1, starts=10), player(2, 30, 5)]) == [[1], [], [], [], [2]]
     assert ids([]) == [[], [], [], [], []]
 
 
@@ -166,9 +226,11 @@ def test_api(con, tmp_path, monkeypatch):
     def save(table, season_type, *rows):
         db.save_slice(con, table, list(rows[0]), [list(r.values()) for r in rows], S, season_type, {})
     everyone = [*range(101, 107), 108]
+    listed = {101: ("G", "6-1"), 102: ("G-F", "6-4"), 103: ("F-G", "6-7"), 104: ("F", "6-10"), 105: ("C", "7-1"),
+              106: ("F-C", "7-1")}
     save("players", "Regular Season", *[
-        {"PERSON_ID": i, "PLAYER_FIRST_NAME": "P", "PLAYER_LAST_NAME": str(i), "TEAM_ID": 1, "POSITION": "G",
-         "TEAM_ABBREVIATION": "T1"} for i in everyone if i != 108])
+        {"PERSON_ID": i, "PLAYER_FIRST_NAME": "P", "PLAYER_LAST_NAME": str(i), "TEAM_ID": 1, "POSITION": position,
+         "HEIGHT": height, "WEIGHT": None, "TEAM_ABBREVIATION": "T1"} for i, (position, height) in listed.items()])
     save("player_games", "Regular Season", *[
         {"GAME_ID": g, "GAME_DATE": "2026-12-20", "PLAYER_ID": i, "TEAM_ID": 1, "MIN": 130 - i} for g in "ab"
         for i in everyone], {"GAME_ID": "x", "GAME_DATE": "2026-11-01", "PLAYER_ID": 106, "TEAM_ID": 5, "MIN": 48})
@@ -190,10 +252,14 @@ def test_api(con, tmp_path, monkeypatch):
         {"id": 102, "name": "P 102", "games": 2, "starts": 2, "minutes": 28.0, "status": "Out"}]
     assert rows[4]["players"][1]["minutes"] == 24.0  # without the game for another team
     assert client.get("/api/teams/2/depth").json()["rows"] == []
-    # 105 starts at center, but looks like a guard in the box score. 106 never starts, and looks like a forward.
-    with con:
-        con.execute("UPDATE calc_player SET BPM_POSITION = CASE PLAYER_ID WHEN 105 THEN 2.5 ELSE 3.5 END")
-        db.new_data_version(con)
+    # 106 is a center alone, but the forward beside 105, who is bigger. The minutes there put them at both positions.
     save("lineups_base", "Regular Season",
-         {"TEAM_ID": 1, "GROUP_ID": "-105-101-106-", "GROUP_NAME": "E - A - F", "MIN": 9})
-    assert [p["name"] for p in client.get("/api/teams/1/lineups").json()["rows"][0]["PLAYERS"]] == ["A", "F", "E"]
+         {"TEAM_ID": 1, "GROUP_ID": "-105-101-106-103-102-", "GROUP_NAME": "E - A - F - C - B", "MIN": 40},
+         {"TEAM_ID": 1, "GROUP_ID": "-105-101-", "GROUP_NAME": "E - A - F", "MIN": 9})
+    with con:
+        db.new_data_version(con)
+    first, broken = client.get("/api/teams/1/lineups").json()["rows"]
+    assert [p["name"] for p in first["PLAYERS"]] == ["A", "B", "C", "F", "E"]
+    assert broken["PLAYERS"] == [{"id": None, "name": n} for n in "EAF"]
+    rows = client.get("/api/teams/1/depth").json()["rows"]
+    assert [[p["id"] for p in r["players"]] for r in rows] == [[101], [102], [103], [104, 106], [105, 106]]
