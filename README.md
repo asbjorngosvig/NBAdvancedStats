@@ -154,7 +154,7 @@ about an hour with `--everyone`, which also gets those who only played in earlie
 ```
 
 It continues where it stopped. After that the download job asks again for 40 players every time, so new honors appear within
-about a month.
+about six weeks.
 
 A database from before the stats of earlier seasons were kept only has careers. Run the command again, or let the
 download job do it: it gets every season again once.
