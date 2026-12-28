@@ -375,7 +375,7 @@ In front is a Caddy that all websites on the server share. It gets the HTTPS cer
 The first time, on a server with Docker, that Caddy, and the domain pointing at it:
 
 ```sh
-git clone https://github.com/asbjorngosvig/NBAdvancedStats.git ~/thestatsmerchant
+git clone https://github.com/asbjorngosvig/TheStatsMerchant.git ~/thestatsmerchant
 cd ~/thestatsmerchant/deploy
 docker compose build
 docker compose run --rm job                              # the current season
