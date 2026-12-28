@@ -18,7 +18,10 @@ Every task, however small:
 5. On `CHANGES REQUESTED`, fix the blockers, commit, and have QA review again.
 6. On `APPROVED` (or without QA for a small change) and with CI green for that commit,
    merge into `main` with `git merge --no-ff`, push `main`, and check that CI is green there too. New commits
-   after an approval need a new review.
+   after an approval need a new review, except small fixes of points that QA itself raised, with a test.
+
+To save time: QA starts while CI runs, not after it. Finished branches that are ready at about the same time are merged
+into one branch, which is checked and merged as one. Nobody waits for CI on `main` before starting on something else.
 
 ## Tests
 

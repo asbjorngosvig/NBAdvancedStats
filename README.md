@@ -431,7 +431,7 @@ types, tests, coverage and build for the website; the browser tests; and the con
 ```
 
 `check.py backend`, `check.py website`, `check.py browser` and `check.py containers` run one part. All of it runs on
-GitHub for every branch. `check.py quick` runs before every push: the style of all code, and the types, tests and build of the website. Tests use fake data and cannot reach the network.
+GitHub for every branch. `check.py quick` runs before every push: the style of all code, and the types and build of the website. The tests run on GitHub before a merge. Files that already passed are not checked again. On GitHub four computers share the browser tests (`BROWSER_PART=1/4`). Tests use fake data and cannot reach the network.
 
 The browser tests open the finished website in the Chrome that is installed, with a made-up league
 (`backend/tests/demo.py`). They check that every page fits screens from phone to desktop, is

@@ -52,6 +52,10 @@ jobs:
   browser:
     runs-on: ubuntu-latest # has Chrome
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4] # by far the slowest tests, so four computers share them
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -68,10 +72,12 @@ jobs:
       - run: npm ci
         working-directory: frontend
       - run: python backend/check.py browser
+        env:
+          BROWSER_PART: ${{ matrix.part }}/4
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: browser-report
+          name: browser-report-${{ matrix.part }}
           path: |
             frontend/playwright-report
             frontend/test-results

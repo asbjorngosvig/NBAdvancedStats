@@ -25,8 +25,9 @@ CHECKS = {
 }
 
 
-# About a minute: the style of all code, and the types, tests and build of the website.
-QUICK = {"backend": {"lint": CHECKS["backend"]["lint"]}, "website": CHECKS["website"]}
+# Seconds: the style of all code, and the types and build of the website. The tests run on GitHub, before every merge.
+QUICK = {"backend": {"lint": CHECKS["backend"]["lint"]},
+         "website": {name: [NPM, "run", name] for name in ("lint", "typecheck", "build")}}
 
 
 def main(parts: list[str]) -> int:
