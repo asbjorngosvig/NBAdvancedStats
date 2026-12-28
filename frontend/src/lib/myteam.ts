@@ -41,11 +41,11 @@ function listen(changed: () => void) {
 export const useMyTeam = () => useSyncExternalStore(listen, () => {
   const saved = read(TEAM)
   return saved && /^[1-9]\d{0,9}$/.test(saved) ? Number(saved) : null
-})
+}, () => null)
 export const setMyTeam = (id: number | null) => write(TEAM, id === null ? null : String(id))
 
 /** Whether the visitor does not want to be asked for a team. */
-export const useDismissed = () => useSyncExternalStore(listen, () => read(DISMISSED) === "yes")
+export const useDismissed = () => useSyncExternalStore(listen, () => read(DISMISSED) === "yes", () => false)
 export const dismiss = () => write(DISMISSED, "yes")
 
 /** For the tests. */
