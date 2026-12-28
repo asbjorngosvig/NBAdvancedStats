@@ -628,7 +628,7 @@ def watchability(database: Database, season: str, today: date) -> dict[str, dict
     for p in regular.table("calc_player"):
         if p.get("RATING") is not None:
             ratings[p["TEAM_ID"]].append((p["PLAYER_ID"], p["RATING"]))
-    out = {p["id"] for team in ratings for p in hurt(regular, team)[1] if p["status"] == "Out"}
+    out = {p["id"] for team in ratings for p in hurt(regular, team, only_hurt=False)[1] if p["status"] == "Out"}
     everyone, able, others, result = watch.stars(ratings), watch.stars(ratings, out), None, {}
     days = (today.isoformat(), (today + timedelta(days=watch.DAYS)).isoformat())
     strength, home, _ = chances.at(con, season, days[0])
@@ -1085,7 +1085,8 @@ def injured(season: CurrentSeason, id: Id):
     return season.answer(updated=updated, rows=rows)
 
 
-def hurt(season: Season, id: int) -> tuple[str | None, list[dict]]:
+def hurt(season: Season, id: int, only_hurt=True) -> tuple[str | None, list[dict]]:
+    """The injury report of a team. Without `only_hurt` also those who rest or are away for other reasons."""
     updated, listed = injuries.of_team(season.con, season.season, id)
     minutes = {p["PLAYER_ID"]: p["MIN"] for p in season.whole.table("calc_player")}
     names = {}
@@ -1093,7 +1094,7 @@ def hurt(season: Season, id: int) -> tuple[str | None, list[dict]]:
         names[same_name(full_name(p))] = {"id": p["PERSON_ID"], "name": full_name(p), "position": p["POSITION"]}
     rows = [{**names.get(same_name(p["PLAYER_NAME"]), {"id": None, "name": p["PLAYER_NAME"], "position": None}),
              "status": p["STATUS"], "injury": p["REASON"] or None}
-            for p in listed if p["KIND"] == "Injury/Illness" and p["STATUS"] in UNAVAILABLE]
+            for p in listed if (p["KIND"] == "Injury/Illness" or not only_hurt) and p["STATUS"] in UNAVAILABLE]
     rows.sort(key=lambda p: (UNAVAILABLE.index(p["status"]), -(minutes.get(p["id"]) or 0), p["name"]))
     return updated, rows
 

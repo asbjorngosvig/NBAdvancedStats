@@ -204,23 +204,33 @@ def test_schedule_contents(get, games):
 
 def test_the_games_of_the_next_week_have_a_watchability(get, con, games, monkeypatch):
     monkeypatch.setattr(api, "game_day", lambda: date(2026, 12, 25))
-    assert [g["watch"] for g in get("/schedule")["rows"]] == [None] * 5  # no ratings yet
-    star = [{"PLAYER_ID": i, "TEAM_ID": t, "RATING": r} for i, t, r in ((101, 1, 95.0), (201, 2, 60.0), (301, 3, 75.0))]
-    monkeypatch.setattr(api.Season, "rated_players", lambda self: star)
-    monkeypatch.setattr(api.career, "real_threes", lambda con, season, players: {p["PLAYER_ID"]: None for p in players})
+    found = {}
+    monkeypatch.setattr(api.watch, "stars",
+                        lambda ratings, out=(): found.update(out=out) or {1: 0 if 101 in out else 30})
+
+    def worth():
+        with con:
+            db.new_data_version(con)
+        return {g["id"]: g["watch"] for g in get("/schedule", season=S)["rows"]}
+    before = worth()
+    # Not the finished, live and postponed games, nor those with a team that has not played: nothing is known about it.
+    assert {i for i, w in before.items() if w} == {"g4", "g7"}
+    assert set(before["g4"]) == {"score", "strength", "even", "stars"} and found["out"] == set()
+    with monkeypatch.context() as m:
+        m.setattr(api.watch, "DAYS", 2)
+        assert {i for i, w in worth().items() if w} == {"g4"}  # g7 is three days away
     with con:
-        db.new_data_version(con)
-    worth = {g["id"]: g["watch"] for g in get("/schedule", season=S)["rows"]}
-    # Not the finished, live and postponed ones, nor with a team that has not played, and which is not known.
-    assert {i for i, w in worth.items() if w} == {"g4", "g7"}
-    assert set(worth["g4"]) == {"score", "strength", "even", "stars"} and 0 <= worth["g4"]["score"] <= 100
-    monkeypatch.setattr(api, "game_day", lambda: date(2026, 12, 20))
-    assert {g["id"] for g in get("/schedule", season=S)["rows"] if g["watch"]} == {"g4"}  # g7 is eight days away
-    monkeypatch.setattr(api, "hurt", lambda season, id: (None, [{"id": 101, "status": "Out"}] if id == 1 else []))
-    with con:
-        db.new_data_version(con)
-    after = {g["id"]: g["watch"] for g in get("/schedule", season=S)["rows"]}
-    assert after["g4"]["stars"] < worth["g4"]["stars"] and after["g4"]["strength"] == worth["g4"]["strength"]
+        con.executemany("UPDATE players SET PLAYER_FIRST_NAME = ?, PLAYER_LAST_NAME = 'Doe' WHERE PERSON_ID = ?",
+                        [("Jo", 101), ("Di", 102)])
+    # The one who rests can't play either, but someone who is only questionable may.
+    report = [("Jo Doe", "Out", "Rest"), ("Di Doe", "Questionable", "Injury/Illness")]
+    monkeypatch.setattr(api.injuries, "of_team", lambda con, season, team: ("now", [
+        {"PLAYER_NAME": n, "STATUS": s, "KIND": kind, "REASON": ""} for n, s, kind in report if team == 1]))
+    after = worth()
+    assert found["out"] == {101}
+    assert after["g4"]["stars"] < before["g4"]["stars"] and after["g4"]["strength"] == before["g4"]["strength"]
+    monkeypatch.setattr(api.Season, "rated_players", lambda self: [])
+    assert not any(worth().values())  # nobody has a rating at the start of a season
 
 
 def test_schedule_has_the_top_scorers_of_finished_games(get, con, games):

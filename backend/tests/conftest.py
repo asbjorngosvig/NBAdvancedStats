@@ -1,3 +1,4 @@
+import os
 import socket
 
 import pytest
@@ -13,3 +14,11 @@ def no_network(monkeypatch):
             return connect(self, address)
         raise AssertionError(f"test tried to connect to {address}")
     monkeypatch.setattr(socket.socket, "connect", blocked)
+
+
+def pytest_terminal_summary(terminalreporter):
+    """On GitHub, failures are also notes, which can be read without signing in."""
+    if os.environ.get("GITHUB_ACTIONS"):
+        for r in terminalreporter.stats.get("failed", []) + terminalreporter.stats.get("error", []):
+            why = getattr(getattr(r.longrepr, "reprcrash", None), "message", "")[:500]
+            terminalreporter.write_line(f"::error title={r.nodeid}::{why.replace('%', '%25').replace(chr(10), '%0A')}")
