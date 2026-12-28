@@ -6,7 +6,7 @@ A free, non-commercial website for NBA team and player stats, from box scores to
 metrics, updated after games.
 
 **Status:** in development. The data download, the calculated stats, the API and a first
-version of the website work. It is not online yet.
+version of the website work. Everything needed to put it online is ready, at https://thestatsmerchant.com.
 
 > Unofficial project, not affiliated with or endorsed by the NBA. Statistics come from
 > [NBA.com](https://www.nba.com/stats).
@@ -35,7 +35,7 @@ version of the website work. It is not online yet.
 - [x] Website: scores of games being played, up to about ten minutes old
 - [ ] Website: playoffs
 - [ ] Automatic updates after games
-- [ ] Deployment
+- [x] Deployment with Docker Compose
 
 Later: RAPM, which needs play-by-play data that is not downloaded yet.
 
@@ -67,7 +67,7 @@ EPM, LEBRON and DARKO belong to their creators and are not included.
 | Calculated stats | pandas | In use |
 | API | FastAPI | In use |
 | Website | React, TypeScript, Vite, TanStack Table, Recharts, Tailwind CSS | In use |
-| Deployment | Docker Compose, cron | Planned |
+| Deployment | Docker Compose, Caddy | In use |
 
 ## Getting started
 
@@ -366,16 +366,52 @@ a day back or forward, and the day opens a calendar. All days and times are in t
 American days, so the website asks for a day more at both ends and sorts the games into days itself. The best games on the front page
 are from the latest of these days.
 
+## Deployment
+
+Two containers run on the server: `api`, and `web` with the finished website, which sends `/api` to the first. Neither has a port of its own.
+In front is a Caddy that all websites on the server share. It gets the HTTPS certificates, and reaches `web` through the Docker network
+`web`, or the one in `SHARED_NETWORK`. The database is in the volume `thestatsmerchant-data`. The API may use 512 MB of memory and the website 96 MB.
+
+NBA.com does not answer the server, probably because of where it is. So your own computer downloads the data, and sends the finished database to the
+server, where visitors see it at once. For the same reason the scores of games being played are missing online.
+
+The first time, on a server with Docker, that Caddy, and the domain pointing at it:
+
+```sh
+git clone https://github.com/asbjorngosvig/TheStatsMerchant.git ~/thestatsmerchant
+cd ~/thestatsmerchant/deploy
+docker compose build
+```
+
+Then send the data from your own computer, which must be able to log in with an SSH key. Write the server in `deploy/.env`, which is not in git, as
+`DEPLOY_HOST=user@server`:
+
+```powershell
+backend\.venv\Scripts\python deploy\publish.py
+```
+
+It downloads what is new, checks it and sends it. Run `python -m nbastats.history` once before, as described [above](#earlier-seasons-and-careers), or
+the earlier seasons are missing online. Data with errors is not sent, and the server refuses a database that is damaged, older, or has fewer games, seasons or tables
+than its own. To send one anyway, for example an old backup, pipe it to `python -m nbastats.load --allow-older` in the container, as `publish.py` does. `--no-download` only sends what is there, and other options, such as `--force`, go to the download job.
+
+Last, on the server, start it with `docker compose up -d --wait`. Copy `deploy/site.caddy` to where the shared Caddy reads its sites, and
+reload that. It expects shared settings there called `common`.
+
+| Command on the server, in `~/thestatsmerchant` | Effect |
+|---|---|
+| `deploy/deploy.sh` | Puts the newest `main` online. If the build fails, the running version stays |
+| `cd deploy && docker compose logs api` | Messages of the API |
+
 ## Testing
 
 Run everything a change must pass (lint, tests and at least 90% coverage for the backend; lint,
-types, tests, coverage and build for the website; and the browser tests):
+types, tests, coverage and build for the website; the browser tests; and the containers for the server, which need Docker):
 
 ```powershell
 .venv\Scripts\python check.py
 ```
 
-`check.py backend`, `check.py website` and `check.py browser` run one part. All of it runs on
+`check.py backend`, `check.py website`, `check.py browser` and `check.py containers` run one part. All of it runs on
 GitHub for every branch. `check.py quick` runs before every push: the style of all code, and the types, tests and build of the website. Tests use fake data and cannot reach the network.
 
 The browser tests open the finished website in the Chrome that is installed, with a made-up league
@@ -417,6 +453,7 @@ failed, incomplete or outdated datasets. It exits with code 1 if the data has er
 | `backend/nbastats/rating.py` | The ratings of players and teams |
 | `backend/nbastats/awards.py` | Who can still win season awards |
 | `backend/nbastats/validate.py` | Data checks |
+| `backend/nbastats/load.py` | Puts a database that was sent to the server in place |
 | `backend/check.py` | Runs all code checks, also for the website |
 | `backend/tests/` | Tests |
 | `frontend/src/lib/stats.ts` | The categories and columns of the stats tables |
@@ -431,6 +468,7 @@ failed, incomplete or outdated datasets. It exits with code 1 if the data has er
 | `frontend/src/components/`, `frontend/src/pages/` | The parts of the site and its pages |
 | `frontend/src/test/` | Website tests. `groups.json` lists the stats the API really offers, and where low is good |
 | `frontend/browser/` | Tests of the finished website in Chrome, with the made-up league in `backend/tests/demo.py` |
+| `deploy/` | Everything for the server, see [Deployment](#deployment). `publish.py` sends the data to it. `test.py` starts it with the made-up league and checks it |
 | `data/` | The database, not in git |
 | `.github/`, `.githooks/` | Automatic checks on GitHub, quick ones before pushes, and suggested package updates |
 | `.claude/launch.json` | Lets the Claude app start the API and the website |
