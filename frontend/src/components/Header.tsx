@@ -3,8 +3,8 @@ import { Link, NavLink, useLocation } from "react-router"
 import { usePeriodLink } from "../lib/period"
 import { Search } from "./Search"
 
-const PAGES = [["/players", "Players"], ["/teams", "Teams"], ["/leaders", "Leaders"], ["/compare", "Compare"], ["/diagrams", "Diagrams"], ["/standings", "Standings"], ["/schedule", "Schedule"]]
-const ONLY_NOW = ["/standings", "/schedule"] // the others keep the chosen season
+const PAGES = [["/players", "Players"], ["/teams", "Teams"], ["/leaders", "Leaders"], ["/compare", "Compare"], ["/diagrams", "Diagrams"], ["/standings", "Standings"], ["/schedule", "Schedule"], ["/blind-test", "Blind test"]]
+const ONLY_NOW = ["/standings", "/schedule", "/blind-test"] // the others keep the chosen season
 
 /** Shows what a click leads to: a moon in light mode, a sun in dark mode. */
 function ThemeButton() {

@@ -14,8 +14,9 @@ import { StandingsPage } from "./pages/StandingsPage"
 import { StatsPage } from "./pages/StatsPage"
 import { TeamPage } from "./pages/TeamPage"
 
-// Large parts that the other pages do not need: the chart library, and drawing.
+// Large parts that the other pages do not need: the chart library, drawing, and the list of photos.
 const PlayerPage = lazy(() => import("./pages/PlayerPage"))
+const BlindTestPage = lazy(() => import("./pages/BlindTestPage"))
 const DiagramsPage = lazy(() => import("./pages/DiagramsPage"))
 
 /** Sends a short address to the full one, with everything after the question mark. */
@@ -50,6 +51,7 @@ export function App() {
             <Route path="/glossary" element={<GlossaryPage />} />
             <Route path="/ratings" element={<RatingsPage />} />
             <Route path="/schedule" element={<SchedulePage />} />
+            <Route path="/blind-test" element={<BlindTestPage />} />
             <Route path="/games/:id" element={<GamePage />} />
             <Route path="/games" element={<OldGamesAddress />} />
             <Route path="*" element={<Page title="Page not found">Use the menu or the search to find your way.</Page>} />
