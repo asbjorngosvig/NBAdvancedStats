@@ -249,7 +249,7 @@ to the API and answer every other unknown address with `index.html`.
 | Address | Contents |
 |---|---|
 | `/` | Search, the five best players in overall, offensive and defensive rating, points, assists and rebounds, the best teams, and the top of the standings |
-| `/players`, `/teams` | Tables divided into categories, with tiers from S+ to F. The address holds the category, sorting and filters, so a view can be shared. Players can be filtered by position, conference, team and age |
+| `/players`, `/teams` | Tables divided into categories, with tiers from S+ to F. The address holds the category, sorting and filters, so a view can be shared. The back button goes to the category before, as with the tabs of leaders and diagrams. Players can be filtered by position, conference, team and age |
 | `/players/{id}`, `/teams/{id}` | This season and the career of a player, with a table of all seasons where each leads to its page. Percentiles, games, shot zones, play types, on/off, and for teams lineups, players, injuries and depth |
 | `/leaders/players`, `/leaders/teams` | The five best in twelve stats, and in every stat of a category |
 | `/compare/players?ids=1,2`, `/compare/teams?ids=1,2` | Up to four side by side, two of them with the stats between them, and with the best number in each row marked. The names stay at the top. Players with too few minutes also get bars |

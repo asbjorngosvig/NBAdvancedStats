@@ -30,6 +30,24 @@ test("search leads to a player, and back keeps the filter of the table", async (
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Bartholomew")
 })
 
+test("back goes one tab back at a time, with the filters of that tab", async ({ page }) => {
+  await page.goto("/standings")
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Players" }).click()
+  const chosen = page.getByRole("tablist", { name: "Category" }).locator("[aria-selected=true]")
+  for (const name of ["Shooting", "Defense"]) {
+    await page.getByRole("tab", { name }).click()
+    await page.getByRole("button", { name: name === "Shooting" ? "Totals" : "Per game" }).click()
+  }
+  await expect(page).toHaveURL(/\?view=defense$/)
+  await page.goBack()
+  await expect(chosen).toHaveText("Shooting")
+  await expect(page).toHaveURL(/\?view=shooting&mode=total$/)
+  await page.goBack()
+  await expect(chosen).toHaveText("Overview")
+  await page.goBack()
+  await expect(page).toHaveURL(/\/standings$/)
+})
+
 test("the bar has a box for every game of the day, which can all be reached", async ({ page }) => {
   await page.goto("/standings")
   const bar = page.getByRole("region", { name: "Games by day" }), games = bar.getByRole("listitem")

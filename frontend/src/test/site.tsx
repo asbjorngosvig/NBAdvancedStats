@@ -130,6 +130,7 @@ export let address = ""
 function Address() {
   const navigate = useNavigate()
   back = () => act(() => { void navigate(-1) })
+  go = (path) => { void navigate(path) }
   const { pathname, search } = useLocation()
   address = pathname + search
   return null
@@ -137,6 +138,8 @@ function Address() {
 export const open = (path: string) => render(<MemoryRouter initialEntries={[path]}><App /><Address /></MemoryRouter>)
 /** The back button of the browser. */
 export let back = () => {}
+/** A link to another page. */
+export let go: (path: string) => void = () => {}
 export const names = () => within(screen.getByRole("region", { name: /stats$/ })).getAllByRole("rowheader").map((r) => within(r).getAllByRole("link").at(-1)!.textContent) // after the team
 export const cells = (name: RegExp) => within(screen.getByRole("row", { name })).getAllByRole("cell").map((c) => c.textContent)
 

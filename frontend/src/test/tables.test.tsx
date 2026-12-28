@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event"
 import { expect, it } from "vitest"
 import { OTHER_STATS } from "../lib/names"
 import { glossary } from "../pages/GlossaryPage"
-import { fake, address, back, open, names, cells, gamesBar } from "./site"
+import { fake, address, back, go, open, names, cells, gamesBar } from "./site"
 
 it("sorts the player table, with the best first and missing values last", async () => {
   open("/players?sort=PTS")
@@ -325,4 +325,77 @@ it("has them for the last ten games too, but not for teams", async () => {
   await userEvent.click(screen.getByRole("link", { name: "Teams" }))
   await waitFor(() => expect(names()).toEqual(["Team 1"]))
   expect(screen.queryByRole("group", { name: "Age" })).toBeNull()
+})
+
+const tab = (name: string) => screen.getByRole("tab", { name })
+const chosenTab = () => screen.getAllByRole("tab").find((t) => t.getAttribute("aria-selected") === "true")!.textContent
+const mainMenu = (name: string) => within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", { name })
+
+it("goes back through the tabs of a table one at a time, and not through filters and sorting", async () => {
+  open("/standings")
+  await userEvent.click(mainMenu("Players"))
+  await waitFor(() => expect(names()).toHaveLength(2))
+  await userEvent.click(tab("Shooting"))
+  await userEvent.click(screen.getByRole("button", { name: "Totals" }))
+  await userEvent.click(within(screen.getByRole("group", { name: "Position" })).getByRole("button", { name: "C" }))
+  await userEvent.click(tab("Shooting")) // the open one is no step
+  await userEvent.click(tab("Defense"))
+  expect(address).toBe("/players?view=defense&mode=total&position=C")
+  back()
+  expect([address, chosenTab()]).toEqual(["/players?view=shooting&mode=total&position=C", "Shooting"])
+  back()
+  expect([address, chosenTab()]).toEqual(["/players", "Overview"])
+  back()
+  expect(address).toBe("/standings")
+})
+
+it("keeps the search with the tab it was typed in, also when the next tab is opened at once", async () => {
+  open("/players")
+  await waitFor(() => expect(names()).toHaveLength(2))
+  await userEvent.type(screen.getByLabelText("Search player"), "berg")
+  fireEvent.click(tab("Scoring"))
+  expect(address).toBe("/players?q=berg&view=scoring")
+  await userEvent.clear(screen.getByLabelText("Search player"))
+  await waitFor(() => expect(address).toBe("/players?view=scoring"))
+  back()
+  await waitFor(() => expect(names()).toEqual(["Bo Berg"]))
+  expect([address, screen.getByLabelText<HTMLInputElement>("Search player").value]).toEqual(["/players?q=berg", "berg"])
+})
+
+it("opens a shared link to a tab, and the first tab is no step when it is open already", async () => {
+  open("/standings")
+  await userEvent.click(mainMenu("Teams"))
+  await screen.findByRole("tab", { name: "Overview" })
+  await userEvent.click(tab("Overview"))
+  back()
+  expect(address).toBe("/standings")
+  cleanup()
+  open("/teams?view=shooting&sort=FG3_PCT")
+  await waitFor(() => expect(chosenTab()).toBe("Shooting"))
+  expect(address).toBe("/teams?view=shooting&sort=FG3_PCT")
+})
+
+it.each([["Leaders", "Shooting", "Defense", "/leaders/players?view=shooting", "/leaders/players"], ["Diagrams", "Bars", "Radar", "/diagrams?type=bars", "/diagrams"]])("goes back through the tabs of %s", async (page, first, second, address1, address0) => {
+  open("/standings")
+  await userEvent.click(mainMenu(page))
+  await userEvent.click(await screen.findByRole("tab", { name: first }))
+  await userEvent.click(tab(first))
+  await userEvent.click(tab(second))
+  back()
+  expect([address, chosenTab()]).toEqual([address1, first])
+  back()
+  expect(address).toBe(address0)
+  back()
+  expect(address).toBe("/standings")
+})
+
+it("needs one press to leave a page whose first tab has its name in the address", async () => {
+  for (const [path, name] of [["/diagrams?type=scatter", "Scatter plot"], ["/leaders/teams?view=nothing", "Highlights"]]) {
+    open("/standings")
+    act(() => go(path))
+    await userEvent.click(await screen.findByRole("tab", { name }))
+    back()
+    expect(address).toBe("/standings")
+    cleanup()
+  }
 })

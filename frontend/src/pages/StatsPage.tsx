@@ -47,6 +47,11 @@ export function StatsPage({ kind }: { kind: Kind }) {
     ?? columnsOf(category).find((c) => c.stat === "PTS") ?? columnsOf(category)[0]
   const order = params.get("order")
   const sorting = [{ id: sorted.stat, desc: order ? order === "desc" : !sorted.low }]
+  /** A tab is a step for the back button, unless it is the open one. The search stays with the tab it was typed in. */
+  const openTab = (id: string) => {
+    set({ q: name.trim() || null })
+    set({ view: id, sort: null, order: null }, id !== chosen.id)
+  }
   // Browsers limit how often the address may change, so wait until the typing stops.
   useEffect(() => {
     const timer = setTimeout(() => set({ q: name.trim() || null }), 300)
@@ -111,7 +116,7 @@ export function StatsPage({ kind }: { kind: Kind }) {
         )}
         tabs={<div role="tablist" aria-label="Category" className="flex gap-6">
           {CATEGORIES[kind].map((c) => (
-            <button key={c.id} role="tab" aria-selected={c === chosen} className="tab" onClick={() => set({ view: c.id, sort: null, order: null })}>{c.name}</button>
+            <button key={c.id} role="tab" aria-selected={c === chosen} className="tab" onClick={() => openTab(c.id)}>{c.name}</button>
           ))}
         </div>} />
       <div className="panel overflow-hidden">
