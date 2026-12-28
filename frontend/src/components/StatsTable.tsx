@@ -3,6 +3,7 @@ import {
 } from "@tanstack/react-table"
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import type { Kind, Row } from "../lib/api"
+import { explainNumbers, HOLD_HINT, onHold, showStat } from "../lib/explain"
 import { format, ordinal, unit } from "../lib/format"
 import { columnsOf, formatOf, statName, type Category, type Column, type Mode } from "../lib/stats"
 import { RATING, tierOfStat } from "../lib/tiers"
@@ -54,9 +55,16 @@ export function StatsTable({ kind, rows, category, mode, sorting, onSort, number
   }, [category, by?.stat, !rows.length])
   const starts = new Set(category.sections.map((s) => s.columns[0].stat))
   const edge = (stat: string) => (starts.has(stat) ? "border-l border-l-line" : "")
+  /** A number says what it is worth when it is pressed. For the keyboard the name of the column explains the stat. */
+  const press = (e: React.MouseEvent) => {
+    const cell = (e.target as Element).closest<HTMLElement>("td[data-stat]"), c = columnsOf(category).find((one) => one.stat === cell?.dataset.stat)
+    const row = rows.find((r) => String(r.id) === cell?.dataset.id)
+    if (!cell || !c || !row || getSelection()?.isCollapsed === false) return // someone is copying numbers
+    showStat(explainNumbers(kind, c, [{ id: row.id, name: row.name, value: row[statName(c, mode)] }], mode), cell)
+  }
   return (
     <>
-      <div ref={box} className="max-h-[calc(100vh-90px)] min-h-[320px] overflow-auto" tabIndex={0} role="region" aria-label={`${category.name} stats`}>
+      <div ref={box} className="max-h-[calc(100vh-90px)] min-h-[320px] overflow-auto" tabIndex={0} role="region" aria-label={`${category.name} stats`} aria-description={HOLD_HINT}>
         <table className="w-full border-separate border-spacing-0">
           <thead className="sticky top-0 z-20 bg-raised">
             <tr className="caps">
@@ -77,8 +85,8 @@ export function StatsTable({ kind, rows, category, mode, sorting, onSort, number
                 return (
                   <th key={h.id} scope="col" aria-sort={direction ? (direction === "asc" ? "ascending" : "descending") : undefined}
                     className={`border-b border-line p-0 ${edge(c.stat)}`}>
-                    <button title={c.title} onClick={h.column.getToggleSortingHandler()}
-                      className={`flex w-full items-center justify-end gap-1 px-2.5 py-2 text-[12.5px] font-semibold whitespace-nowrap hover:text-ink ${direction ? "text-accent" : "text-soft"}`}>
+                    <button title={c.title} onClick={h.column.getToggleSortingHandler()} {...onHold(() => explainNumbers(kind, c, [], mode))}
+                      className={`flex select-none [-webkit-touch-callout:none] w-full items-center justify-end gap-1 px-2.5 py-2 text-[12.5px] font-semibold whitespace-nowrap hover:text-ink ${direction ? "text-accent" : "text-soft"}`}>
                       {flexRender(h.column.columnDef.header, h.getContext())}
                       <span aria-hidden className="w-2 text-[10px]">{direction ? (direction === "asc" ? "▲" : "▼") : ""}</span>
                     </button>
@@ -87,7 +95,7 @@ export function StatsTable({ kind, rows, category, mode, sorting, onSort, number
               })}
             </tr>
           </thead>
-          <tbody>
+          <tbody onClick={press}>
             {sorted.slice(0, shown).map((row, i) => (
               <tr key={row.id} className="group">
                 <th scope="row" className="sticky left-0 z-10 border-b border-b-row bg-surface px-2 py-2 text-left font-normal sm:px-3 whitespace-nowrap group-hover:bg-raised">
@@ -106,7 +114,7 @@ export function StatsTable({ kind, rows, category, mode, sorting, onSort, number
                   const p = row.original.percentiles?.[statName(c, mode)]
                   const text = format(cell.getValue(), formatOf(c, mode))
                   return (
-                    <td key={cell.id} className={`border-b border-b-row px-2.5 py-2 text-right group-hover:bg-raised ${edge(c.stat)}`}
+                    <td key={cell.id} data-stat={c.stat} data-id={row.id} className={`cursor-pointer border-b border-b-row px-2.5 py-2 text-right group-hover:bg-raised ${edge(c.stat)}`}
                       title={`${c.label} ${text}${text === "–" ? "" : unit(c.format)}${p == null ? (text === "–" ? "" : ", not ranked: too few minutes or shots") : `, ${ordinal(Math.round(p))} percentile`}\n${c.title}`}>
                       {p == null ? <span className="text-soft">{text}</span> : <Rated tier={c.plain ? undefined : tierOfStat(c.stat, cell.getValue(), p)}>{text}</Rated>}
                       {numbers && <span className="block text-[11px] leading-tight text-soft">{p == null ? "–" : Math.round(p)}</span>}

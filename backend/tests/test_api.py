@@ -596,6 +596,35 @@ def test_tied_for_last_is_the_bottom_percentile(get, con):
     assert get("/players/101/stats/hustle")["stats"]["PCT_TOV"]["percentile"] == 100.0
 
 
+def test_spread_has_the_average_and_everyone_who_is_ranked(get):
+    # 108 has 9 deflections but hardly played, and 104 has none known, so it is (3 + 3 + 1) / 3.
+    answer = get("/spread/players", stat="DEFLECTIONS", group="hustle")
+    assert answer["average"] == pytest.approx(7 / 3)
+    assert sorted(answer["ranked"][:2]) == [[101, 3.0], [103, 3.0]] and answer["ranked"][2:] == [[102, 1.0]]
+
+
+@pytest.mark.parametrize("kind, stat, one", [("teams", "DRTG", 2), ("teams", "PTS_PG", 1), ("players", "TS_PCT", 101)])
+def test_spread_agrees_with_the_ranks_on_the_pages(get, kind, stat, one):
+    ranked = get(f"/spread/{kind}", stat=stat)["ranked"]
+    on_page = get(f"/{kind}/{one}")["stats"][stat]
+    value = dict(ranked)[one]
+    assert (value, len(ranked)) == (on_page["value"], on_page["of"])
+    assert [v for _, v in ranked].index(value) + 1 == on_page["rank"]
+
+
+def test_spread_when_nobody_is_ranked(get, con):
+    save(con, "player_hustle", [{"PLAYER_ID": 108, "PLAYER_NAME": "x", "DEFLECTIONS": 5}])
+    answer = get("/spread/players", stat="DEFLECTIONS", group="hustle")
+    assert (answer["average"], answer["ranked"]) == (None, [])
+
+
+@pytest.mark.parametrize("kind, params, status", [
+    ("players", {"stat": "NOPE"}, 422), ("players", {"stat": "PLAYER_NAME"}, 422), ("players", {}, 422),
+    ("players", {"stat": "PTS_PG", "group": "nope"}, 404), ("games", {"stat": "PTS"}, 422)])
+def test_spread_of_something_unknown(get, kind, params, status):
+    get(f"/spread/{kind}", status, **params)
+
+
 def test_a_single_ranked_player_has_no_percentile(get, con):
     save(con, "player_hustle", [{"PLAYER_ID": 101, "PLAYER_NAME": "x", "DEFLECTIONS": 5}])
     assert get("/players/101/stats/hustle")["stats"]["DEFLECTIONS"] == {

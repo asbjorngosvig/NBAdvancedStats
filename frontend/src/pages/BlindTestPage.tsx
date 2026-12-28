@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from "react"
 import { NameLink } from "../components/Names"
 import { Failed, Loading, Page } from "../components/Page"
 import type { Photo } from "../components/ProfileCard"
+import { StatName, useStatGroup } from "../components/StatName"
 import { TeamLogo, TeamMark } from "../components/TeamMark"
 import { TierBadge } from "../components/Tier"
 import { useApi, type Row, type Table } from "../lib/api"
 import { addResult, BLIND_PATH, BLIND_STATS, nextPair, preferred, readResults, type Results } from "../lib/blind"
+import { explain, explainNumbers } from "../lib/explain"
 import { format } from "../lib/format"
 import PHOTOS from "../lib/photos.json"
 import { perGame } from "../lib/profile"
@@ -39,6 +41,7 @@ function Revealed({ player, picked, best }: { player: Row; picked: boolean; best
 function Game({ rows, onResult }: { rows: Row[]; onResult: (results: Results) => void }) {
   const [pair, setPair] = useState(() => nextPair(rows, readResults().seen))
   const [picked, setPicked] = useState<number | null>(null)
+  const group = useStatGroup<HTMLTableElement>()
   const heading = useRef<HTMLHeadingElement>(null), started = useRef(false)
   // The button that was pressed is gone. From the heading it is one step to the next one, and it reads the result aloud.
   useEffect(() => {
@@ -74,7 +77,7 @@ function Game({ rows, onResult }: { rows: Row[]; onResult: (results: Results) =>
         ))}
       </div>
       <div className="panel overflow-hidden">
-        <table className="w-full table-fixed" aria-label="Stats of both players">
+        <table {...group} className="w-full table-fixed" aria-label="Stats of both players">
           <thead className="sr-only"><tr><th scope="col">{names[0]}</th><th scope="col">Stat</th><th scope="col">{names[1]}</th></tr></thead>
           <tbody>
             {BLIND_STATS.map((c) => {
@@ -82,7 +85,10 @@ function Game({ rows, onResult }: { rows: Row[]; onResult: (results: Results) =>
               return (
                 <tr key={c.stat} className="[&:not(:first-child)>*]:border-t [&>*]:border-row [&>*]:py-2 [&>td]:text-[26px] [&>td]:leading-tight [&>td]:font-bold">
                   <td className="text-right">{a}</td>
-                  <th scope="row" title={c.title} className="caps text-center">{c.label}</th>
+                  <th scope="row" aria-label={c.label} title={c.title} className="relative caps text-center">
+                    {/* Before the choice a rank or a place in the league would say too much about who they are. */}
+                    <StatName cover label={c.label} about={known ? explainNumbers("players", c, pair.map((p) => ({ id: p.id, name: p.name, value: p[perGame(c)] }))) : explain("players", c, "game")} />
+                  </th>
                   <td>{b}</td>
                 </tr>
               )
