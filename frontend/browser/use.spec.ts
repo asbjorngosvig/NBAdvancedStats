@@ -261,7 +261,7 @@ test("the last ten games have their own numbers", async ({ page }) => {
   const log = page.getByRole("region", { name: "Game log" }).getByRole("row")
   await expect(log).toHaveCount(11) // with the names of the columns
   const { stats } = await (await page.request.get("/api/teams/1?last_10=true")).json()
-  await expect(page.getByRole("heading", { level: 1 }).locator("..")).toContainText(`${stats.W.value}-${stats.L.value}`)
+  await expect(page.getByRole("heading", { level: 1 }).locator("../..")).toContainText(`${stats.W.value}-${stats.L.value}`)
   expect(stats.W.value + stats.L.value).toBe(10)
 })
 

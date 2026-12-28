@@ -306,8 +306,8 @@ The front page then has the record and the place of the team, and its most impor
 A result stays until twelve hours after the start of the game, and the last one is there when no games are left. Postponed games are
 skipped until they have a new day. The game of the team comes first in its day in the bar at the top, and its row is marked in the standings.
 
-The choice is kept in the visitor's own browser, as `my-team` and `my-team-dismissed`, without an account, and never sent anywhere: the
-page loads the games of all teams and finds those of the chosen one. Other open tabs follow at once. If the browser stores nothing, it is kept until the page is closed.
+The choice is kept in the visitor's own browser, as `my-team` and `my-team-dismissed`, without an account, and not part of any request for data: the
+page loads the games of all teams and finds those of the chosen one. A logo that is not in the browser yet is asked for, though, which can hint at it. Other open tabs follow at once. If the browser stores nothing, it is kept until the page is closed.
 
 #### Blind test
 
