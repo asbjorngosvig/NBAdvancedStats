@@ -8,6 +8,7 @@ import { NameLink } from "./Names"
 import { Panel, PanelFailed } from "./Page"
 import { StatName, useStatGroup } from "./StatName"
 import { TeamMark } from "./TeamMark"
+import { Rated } from "./Tier"
 
 const COMPARED: { stat: string; name: string; as: Format; low?: boolean; plain?: boolean }[] = [
   { stat: "ORTG", name: "Points per 100", as: "one" }, { stat: "DRTG", name: "Allowed per 100", as: "one", low: true },
@@ -38,9 +39,9 @@ function Chances({ away, home, chance }: { away: GameSide; home: GameSide; chanc
 /** `named`: the names of the teams are right above it already. */
 function Strengths({ away, home, stats, last10, named }: { named: boolean; away: GameSide; home: GameSide; stats: [Stats, Stats]; last10: (string | undefined)[] }) {
   const group = useStatGroup<HTMLTableElement>()
-  const cell = (as: Format, own: Stats[string] | undefined, better: boolean) => (
+  const cell = (as: Format, own: Stats[string] | undefined, better: boolean, plain = false) => (
     <td className={`border-t border-row py-2 text-center tabular-nums ${better ? "font-bold" : ""}`}>
-      {format(own?.value, as)}{own?.rank && <span className="block text-[12px] leading-tight font-normal text-soft">{ordinal(own.rank)}</span>}
+      <Rated better={better} percentile={plain ? null : own?.percentile}>{format(own?.value, as)}</Rated>{own?.rank && <span className="block text-[12px] leading-tight font-normal text-soft">{ordinal(own.rank)}</span>}
     </td>
   )
   return (
@@ -55,8 +56,8 @@ function Strengths({ away, home, stats, last10, named }: { named: boolean; away:
           const ahead = plain || x == null || y == null || x === y ? 0 : (x > y) === !low ? 1 : 2
           const column = columnOf("teams", stat.replace("_PG", ""))
           const about = explainNumbers("teams", column, [away, home].map((t, i) => ({ id: t.id!, name: t.name ?? "", value: stats[i][stat]?.value, place: stats[i][stat] })))
-          return <tr key={stat}>{cell(as, a, ahead === 1)}<th scope="row" aria-label={name} title={column.title} className="relative border-t border-row px-2 text-center text-[13px] font-medium text-soft">
-            <StatName cover label={name} about={about} /></th>{cell(as, b, ahead === 2)}</tr>
+          return <tr key={stat}>{cell(as, a, ahead === 1, plain)}<th scope="row" aria-label={name} title={column.title} className="relative border-t border-row px-2 text-center text-[13px] font-medium text-soft">
+            <StatName cover label={name} about={about} /></th>{cell(as, b, ahead === 2, plain)}</tr>
         })}
       </tbody>
     </table>

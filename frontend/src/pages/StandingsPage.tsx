@@ -3,6 +3,7 @@ import { Choices } from "../components/Choices"
 import { Failed, Loading, Page } from "../components/Page"
 import { NameLink } from "../components/Names"
 import { TeamMark } from "../components/TeamMark"
+import { Signed, Streak } from "../components/Tier"
 import { useAddress } from "../lib/address"
 import { useApi, type StandingRow, type Table } from "../lib/api"
 import { EXPECTED_COLUMNS, expectedRecords, type ExpectedRecord } from "../lib/expected"
@@ -58,14 +59,15 @@ function Conferences() {
                       <th scope="row" className="px-2 py-2 text-left font-normal">
                         <span className="flex items-center gap-2">
                           <span className="w-5 text-right text-soft">{r.conference_rank}</span>
-                          <TeamMark team={r.team} id={r.id} /><NameLink kind="teams" id={r.id} className="font-semibold max-sm:hidden"><TeamTitle name={r.name} /></NameLink>{r.id === own && <span className="sr-only">, my team</span>}
+                          <TeamMark team={r.team} id={r.id} /><NameLink kind="teams" id={r.id} className="font-bold max-sm:hidden"><TeamTitle name={r.name} /></NameLink>{r.id === own && <span className="sr-only">, my team</span>}
                         </span>
                       </th>
                       <td className="px-1 font-semibold">{r.wins}</td><td className="px-1 font-semibold">{r.losses}</td>
                       <td className="px-1">{r.wins + r.losses ? format(r.wins / (r.wins + r.losses), "fraction") : "–"}</td>
                       <td className="px-1">{r.games_back ? r.games_back.toFixed(1) : "–"}</td>
-                      {[r.home, r.road, r.last_10, r.streak].map((v, i) => <td key={i} className="px-1 text-soft">{v}</td>)}
-                      <td className="px-1">{format(ratings.get(r.id)?.NETRTG, "signed")}</td>
+                      {[r.home, r.road, r.last_10].map((v, i) => <td key={i} className="px-1 text-soft">{v}</td>)}
+                      <td className="px-1"><Streak text={r.streak} /></td>
+                      <td className="px-1"><Signed value={ratings.get(r.id)?.NETRTG} /></td>
                     </tr>
                   </Fragment>
                 ))}
@@ -97,17 +99,16 @@ function Expected({ title, teams }: { title: string; teams: ExpectedRecord[] }) 
           </thead>
           <tbody>
             {teams.map((t) => {
-              const difference = format(t.difference, "signed")
               return (
                 <tr key={t.id} className={rowOf(t.id === own)}>
                   <th scope="row" className="px-3 py-2 text-left font-normal sm:px-4">
                     <span className="flex items-center gap-2">
-                      <TeamMark team={t.team} id={t.id} /><NameLink kind="teams" id={t.id} className="font-semibold max-sm:hidden"><TeamTitle name={t.name} /></NameLink>{t.id === own && <span className="sr-only">, my team</span>}
+                      <TeamMark team={t.team} id={t.id} /><NameLink kind="teams" id={t.id} className="font-bold max-sm:hidden"><TeamTitle name={t.name} /></NameLink>{t.id === own && <span className="sr-only">, my team</span>}
                     </span>
                   </th>
                   <td className="px-1 text-[16px] font-semibold">{t.wins}-{t.losses}</td>
                   <td className="px-1 text-[16px] text-soft">{t.expectedWins}-{t.expectedLosses}</td>
-                  <td className={`w-24 px-3 text-[18px] font-bold sm:w-32 sm:px-4 ${difference === "0.0" ? "" : t.difference > 0 ? "text-good" : "text-bad"}`}>{difference}</td>
+                  <td className="w-24 px-3 text-[18px] sm:w-32 sm:px-4"><Signed value={t.difference} /></td>
                 </tr>
               )
             })}

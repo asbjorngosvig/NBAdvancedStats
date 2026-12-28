@@ -31,7 +31,7 @@ function Mark({ team, text, behind, photo }: { team: string | null; text: string
 const Dot = () => <span aria-hidden className="text-soft">•</span>
 
 /** Names and values, for a `dl`. */
-const Facts = ({ facts }: { facts: [name: string, value: string][] }) => facts.map(([name, value]) => [
+const Facts = ({ facts }: { facts: [name: string, value: ReactNode][] }) => facts.map(([name, value]) => [
   <dt key={name} className="caps self-center">{name}</dt>, <dd key={`${name} value`} className="font-semibold">{value}</dd>,
 ])
 
@@ -41,7 +41,7 @@ function Compare({ to, className }: { to: string; className: string }) {
 }
 
 /** The facts and the button of a card that has none of them, further down on the page. */
-export const FactsPanel = ({ facts, compare }: { facts: [name: string, value: string][]; compare: string }) => (
+export const FactsPanel = ({ facts, compare }: { facts: [name: string, value: ReactNode][]; compare: string }) => (
   <section aria-label="Details" className="panel mb-4 flex items-start gap-3 p-4">
     <dl className="grid flex-1 grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-[14.5px]"><Facts facts={facts} /></dl>
     <Compare to={compare} className="px-4" />
@@ -51,7 +51,7 @@ export const FactsPanel = ({ facts, compare }: { facts: [name: string, value: st
 /** The top of the page of a player or a team: who it is, how good, and the facts. The last part of the name is bold. */
 export function ProfileCard({ team, mark, behind, name: [first, last], action, about, note, compare, rating, facts, photo }: {
   team: string | null; mark: string; behind?: string; name: [first: string, last: string]; action?: ReactNode; about: ReactNode[]; note?: ReactNode
-  compare?: string; rating: ReactNode; facts: [name: string, value: string][]; photo?: Photo
+  compare?: string; rating: ReactNode; facts: [name: string, value: ReactNode][]; photo?: Photo
 }) {
   return (
     <>

@@ -18,7 +18,7 @@ import { addDays, localDay, showDay, showTime } from "../lib/dates"
 import { format, type Format } from "../lib/format"
 import { usePeriod } from "../lib/period"
 import { titleOf } from "../lib/stats"
-import { Rated } from "../components/Tier"
+import { Rated, Signed } from "../components/Tier"
 
 const ROSTER: [string, string, Format][] = [["GP", "GP", "whole"], ["MIN_PG", "MIN", "one"], ["PTS_PG", "PTS", "one"],
   ["REB_PG", "REB", "one"], ["AST_PG", "AST", "one"], ["TS_PCT", "TS%", "share"], ["USG_PCT", "USG%", "percent"], ["BPM", "BPM", "signed"], ["VORP", "VORP", "one"]]
@@ -114,8 +114,8 @@ function Lineups({ id }: { id: number }) {
       <SmallTable label="Lineups" sorted="MIN" low={["DRTG"]} head={[["Lineup", "Five players on the court together"], ["MIN", "Minutes played together"], ["ORTG", "Points scored per 100 possessions"],
         ["DRTG", "Points allowed per 100 possessions"], ["NET", "Point differential per 100 possessions"]]} rows={data.rows.map((r) => ({
         key: String(r.GROUP_ID), values: [null, ...[r.MIN, r.OFF_RATING, r.DEF_RATING, r.NET_RATING].map(Number)],
-        cells: [<span className="grid grid-cols-5 gap-x-4 py-1 max-lg:grid-cols-3 max-lg:gap-y-0.5 max-sm:grid-cols-1">{r.PLAYERS.map((p) => p.id ? <NameLink key={p.name} kind="players" id={p.id} className="[overflow-wrap:anywhere] [font-weight:500]!">{p.name}</NameLink> : <span key={p.name}>{p.name}</span>)}</span>,
-          format(r.MIN, "whole"), format(r.OFF_RATING, "one"), format(r.DEF_RATING, "one"), <strong className={Number(r.NET_RATING) < 0 ? "text-bad" : "text-good"}>{format(r.NET_RATING, "signed")}</strong>],
+        cells: [<span className="grid grid-cols-5 gap-x-4 py-1 max-lg:grid-cols-3 max-lg:gap-y-0.5 max-sm:grid-cols-1">{r.PLAYERS.map((p) => p.id ? <NameLink key={p.name} kind="players" id={p.id} className="[overflow-wrap:anywhere]">{p.name}</NameLink> : <strong key={p.name}>{p.name}</strong>)}</span>,
+          format(r.MIN, "whole"), format(r.OFF_RATING, "one"), format(r.DEF_RATING, "one"), <Signed value={r.NET_RATING} />],
       }))} />
     </Panel>
   )

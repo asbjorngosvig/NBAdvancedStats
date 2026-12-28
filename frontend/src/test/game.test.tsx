@@ -122,6 +122,18 @@ it("has a preview before the game: the chances, the teams and the injured", asyn
   expect(screen.queryByText(/The stats will be here/)).toBeNull()
 })
 
+it("colors the numbers of the preview by their place in the league, but not the pace", async () => {
+  const of = (percentile: number | null) => ({ value: 100, rank: 9, of: 30, percentile })
+  fake.replies = { "/api/compare/teams": { rows: [{ id: 1, stats: { ORTG: of(99), DRTG: of(5), PACE: of(99) } }, { id: 2, stats: { ORTG: of(75), DRTG: of(null), PACE: of(1) } }] } }
+  fake.game = unplayed()
+  open(page)
+  const table = within(await screen.findByRole("table", { name: "The teams this season" }))
+  const colors = (name: string) => [...table.getByRole("rowheader", { name }).closest("tr")!.querySelectorAll("td")].map((c) => c.querySelector<HTMLElement>("[style]")?.style.color)
+  expect(colors("Points per 100")).toEqual(["var(--text-a)", "var(--text-top)"])
+  expect(colors("Allowed per 100")).toEqual([undefined, "var(--text-f)"])
+  expect(colors("Pace")).toEqual([undefined, undefined])
+})
+
 it("has no chances for a game that has begun, also when there is no live score", async () => {
   fake.replies = { "/api/compare/teams": strengths }
   fake.game = unplayed({ home_chance: 0.61, start: new Date(Date.now() - 3_600_000).toISOString() })

@@ -296,7 +296,9 @@ tables of all players and teams also when a number is pressed. For the Tab key e
 The badge next to a player or team comes from their overall rating: S+ from 97, S from 90, A from 70,
 B from 50, C from 40, D from 30 and F below, so that S is rare and S+ very rare. There is no fixed number of
 places in a tier. The colours of single stats use the same limits on the percentile instead, so S+ is the top
-3%, S the top 10% and so on.
+3%, S the top 10% and so on. Differences without a percentile, such as plus/minus, the net rating
+in the standings and a team with and without a player, are green above zero and red below it, like wins and losses. Stats
+that are neither good nor bad, such as pace and minutes, have no colour.
 
 Player and team pages show the last five results, and the next game of the team with the day, time and channel, but not
 when an earlier season is chosen. Both have a bar that scrolls to the parts of the page: stats, games, shots, seasons and game log for a player, and stats, schedule, injuries, depth, roster and game log for a team. A part that is not there has no button.
