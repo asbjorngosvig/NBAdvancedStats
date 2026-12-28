@@ -174,7 +174,7 @@ restart.
 .venv\Scripts\python -m uvicorn nbastats.api:app --reload
 ```
 
-http://localhost:8000/api/docs shows every option and lets you try it out.
+http://localhost:8000/api/docs shows every option and lets you try it out. It is turned off online with `API_DOCS=off`, because it gets files from other sites.
 
 | Address | Contents |
 |---|---|

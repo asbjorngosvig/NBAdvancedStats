@@ -2,7 +2,7 @@
 
 It only reads the stats. The one thing it saves is how many picked each player, see answers.py.
 
-Interactive documentation is at /api/docs. Stats keep their database column names.
+Interactive documentation is at /api/docs, but not online. Stats keep their database column names.
 """
 import os
 import re
@@ -90,7 +90,9 @@ def _kind(prefix: str) -> Kind:
 
 KINDS = {"teams": _kind("team"), "players": _kind("player")}
 
-app = FastAPI(title="TheStatsMerchant", docs_url="/api/docs", redoc_url=None, openapi_url="/api/openapi.json")
+# The documentation gets files from other sites, so it is turned off online: the privacy page says there are none.
+DOCS = None if os.environ.get("API_DOCS") == "off" else "/api/docs"
+app = FastAPI(title="TheStatsMerchant", docs_url=DOCS, redoc_url=None, openapi_url="/api/openapi.json")
 app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=5)
 
 

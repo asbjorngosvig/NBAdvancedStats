@@ -21,7 +21,7 @@ def path() -> Path:
 
 
 def connect() -> sqlite3.Connection:
-    con = sqlite3.connect(path(), timeout=2)
+    con = sqlite3.connect(path(), timeout=0.5)
     con.execute("""CREATE TABLE IF NOT EXISTS answers (
         season TEXT NOT NULL, first INTEGER NOT NULL, second INTEGER NOT NULL,
         picked_first INTEGER NOT NULL DEFAULT 0 CHECK (picked_first >= 0),
@@ -64,6 +64,7 @@ class Limit:
     An address counts once for each pair, and not for endlessly many. Those behind the same address share this, so one
     of them may not count, but everyone sees the totals."""
     SECONDS = 3600
+    WAIT = 1  # for the answers before it. Without an end, a file that is stuck would keep the whole API waiting
     EACH, UNKNOWN, ALL = 150, 600, 5000
 
     def __init__(self):
@@ -79,7 +80,9 @@ class Limit:
 
     def take(self, who: str | None, pair: tuple, save) -> bool:
         """Saves if there is room. An answer that could not be saved uses nothing."""
-        with self.lock:
+        if not self.lock.acquire(timeout=self.WAIT):
+            raise sqlite3.OperationalError("too many answers are waiting")
+        try:
             if (who and (who, pair) in self.pairs) or self.count.total() >= self.ALL \
                     or self.count[who] >= (self.EACH if who else self.UNKNOWN):
                 return False
@@ -92,3 +95,5 @@ class Limit:
                 self.timer.daemon = True
                 self.timer.start()
             return True
+        finally:
+            self.lock.release()

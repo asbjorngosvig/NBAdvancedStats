@@ -335,3 +335,10 @@ def test_where_the_file_is_without_any_settings(monkeypatch):
     monkeypatch.delenv("NBA_DB", raising=False)
     monkeypatch.delenv("ANSWERS_DB", raising=False)
     assert answers.path() == db.DEFAULT_PATH.with_name("answers.sqlite")
+
+
+def test_a_stuck_file_does_not_keep_the_others_waiting(limit, monkeypatch):
+    monkeypatch.setattr(limit, "WAIT", 0.01)
+    with limit.lock, pytest.raises(sqlite3.OperationalError):
+        limit.take(HOME, (1, 2), lambda: None)
+    assert limit.take(HOME, (1, 2), lambda: None)
