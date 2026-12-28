@@ -1,4 +1,5 @@
 """First response for a profile, built from the same snapshot as the stats API."""
+import json
 from html import escape
 from pathlib import Path
 
@@ -43,9 +44,18 @@ def document(kind: str, ident: int, name: str, season: str, stats: dict, history
     table = (f'<div class="overflow-x-auto"><table class="tabular-nums"><caption>NBA regular season</caption>'
              f'<thead><tr><th scope="col">Season</th>{headings}</tr></thead><tbody>{"".join(rows)}</tbody>'
              '</table></div>') if rows else ""
+    about = {"@context": "https://schema.org", "@type": "Person" if player else "SportsTeam", "name": name, "url": url,
+             **({} if player else {"sport": "Basketball"})}
+    # A name must not be able to end the script. It is inside the summary, so that the website removes both together.
+    schema = json.dumps(about).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+    leaders = (("true-shooting-percentage", "TS% leaders"), ("per", "PER leaders")) if player else (
+        ("offensive-rating", "Offensive rating leaders"), ("defensive-rating", "Defensive rating leaders"))
+    links = "".join(f'<a href="/leaders/{kind}/{slug}">{text}</a>' for slug, text in leaders)
     content = (f'<main class="wrap py-5"><div id="profile-summary"><h1>{label}</h1>{table}'
-               f'<nav class="flex gap-4"><a href="/{kind}">{kind.title()}</a>'
-               f'<a href="/leaders/{kind}">Leaders</a><a href="/glossary">What the stats mean</a></nav></div></main>')
+               f'<script type="application/ld+json" data-schema="profile">{schema}</script>'
+               f'<nav class="flex flex-wrap gap-4"><a href="/{kind}">{kind.title()}</a>'
+               f'<a href="/leaders/{kind}">Leaders</a>{links}'
+               '<a href="/glossary">What the stats mean</a></nav></div></main>')
     shell = SHELL.read_text(encoding="utf-8")
     return shell.replace("<title>TheStatsMerchant</title>", tags).replace(
         '<div id="root"></div>', f'<div id="root">{content}</div>')

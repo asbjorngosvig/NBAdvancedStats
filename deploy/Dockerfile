@@ -13,6 +13,7 @@ WORKDIR /app
 COPY backend/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY backend/nbastats nbastats
+COPY frontend/src/lib/leaderboards.json /frontend/src/lib/leaderboards.json
 RUN python -m compileall -q nbastats \
     && useradd --uid 10001 --no-create-home app && install -d -o app -g app /data
 COPY --from=build /site/dist/index.html /app/index.html

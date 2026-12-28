@@ -20,7 +20,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import HTMLResponse, JSONResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from . import (
@@ -32,6 +32,7 @@ from . import (
     db,
     game,
     injuries,
+    leaderboards,
     lineup,
     live,
     nicknames,
@@ -331,6 +332,11 @@ def plays_enough(player: dict, team_games: int) -> bool:
     return bool(player["MIN"]) and player["MIN"] >= QUALIFYING_MINUTES * team_games
 
 
+def enough_shots(player, column, games):
+    made, minimum = QUALIFYING_MADE.get(column, (None, 0))
+    return not made or (player.get(made) or 0) * 82 >= minimum * games
+
+
 class Qualified:
     """Who counts in rankings. All teams do; players need enough minutes and shots."""
 
@@ -355,8 +361,7 @@ class Qualified:
             # Some tables have no attempts at all. Then nobody is ranked, as a few lucky shots would win.
             attempts = row.get(f"{kind[1]}{kind[2]}A") or 0
             return attempts * (row.get("GP") or 1) >= games - 0.5  # averages are rounded
-        made, minimum = QUALIFYING_MADE.get(column, (None, 0))
-        return not made or player[made] * 82 >= minimum * games
+        return enough_shots(player, column, games)
 
 
 def qualifier(season: Season, kind: Kind) -> Qualified:
@@ -892,6 +897,87 @@ def pick(request: Request, answer: Annotated[Answer, Depends(sent_answer)], seas
         who, pair, lambda: answers.add(season.season, pair, answer.choice))
     return JSONResponse({"counted": counted, "answers": answers.totals(season.season, pair)},
                         headers={"Cache-Control": "no-store"})
+
+
+# Use a separate lock so that building the index after a data refresh never holds up the profile cache.
+leader_cache = Cache()
+
+
+def leader_index(database):
+    def build():
+        index = defaultdict(dict)
+        known = [r["season"] for r in seasons(database.con) if r["season_type"] == career.SEASON_TYPE
+                 and re.fullmatch(r"[0-9]{4}-[0-9]{2}", r["season"])]
+        for year in known:
+            season = Season(database, year, career.SEASON_TYPE)
+            teams = season.rows("calc_team")
+            games = {t["TEAM_ID"]: t["GP"] for t in teams if t.get("GP")}
+            for kind, rows in (("teams", teams), ("players", season.rows("calc_player"))):
+                for metric, top in leaderboards.rankings(kind, rows, eligibility(kind, games), lower_is_better):
+                    index[kind, metric][year] = top
+        if not index:
+            raise HTTPException(503, "Rankings temporarily unavailable")
+        return known[0], dict(index)
+
+    return leader_cache.get(database.version, ("leaderboards",), build)
+
+
+def eligibility(kind, games):
+    if kind == "teams":
+        return lambda r, stat: True
+
+    def eligible(row, stat):
+        count = games.get(row.get("TEAM_ID"))
+        return count and row.get("MIN") and plays_enough(row, count) and enough_shots(row, stat, count)
+
+    return eligible
+
+
+def board_data(database, kind, metric, year):
+    board = leaderboards.BOARDS.get((kind, metric))
+    if not board:
+        raise HTTPException(404, "Unknown leaderboard")
+    latest, index = leader_index(database)
+    if (year or latest) not in index.get((kind, metric), {}):
+        raise HTTPException(404, "No qualifying leaderboard for this season")
+    if kind == "teams":
+        qualification = "All teams with a recorded value in the regular season."
+    else:
+        qualification = f"Regular season. At least {QUALIFYING_MINUTES} minutes per team game"
+        if board["stat"] in QUALIFYING_MADE:
+            made, minimum = QUALIFYING_MADE[board["stat"]]
+            label = {"FGM": "field goals", "FG3M": "three-pointers", "FTM": "free throws"}[made]
+            qualification += f" and {minimum} made {label} per 82 team games"
+        qualification += "."
+    return leaderboards.result(index, kind, metric, year or latest, latest, qualification)
+
+
+@app.get("/leaderboards.xml", include_in_schema=False)
+def leader_sitemap(database: OpenDatabase):
+    latest, index = leader_index(database)
+    return Response(leaderboards.sitemap(index, latest), media_type="application/xml")
+
+
+@app.get("/api/leaderboards/{kind}/{metric}")
+@app.get("/api/leaderboards/{kind}/{metric}/{year}")
+def leaderboard(database: OpenDatabase, kind: KindName, metric: str, year: str | None = None):
+    """Top 50 in one regular-season stat. Omit the year for the latest season."""
+    return JSONResponse(board_data(database, kind, metric, year))
+
+
+@app.get("/leaders/{kind}/{metric}", include_in_schema=False)
+@app.get("/leaders/{kind}/{metric}/{year}", include_in_schema=False)
+def leaderboard_page(request: Request, database: OpenDatabase, kind: KindName, metric: str):
+    year = request.path_params.get("year")
+    try:
+        data = board_data(database, kind, metric, year)
+    except HTTPException as error:
+        if error.status_code != 404:
+            raise
+        return HTMLResponse(f'<a href="/leaders/{kind}">See all leaders</a>', status_code=404)
+    if year == data["latest"]:
+        return RedirectResponse(data["path"], status_code=302, headers={"Cache-Control": "no-store"})
+    return HTMLResponse(leaderboards.document(data), headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/api/{kind}")

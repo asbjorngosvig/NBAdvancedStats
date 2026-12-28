@@ -1,3 +1,5 @@
+import catalog from "./leaderboards.json"
+
 export const origin = "https://thestatsmerchant.com"
 
 // One entry per public destination. Filters, shared diagrams and particular matchups stay out.
@@ -21,6 +23,12 @@ export function metadata(path: string, search = "", fallback?: string) {
   const clean = path.replace(/\/+$/, "") || "/"
   const page = pages.get(clean)
   const custom = [...new URLSearchParams(search).keys()].some(key => !/^(utm_.*|gclid|fbclid)$/i.test(key))
+  const board = clean.match(/^\/leaders\/(players|teams)\/([a-z0-9-]+)(?:\/\d{4}-\d{2})?$/)
+  if (board && fallback?.startsWith("NBA ")) {
+    const entry = catalog.find(item => item.kind === board[1] && item.metric === board[2])
+    if (entry) return { full: `${fallback} · TheStatsMerchant`, canonical: origin + clean,
+      description: `${fallback}. ${entry.definition}` }
+  }
   if (!custom && fallback && /^\/(players|teams)\/[1-9]\d*$/.test(clean)) {
     const detail = clean.startsWith("/players/") ? "points, assists, rebounds and shooting efficiency" : "record, scoring and team efficiency"
     return { full: `${fallback} NBA Stats · TheStatsMerchant`, canonical: origin + clean,

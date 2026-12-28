@@ -6,6 +6,7 @@ import { Failed, Loading, PanelFailed, usePageTitle } from "../components/Page"
 import { PeriodButtons } from "../components/PeriodChoice"
 import { PlayerCard, PlayerFacts } from "../components/PlayerCard"
 import { played, PlayerBars, PlayerStats } from "../components/Profile"
+import { ProfileLeaders, ProfileSchema } from "../components/ProfileExtras"
 import { GameLog, OnOff, PlayTypes, ShotZones, useHasShots, type GameRow } from "../components/Sections"
 import { NameLink } from "../components/Names"
 import { NextGame } from "../components/NextGame"
@@ -62,12 +63,13 @@ export default function PlayerPage() {
     <>
       {error ? <><div className="flex justify-center"><PeriodButtons set={set} /></div><Failed error={error} retry={retry} missing={period.missing(period.value ? "This player could not be found." : "This player has not played this season.")} /></>
       : !player ? <Loading /> : <div aria-busy={loading} className={`keep-choice ${loading ? "opacity-60" : ""}`}>
+        <ProfileSchema kind="players" name={player.name} />
         <PlayerCard player={player} />
         {!has && <NotPlayed player={player} when={period.earlier ? `did not play in ${player.season}` : "has not played this season"}><PeriodButtons only={player.seasons} set={set} /></NotPlayed>}
         {parts.length > 1 && <SectionBar key={player.id} names={parts} />}
         <RecentGames rows={games.data?.rows}><div><PlayerBars player={player} /><PlayerFacts player={player} /></div></RecentGames>
         {!period.earlier && player.team_id && <NextGame team={player.team_id} />}
-        {has && <Section id="stats"><PlayerStats key={player.id} player={player} /></Section>}
+        {has && <Section id="stats"><PlayerStats key={player.id} player={player} /><ProfileLeaders kind="players" /></Section>}
         <Section id="games">
           {games.error && <div className="mb-4"><PanelFailed title="Games" error={games.error} retry={games.retry} /></div>}
           {!period.last10 && <SeasonHighs rows={rows} />}
