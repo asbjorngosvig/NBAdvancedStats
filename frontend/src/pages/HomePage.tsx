@@ -135,7 +135,7 @@ export function HomePage() {
   return (
     <>
       <MyTeam>
-        <h1 className="mb-6 flex items-center justify-center gap-3 text-[34px] font-extrabold sm:text-[46px]"><Logo className="size-10 sm:size-13" />NBAdvancedStats</h1>
+        <h1 className="mb-6 flex items-center justify-center gap-3 text-[min(34px,8.6vw)] font-extrabold sm:text-[46px]"><Logo className="size-10 shrink-0 sm:size-13" />TheStatsMerchant</h1>
         <Search big />
       </MyTeam>
       <BestGames />

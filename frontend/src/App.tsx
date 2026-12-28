@@ -64,7 +64,7 @@ export function App() {
           <Link to="/ratings" className="underline hover:text-ink">How the ratings work</Link>
         </p>
         <p>Unofficial project, not affiliated with or endorsed by the NBA.</p>
-        <p className="mt-1">Contact: <a className="underline hover:text-ink" href="mailto:asbjorngosvig.dev@gmail.com">asbjorngosvig.dev@gmail.com</a></p>
+        <p className="mt-1">Contact: <a className="underline hover:text-ink" href="mailto:thestatsmerchant.contact@gmail.com">thestatsmerchant.contact@gmail.com</a></p>
       </footer>
     </>
   )
