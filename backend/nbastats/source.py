@@ -159,17 +159,6 @@ def parse_injury_report(pages: list[list[tuple[float, float, str]]]) -> Table:
     return Table(["GAME_DATE", "MATCHUP", "TEAM_NAME", "PLAYER_NAME", "STATUS", "KIND", "REASON"], found)
 
 
-LINEUPS = "https://stats.nba.com/js/data/leaders/00_daily_lineups_{:%Y%m%d}.json"
-
-
-def parse_lineups(payload: dict) -> Table:
-    """The starters in the games of a day. The others are in the file without a position."""
-    return Table(["GAME_ID", "TEAM_ID", "PLAYER_ID", "POSITION"], [
-        [g["gameId"], g[side]["teamId"], p["personId"], p["position"]]
-        for g in payload["games"] for side in ("homeTeam", "awayTeam") for p in g[side]["players"]
-        if p.get("position") and p.get("lineupStatus") == "Confirmed"])
-
-
 def parse(payload: dict, result_set: str | None = None) -> Table:
     if "scoreboard" in payload:
         return parse_scoreboard(payload)
@@ -265,19 +254,15 @@ class NbaSource:
         """The report of a time in New York, which is a quarter of an hour. None if there isn't one."""
         return self._file(INJURY_REPORT.format(at), lambda answer: parse_injury_report(pdf_words(answer.content)))
 
-    def starters(self, day: date) -> Table | None:
-        """Everyone who started on a day. None if there is no file, but being refused is an error."""
-        return self._file(LINEUPS.format(day), lambda answer: parse_lineups(answer.json()), missing=(404,))
-
-    def _file(self, address: str, read, missing=(403, 404)) -> Table | None:
-        """By default 403 is a missing file too, as the store with the injury reports answers that for unknown names."""
+    def _file(self, address: str, read) -> Table | None:
+        """403 is a missing file too, as the store with the injury reports answers that for unknown names."""
         error = None
         for attempt in range(self.attempts):
             time.sleep(self.delay if attempt == 0 else 10 * attempt)
             try:
                 answer = requests.get(address, timeout=self.timeout, headers={
                     "User-Agent": "Mozilla/5.0", "Referer": "https://www.nba.com/"})
-                if answer.status_code in missing:
+                if answer.status_code in (403, 404):
                     return None
                 answer.raise_for_status()
                 return read(answer)
