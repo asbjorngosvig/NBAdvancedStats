@@ -27,6 +27,8 @@ def run(monkeypatch, tmp_path):
     monkeypatch.setattr(update.injuries, "update", lambda con, source, season, log: Source.injuries.append(season) or 0)
     monkeypatch.setattr(update.starters, "fill",
                         lambda con, source, season, log, force: Source.starters.append((season, force)) or 0)
+    Source.trophies = []
+    monkeypatch.setattr(update.trophies, "fill", lambda con, source, season, log: Source.trophies.append(season) or 0)
     monkeypatch.setattr(update, "current_season", lambda: "2026-27")
     return lambda *args: update.main(["--db", str(tmp_path / "t.sqlite"), "--season", "2026-27", *args])
 
@@ -154,3 +156,13 @@ def test_season_types_follow_the_calendar(day, count):
 @pytest.mark.parametrize("day, season", [(date(2026, 9, 30), "2025-26"), (date(2026, 10, 1), "2026-27")])
 def test_season_changes_in_october(day, season):
     assert update.current_season(day) == season
+
+
+def test_trophies_are_asked_for_in_the_current_season_only(run):
+    run("--season-type", "Playoffs", "--only", "team_hustle")
+    assert Source.trophies == []
+    run("--season-type", "Playoffs", "--only", "player_awards")
+    run("--season-type", "Playoffs")
+    assert Source.trophies == ["2026-27"] * 2
+    run("--season-type", "Playoffs", "--season", "2025-26")
+    assert len(Source.trophies) == 2

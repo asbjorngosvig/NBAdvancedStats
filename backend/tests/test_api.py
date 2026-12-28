@@ -192,6 +192,14 @@ def test_schedule(get, games, monkeypatch, params, expected):
     assert [g["id"] for g in get("/schedule", **params)["rows"]] == [f"g{i}" for i in expected]
 
 
+def test_trophies_of_a_player(get, con):
+    assert get("/players/101")["trophies"] == []  # before they are downloaded
+    db.save_slice(con, "player_awards", ["AWARD", "AWARD_SEASON"], [["NBA Champion", "2022-23"]], "All", "All",
+                  {"PLAYER_ID": 101})
+    assert get("/players/101")["trophies"] == [{"name": "NBA champion", "seasons": ["2022-23"]}]
+    assert get("/players/102")["trophies"] == []
+
+
 def test_schedule_contents(get, games):
     result = get("/schedule", end="2026-12-23")
     game, = result["rows"]
@@ -200,6 +208,37 @@ def test_schedule_contents(get, games):
                             "top_scorers": []}
     assert (game["away"]["score"], game["national_tv"], game["neutral"]) == (102, "ABC", False)
     assert [s["season_type"] for s in get("/status")["seasons"]] == [ST]  # the schedule is not a part of the season
+
+
+def test_the_games_of_the_next_week_have_a_watchability(get, con, games, monkeypatch):
+    monkeypatch.setattr(api, "game_day", lambda: date(2026, 12, 25))
+    found = {}
+    monkeypatch.setattr(api.watch, "stars",
+                        lambda ratings, out=(): found.update(out=out) or {1: 0 if 101 in out else 30})
+
+    def worth():
+        with con:
+            db.new_data_version(con)
+        return {g["id"]: g["watch"] for g in get("/schedule", season=S)["rows"]}
+    before = worth()
+    # Not the finished, live and postponed games, nor those with a team that has not played: nothing is known about it.
+    assert {i for i, w in before.items() if w} == {"g4", "g7"}
+    assert set(before["g4"]) == {"score", "strength", "even", "stars"} and found["out"] == set()
+    with monkeypatch.context() as m:
+        m.setattr(api.watch, "DAYS", 2)
+        assert {i for i, w in worth().items() if w} == {"g4"}  # g7 is three days away
+    with con:
+        con.executemany("UPDATE players SET PLAYER_FIRST_NAME = ?, PLAYER_LAST_NAME = 'Doe' WHERE PERSON_ID = ?",
+                        [("Jo", 101), ("Di", 102)])
+    # The one who rests can't play either, but someone who is only questionable may.
+    report = [("Jo Doe", "Out", "Rest"), ("Di Doe", "Questionable", "Injury/Illness")]
+    monkeypatch.setattr(api.injuries, "of_team", lambda con, season, team: ("now", [
+        {"PLAYER_NAME": n, "STATUS": s, "KIND": kind, "REASON": ""} for n, s, kind in report if team == 1]))
+    after = worth()
+    assert found["out"] == {101}
+    assert after["g4"]["stars"] < before["g4"]["stars"] and after["g4"]["strength"] == before["g4"]["strength"]
+    monkeypatch.setattr(api.Season, "rated_players", lambda self: [])
+    assert not any(worth().values())  # nobody has a rating at the start of a season
 
 
 def test_schedule_has_the_top_scorers_of_finished_games(get, con, games):
@@ -856,19 +895,22 @@ def test_game_log_has_the_score_from_the_side_of_the_team(get, con, games):
 
 def test_lineups(get, con):
     base = [{"GROUP_ID": g, "GROUP_NAME": n, "GP": 1, "MIN": m}
-            for g, n, m in (("-1-2-", "A - B", 10), ("-101-102-", "J - D", 30), ("-5-6-", "x", 20))]
+            for g, n, m in (("-1-2-", "A - B", 10), ("-101-7-8-9-102-", "J - G - H - I - D", 30), ("-5-6-", "x", 20))]
     save(con, "lineups_base", base, const={"TEAM_ID": 1})
-    save(con, "lineups_advanced", [{"GROUP_ID": "-101-102-", "MIN": 999, "NET_RATING": 5.0}], const={"TEAM_ID": 1})
+    save(con, "lineups_advanced", [{"GROUP_ID": "-101-7-8-9-102-", "MIN": 999, "NET_RATING": 5.0}],
+         const={"TEAM_ID": 1})
     result = get("/teams/1/lineups", min_minutes=15, limit=1)
     assert result["total"] == 2 and len(result["rows"]) == 1
     row = result["rows"][0]
     assert (row["MIN"], row["NET_RATING"]) == (30, 5.0)
     with con:
         con.execute("UPDATE calc_player SET BPM_POSITION = CASE PLAYER_ID WHEN 101 THEN 5 ELSE 1 END")
+        con.execute("UPDATE players SET POSITION = CASE PERSON_ID WHEN 101 THEN 'C' ELSE 'G' END")
         db.new_data_version(con)
     rows = get("/teams/1/lineups", min_minutes=15)["rows"]
-    assert [r["PLAYERS"] for r in rows] == [[{"id": 102, "name": "D"}, {"id": 101, "name": "J"}],  # guard to center
-                                            [{"id": None, "name": "x"}]]  # another number of names than of players
+    assert [r["PLAYERS"] for r in rows] == [  # guard to center, and nothing is known about the others
+        [{"id": i, "name": n} for i, n in ((102, "D"), (7, "G"), (8, "H"), (9, "I"), (101, "J"))],
+        [{"id": None, "name": "x"}]]  # another number of names than of players
 
 
 def test_on_off(get, con):

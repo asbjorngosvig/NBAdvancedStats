@@ -61,7 +61,7 @@ export function DiagramView({ draw, label, kind = "players", marked: known = [],
       onKeyDown={press} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setAt(-1)}>
       <svg role="img" aria-label={label} viewBox={`0 0 ${width} ${height}`} fontFamily={FONT} className="block w-full">
         {body}
-        {spot && <circle cx={spot.x} cy={spot.y} r={11} fill="none" stroke="var(--ink)" strokeWidth={2} />}
+        {spot && (spot.row && spot.area ? <rect x={1} y={spot.area.y + 1} width={spot.area.w - 2} height={spot.area.h - 2} rx={6} fill="none" stroke="var(--ink)" strokeWidth={2} /> : <circle cx={spot.x} cy={spot.y} r={11} fill="none" stroke="var(--ink)" strokeWidth={2} />)}
       </svg>
       {/* The mouse does not take the focus from the diagram, because the box closes without it. */}
       <div className={spot ? `panel absolute z-20 w-max cursor-default px-3 py-2 text-[13px] shadow-lg ${kept ? "" : "pointer-events-none"}` : "sr-only"}

@@ -30,6 +30,7 @@ see [Deployment](#deployment).
 - [x] Website: the record each team would be expected to have from its points
 - [x] Website: diagrams of players and teams, which can be downloaded as images
 - [x] Website: careers of players beside each other in a diagram
+- [x] Website: a graphic that compares two players, which can be downloaded and shared
 - [x] Website: my team, with its games first
 - [x] Website: Pick a player, a game of picking the better of two players without their names, with what others picked
 - [x] Website: a page about privacy
@@ -113,9 +114,10 @@ tomorrow, so each team keeps its last list until there is a newer one. A team in
 seven days before. `--only injuries` gets nothing else. If a report can't be read, the old lists stay and say from which day they are.
 
 It also gets the starters of every finished game and their positions, one file for each day (`--only starters`). The first
-run gets the whole season. The depth chart of a team is made from them: the starters are those who start at least half of their
-last ten games, and the others are placed by position and minutes. A position is the average of the player's starts and
-the one estimated from the box score. Injured players keep their place, but those who
+run gets the whole season. The depth chart of a team is made from them and
+from who was on the court together: in every lineup the five players get one position each, by height, weight, listed position and who has the
+ball, and the minutes are added up. A player is listed at every position with at least 30% of the time. The starters are the five with the most minutes
+at positions where they play, and those who start at least half of their last ten games go first. Injured players keep their place, but those who
 have not played for the team this season are left out. Without the starters of a game the chart uses the others, and
 `--force` asks for them again.
 
@@ -145,6 +147,16 @@ not the games. The whole database is then about 30 MB. It can be stopped and sta
 where games or players are missing. `--season 2012-13` repeats one season, `--allow-fewer` accepts a season with fewer games
 than expected, and `--db` works as above.
 
+Championships, MVPs and other honors are downloaded one player at a time, which takes about 15 minutes for the league, and
+about an hour with `--everyone`, which also gets those who only played in earlier seasons:
+
+```powershell
+.venv\Scripts\python -m nbastats.trophies --everyone
+```
+
+It continues where it stopped. After that the download job asks again for 40 players every time, so new honors appear within
+about a month.
+
 A database from before the stats of earlier seasons were kept only has careers. Run the command again, or let the
 download job do it: it gets every season again once.
 
@@ -168,7 +180,7 @@ http://localhost:8000/api/docs shows every option and lets you try it out.
 |---|---|
 | `/api/status` | Seasons in the database, number of games, last update. `complete` seasons have everything, others only the calculated stats. `last_10` says whether the last ten games can be chosen |
 | `/api/groups` | The groups of stats and the stats in each |
-| `/api/schedule` | Upcoming and played games, by date, team or status, with the top scorers of finished games |
+| `/api/schedule` | Upcoming and played games, by date, team or status, with the top scorers of finished games and, for the next seven days, how worth watching a game is expected to be (`watch.py`) |
 | `/api/games/{id}` | One game: points per quarter, records, team stats and everyone who played, or before it the chance of winning |
 | `/api/best-games` | The best performances by Game Score in each game of the latest days, with its start, so that the website can pick the visitor's own latest day |
 | `/api/live` | The scores of games being played, each with the time it is from, and final scores until the database has them |
@@ -277,15 +289,15 @@ to the API and answer every other unknown address with `index.html`.
 |---|---|
 | `/` | Search, my team, the five best players in overall, offensive and defensive rating, points, assists and rebounds, the best teams, and the top of the standings |
 | `/players`, `/teams` | Tables divided into categories, with tiers from S+ to F. The address holds the category, sorting and filters, so a view can be shared. The back button goes to the category before, as with the tabs of leaders and diagrams. Players can be filtered by position, conference, team and age |
-| `/players/{id}`, `/teams/{id}` | This season and the career of a player, with a table of all seasons where each leads to its page. Percentiles, games, shot zones, play types, on/off, for players season highs, and for teams lineups, players, injuries and depth |
+| `/players/{id}`, `/teams/{id}` | This season, the career and the trophies of a player, with a table of all seasons where each leads to its page. Percentiles, games, shot zones, play types, on/off, for players season highs, and for teams lineups, players, injuries and depth |
 | `/leaders/players`, `/leaders/teams` | The five best in twelve stats, and in every stat of a category |
-| `/compare/players?ids=1,2`, `/compare/teams?ids=1,2` | Up to four side by side, two of them with the stats between them, and with the best number in each row marked. The names stay at the top, and on phones the cards are small so that the numbers start on the first screen. Players with too few minutes also get bars |
-| `/diagrams` | Make a diagram of players or teams: scatter plot, bars, radar, the trend of a stat through the season, or careers side by side. The address holds everything that is chosen |
+| `/compare/players?ids=1,2`, `/compare/teams?ids=1,2` | Up to four side by side, two of them with the stats between them, and with the best number in each row marked. The names stay at the top, and on phones the cards are small so that the numbers start on the first screen. Players with too few minutes also get bars. Two players have a link to a graphic of them |
+| `/diagrams` | Make a diagram of players or teams: scatter plot, bars, radar, the trend of a stat through the season, careers side by side, or two players against each other. The address holds everything that is chosen |
 | `/pick-a-player` | Two players without their names. Pick the better one, and see who they are, which one our rating prefers and what others picked. `/blind-test`, its old address, leads there |
 | `/glossary` | Every stat in plain words |
 | `/ratings` | How the ratings and the tiers work |
 | `/privacy` | What is saved about visitors, why and for how long |
-| `/standings`, `/schedule` | Both conferences or, with `view=expected`, the record of each team beside the one expected from its points, and a week of games with the top scorers of finished ones and a button for more |
+| `/standings`, `/schedule` | Both conferences or, with `view=expected`, the record of each team beside the one expected from its points, and a week of games with the top scorers of finished ones, the watchability of those in the next seven days, and a button for more |
 | `/games/{id}` | One game. Every place that shows a game leads here |
 
 The tables, leaders, comparison, diagrams and the pages of players and teams have a choice of season: this one, the last ten games, or an
@@ -301,7 +313,9 @@ tables of all players and teams also when a number is pressed. For the Tab key e
 The badge next to a player or team comes from their overall rating: S+ from 97, S from 90, A from 70,
 B from 50, C from 40, D from 30 and F below, so that S is rare and S+ very rare. There is no fixed number of
 places in a tier. The colours of single stats use the same limits on the percentile instead, so S+ is the top
-3%, S the top 10% and so on.
+3%, S the top 10% and so on. Differences without a percentile, such as plus/minus, the net rating
+in the standings and a team with and without a player, are green above zero and red below it, like wins and losses. Stats
+that are neither good nor bad, such as pace and minutes, have no colour.
 
 Player and team pages show the last five results, and the next game of the team with the day, time and channel, but not
 when an earlier season is chosen. Both have a bar that scrolls to the parts of the page: stats, games, shots, seasons and game log for a player, and stats, schedule, injuries, depth, roster and game log for a team. A part that is not there has no button.
@@ -354,6 +368,7 @@ game keeps it open with links, and the address can be shared with a button.
 | Type | Shows |
 |---|---|
 | Scatter plot | Two stats for the whole league with the averages. Teams are their logos, and up to ten players or teams are pointed out |
+| Two players | Two players facing each other in eight stats: all-round, scoring, defense or impact. The one who is ahead has the colour and a box around the number. Only players |
 | Bars | One stat, for the 5 to 30 highest or lowest, with the chosen ones pointed out. Those further down come after them with their place. Or only the chosen ones, up to 20 |
 | Radar | The percentiles of up to three in 3 to 10 stats. Those with too few minutes are placed where their numbers would be among the ranked |
 | Trend | One stat in every game, for up to three, with the average of the last 5, 10 or 20 games. Percentages are made shots through attempts in all of those games. Only for this season |
@@ -364,10 +379,14 @@ in all of the first year begins the year after. A season that is missed later is
 A traded player has one number for the whole season. The dashed end is the season that is not over yet. Our seasons begin with 2003-04, so players who came to the league before
 that, or whose first year is not known, get no line, and the page says so.
 
-Where a low number is good, the scatter plot turns the axis around, and the radar has it further out. The scatter plot
+The bars of two players start at zero, and the longer one of a stat is always as long as there is room. A number below zero has no bar. Nobody is ahead
+when the shown numbers are equal, when one is missing, or when only one of the two has enough minutes or shots to be ranked. The same goes for
+the best number on the comparison page. All of the stats are calculated, so every season and the last ten games have them.
+
+Where a low number is good, the scatter plot turns the axis around, the radar has it further out, and the graphic of two players says so. The scatter plot
 and the lists of the highest and lowest leave out players with too few minutes to be ranked, but the scatter plot can show everyone.
 
-"Download image" gives a PNG that is 1600 pixels wide, in the light or dark colours of the page, with the title, the season and the name of the site. It is
+"Download image" gives a PNG that is 1600 pixels wide, in the light or dark colours of the page, with the title or the names of the two players, the season and the name of the site. It is
 made in the browser. `Diagrams.tsx` draws both the page and the image, and `picture.tsx` makes the PNG.
 
 #### Logos of teams
@@ -488,6 +507,7 @@ failed, incomplete or outdated datasets. It exits with code 1 if the data has er
 | `backend/nbastats/db.py` | Database storage |
 | `backend/nbastats/calculate.py` | Calculates season stats and stores them |
 | `backend/nbastats/history.py` | Downloads and calculates earlier seasons |
+| `backend/nbastats/trophies.py` | Downloads championships, MVPs and other honors |
 | `backend/nbastats/periods.py` | Points per quarter, part of the download job |
 | `backend/nbastats/game.py` | Team and player stats of one game |
 | `backend/nbastats/career.py` | Adds up careers |
