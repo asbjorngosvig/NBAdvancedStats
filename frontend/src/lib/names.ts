@@ -6,7 +6,7 @@ export const FULL_NAMES: Record<string, string> = {
   GP: "Games played", MIN_PG: "Minutes per game", PTS: "Points", REB: "Rebounds", AST: "Assists",
   STL: "Steals", BLK: "Blocks", TOV: "Turnovers", PF: "Personal fouls", OREB: "Offensive rebounds", DREB: "Defensive rebounds",
   FGM: "Field goals made", FGA: "Field goals attempted", FG_PCT: "Field goal percentage", FG3M: "Three-pointers made",
-  FG3A: "Three-pointers attempted", FG3_PCT: "Three-point percentage", FG3A_RATE: "Three-point attempt rate",
+  FG3A: "Three-pointers attempted", FG3_PCT: "Three-point percentage", REAL_3P_PCT: "Real three-point percentage", FG3A_RATE: "Three-point attempt rate",
   FTA: "Free throws attempted", FT_PCT: "Free throw percentage", FTA_RATE: "Free throw rate", FTM_RATE: "Free throw rate",
   TS_PCT: "True shooting percentage", EFG_PCT: "Effective field goal percentage", USG_PCT: "Usage rate",
   PER: "Player Efficiency Rating", BPM: "Box Plus/Minus", OBPM: "Offensive Box Plus/Minus", DBPM: "Defensive Box Plus/Minus",

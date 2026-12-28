@@ -20,7 +20,7 @@ import { downloadPicture } from "../lib/picture"
 import { share } from "../lib/share"
 import { useNarrow } from "../lib/narrow"
 import { usePeriod } from "../lib/period"
-import { groupsNeeded, MODES, MODES_FOR, statName, type Column, type Mode } from "../lib/stats"
+import { groupsNeeded, MODES, MODES_FOR, REAL_FG3, statName, type Column, type Mode } from "../lib/stats"
 import { teamName } from "../lib/teams"
 import { RATING, RATINGS } from "../lib/tiers"
 import { shortNames } from "./ComparePage"
@@ -267,8 +267,8 @@ function Maker({ kind, type, params, set }: { kind: Kind; type: Exclude<DiagramT
   )
 }
 
-// The stats that are calculated for every season.
-const CAREER_STATS = choices("players", (c) => c.group === "calculated" && !RATINGS.includes(c.stat))
+// The stats that are stored for every season.
+const CAREER_STATS = choices("players", (c) => c.group === "calculated" && ![...RATINGS, REAL_FG3.stat].includes(c.stat))
 
 /** A stat in every season of a few players, side by side from the first one. It has all seasons, so there is no choice of season. */
 function CareerMaker({ params, set }: { params: URLSearchParams; set: ReturnType<typeof useAddress>[1] }) {

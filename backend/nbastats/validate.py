@@ -231,7 +231,8 @@ def validate_earlier(con, season: str) -> tuple[list[str], list[str]]:
                SUM(FORM IS NULL) no_form FROM calc_team WHERE SEASON_TYPE = ? GROUP BY SEASON""", args)}
     # Careers have the same numbers, from the same download.
     players = {r["SEASON"]: r["n"] for r in con.execute(f"""
-        SELECT SEASON, SUM(c.GP IS NOT h.GP OR c.PTS IS NOT h.PTS) n
+        SELECT SEASON, SUM(c.GP IS NOT h.GP OR c.PTS IS NOT h.PTS OR c.FG3M IS NOT h.FG3M
+                           OR c.FG3A IS NOT h.FG3A) n
         FROM (SELECT * FROM calc_player WHERE SEASON_TYPE = ?) c
         FULL JOIN (SELECT * FROM {career.HISTORY} WHERE SEASON_TYPE = ?) h USING (SEASON, PLAYER_ID)
         GROUP BY SEASON""", args * 2)}
@@ -250,6 +251,23 @@ def validate_earlier(con, season: str) -> tuple[list[str], list[str]]:
     return errors, warnings
 
 
+def validate_threes(con, season: str) -> tuple[list[str], list[str]]:
+    """What Real 3P% is made of, see calc/threes.py."""
+    errors = []
+    # In no season since 2003-04 was the league below 34% or above 37%.
+    for r in con.execute("""SELECT SEASON, SUM(FG3M) made, SUM(FG3A) attempted FROM calc_player
+                            WHERE SEASON_TYPE = ? AND SEASON <= ? GROUP BY SEASON""", (career.SEASON_TYPE, season)):
+        # The first days of a season can be anything.
+        if (r["attempted"] or 0) >= 5000 and not 0.32 < r["made"] / r["attempted"] < 0.39:
+            errors.append(f"threes: {r['SEASON']} has a league average of {r['made'] / r['attempted']:.1%}")
+    players = [dict(r) for r in con.execute("SELECT * FROM calc_player WHERE SEASON = ? AND SEASON_TYPE = ?",
+                                            (season, career.SEASON_TYPE))]
+    if wrong := [p for p, real in career.real_threes(con, season, players).items() if real is not None
+                   and not 0.2 < real < 0.5]:
+        errors.append(f"threes: {len(wrong)} players have an impossible Real 3P%, such as player {wrong[0]}")
+    return errors, []
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--season", default=current_season())
@@ -264,7 +282,7 @@ def main(argv=None) -> int:
     with closing(con):
         errors, warnings = validate(con, a.season, a.season_type)
         if a.season_type == career.SEASON_TYPE and not (errors and errors[0].startswith("no game logs")):
-            for check in (validate_careers, validate_earlier):
+            for check in (validate_careers, validate_earlier, validate_threes):
                 more = check(con, a.season)
                 errors, warnings = errors + more[0], warnings + more[1]
     for w in warnings:

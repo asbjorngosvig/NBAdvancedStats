@@ -157,6 +157,14 @@ describe.each(["players", "teams"] as Kind[])("categories for %s", (kind) => {
   })
 })
 
+it("has Real 3P% only for players, beside 3P%", () => {
+  const stats = (kind: Kind) => CATEGORIES[kind].map((c) => columnsOf(c).map((s) => s.stat)).filter((c) => c.includes("REAL_3P_PCT"))
+  expect(stats("teams")).toEqual([])
+  expect(stats("players")).toHaveLength(1)
+  expect(stats("players")[0].join()).toContain("FG3_PCT,REAL_3P_PCT")
+  expect(PROFILE.players.find((p) => p.name === "Shooting")!.columns.map((c) => c.stat)).toContain("REAL_3P_PCT")
+})
+
 describe("loading", () => {
   it("asks once for the same address, but asks again after an error", async () => {
     clearAnswers()

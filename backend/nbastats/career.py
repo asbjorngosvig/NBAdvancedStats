@@ -3,6 +3,8 @@
 Earlier seasons come from player_history, one row per player and season, filled by history.py.
 The season that is shown comes from calc_player, so that a career is always as recent as the season.
 """
+from .calc.threes import real_percentage
+
 HISTORY = "player_history"  # the table, and the row in dataset_status
 ALL_PLAYERS = "all_players"  # everyone who ever played, also from history.py
 SEASON_TYPE = "Regular Season"
@@ -83,3 +85,26 @@ def of_player(con, season: str, player: int, this_season: dict | None) -> dict |
     rows = earlier + ([this_season] if this_season else [])
     stats = total(rows)
     return stats and {"seasons": sum(bool(r["GP"]) for r in rows), "games": stats["GP"], "stats": stats}
+
+
+def league_threes(con, season: str, players: list[dict]) -> float | None:
+    """The league's 3P% in this season, with these players, and the season before it, if that is stored."""
+    before = con.execute(f"SELECT SUM(FG3M), SUM(FG3A) FROM {HISTORY} WHERE SEASON = ? AND SEASON_TYPE = ?",
+                         (season_name(int(season[:4]) - 1), SEASON_TYPE)).fetchone() if stored_seasons(con) else (0, 0)
+    made, attempted = (sum(p[c] for p in players) + (b or 0) for c, b in zip(("FG3M", "FG3A"), before, strict=True))
+    return made / attempted if attempted else None
+
+
+def real_threes(con, season: str, players: list[dict]) -> dict[int, float | None]:
+    """Real 3P% of everyone in calc_player for a regular season, from what was known then. See calc/threes.py.
+
+    Earlier seasons that are not stored are left out. history.py starts with the longest career of today, in 2003-04, so
+    the shots that others took before that are missing, and they lean more on the league average.
+    """
+    earlier = {r["PLAYER_ID"]: (r["made"], r["attempted"]) for r in con.execute(
+        f"""SELECT PLAYER_ID, SUM(FG3M) made, SUM(FG3A) attempted FROM {HISTORY}
+            WHERE SEASON < ? AND SEASON_TYPE = ? GROUP BY PLAYER_ID""",
+        (season, SEASON_TYPE))} if stored_seasons(con) else {}
+    league = league_threes(con, season, players)
+    return {p["PLAYER_ID"]: real_percentage(p["FG3M"], p["FG3A"], *earlier.get(p["PLAYER_ID"], (0, 0)), league)
+            for p in players}
