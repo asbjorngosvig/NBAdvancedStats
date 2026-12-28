@@ -84,27 +84,6 @@ function Injuries({ id }: { id: number }) {
   )
 }
 
-type Place = { position: string; players: { id: number; name: string; starts: number; games: number; status: string | null }[] }
-
-/** Who plays where, the starter first. */
-function Depth({ id }: { id: number }) {
-  const { data, error, retry } = useApi<{ rows: Place[] }>(usePeriod().path(`/teams/${id}/depth`))
-  if (error) return <div className="mb-4"><PanelFailed title="Depth" error={error} retry={retry} /></div>
-  if (!data) return null
-  const deepest = Math.max(1, ...data.rows.map((r) => r.players.length))
-  return (
-    <Panel title="Depth" className="mb-4">
-      {!data.rows.length ? <p className="text-soft">No games played yet.</p>
-      : <SmallTable left pin label="Depth" head={[["Pos", "Position"], ...["Starter", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th"].slice(0, deepest).map((name, i): [string, string] => [name, i ? `${name} choice at the position` : "First choice at the position"])]}
-        rows={data.rows.map((r) => ({ key: r.position, cells: [<span className="text-soft">{r.position}</span>, ...Array.from({ length: Math.min(deepest, 8) }, (_, i) => {
-          const p = r.players[i]
-          return p && <span className={i ? "[&_a]:font-medium" : ""}><NameLink kind="players" id={p.id}>{p.name}</NameLink>
-            {p.status && <span className={`ml-1.5 text-[12px] font-bold ${p.status === "Out" ? "text-bad" : "text-soft"}`} title={`${p.status} in the injury report`}>{p.status}</span>}</span>
-        })] }))} />}
-    </Panel>
-  )
-}
-
 function Lineups({ id }: { id: number }) {
   const { data, error, retry } = useApi<{ rows: ({ PLAYERS: { id: number | null; name: string }[] } & Record<string, unknown>)[] }>(usePeriod().path(`/teams/${id}/lineups?min_minutes=20&limit=8`))
   if (error) return <PanelFailed title="Most used lineups" error={error} retry={retry} />
@@ -133,7 +112,7 @@ export function TeamPage() {
       {error ? <Failed error={error} retry={retry} missing={period.missing(period.earlier ? `This team did not play in ${period.value}.` : "There is no team here.")} />
       : !team ? <Loading /> : <>
         <TeamCard team={team} />
-        <SectionBar key={team.id} names={["Stats", ...(period.earlier ? [] : ["Schedule", "Injuries", "Depth"]), "Roster", ...(withGames ? ["Game log"] : [])]} />
+        <SectionBar key={team.id} names={["Stats", ...(period.earlier ? [] : ["Schedule", "Injuries"]), "Roster", ...(withGames ? ["Game log"] : [])]} />
         <RecentGames rows={games.data?.rows}>
           <Headline id={team.id} stats={team.stats} />
           {!period.earlier && <NextGame team={team.id} />}
@@ -142,7 +121,6 @@ export function TeamPage() {
         <Section id="stats"><ProfilePanel kind="teams" id={team.id} stats={team.stats} /></Section>
         {!period.earlier && <Section id="schedule"><Upcoming key={team.id} id={team.id} /></Section>}
         {!period.earlier && <Section id="injuries"><Injuries key={team.id} id={team.id} /></Section>}
-        {!period.earlier && <Section id="depth"><Depth key={team.id} id={team.id} /></Section>}
         <Section id="roster"><Roster id={team.id} /></Section>
         {period.complete && <Lineups id={team.id} />}
         {period.complete && <div className="gap-4 lg:columns-2 [&>*]:break-inside-avoid [&>*+*]:mt-4">

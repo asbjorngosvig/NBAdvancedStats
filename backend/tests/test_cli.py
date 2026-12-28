@@ -26,7 +26,7 @@ def run(monkeypatch, tmp_path):
     monkeypatch.setattr(update.periods, "fill", lambda con, source, season, log: Source.quarters.append(season) or 0)
     monkeypatch.setattr(update.injuries, "update", lambda con, source, season, log: Source.injuries.append(season) or 0)
     monkeypatch.setattr(update.starters, "fill",
-                        lambda con, source, season, log, force: Source.starters.append((season, force)) or 0)
+                        lambda con, source, season, log, force=False: Source.starters.append((season, force)) or 0)
     Source.trophies = []
     monkeypatch.setattr(update.trophies, "fill", lambda con, source, season, log: Source.trophies.append(season) or 0)
     monkeypatch.setattr(update, "current_season", lambda: "2026-27")
@@ -129,8 +129,10 @@ def test_starters_can_be_asked_for_alone_and_can_fail(run, monkeypatch):
     Source.finished = False
     run("--season-type", "PlayIn", "--only", "hustle")
     assert Source.starters == []
-    assert run("--season-type", "PlayIn", "--only", "starters") == 0 and Source.starters == [("2026-27", False)]
-    assert run("--season-type", "PlayIn", "--force") == 0 and Source.starters[-1] == ("2026-27", True)
+    assert run("--season-type", "PlayIn", "--only", "starters") == 0
+    assert Source.starters == [("2026-27", False), ("2025-26", False)]  # the season before is for the positions
+    assert run("--season-type", "PlayIn", "--force") == 0
+    assert Source.starters[2:] == [("2026-27", True), ("2025-26", False)]
     monkeypatch.setattr(update.starters, "fill", lambda *args, **kw: 2)
     assert run("--season-type", "PlayIn") == 1
 

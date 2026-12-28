@@ -114,12 +114,9 @@ tomorrow, so each team keeps its last list until there is a newer one. A team in
 seven days before. `--only injuries` gets nothing else. If a report can't be read, the old lists stay and say from which day they are.
 
 It also gets the starters of every finished game and their positions, one file for each day (`--only starters`). The first
-run gets the whole season. The depth chart of a team is made from them and
-from who was on the court together: in every lineup the five players get one position each, by height, weight, listed position and who has the
-ball, and the minutes are added up. A player is listed at every position with at least 30% of the time. The starters are the five with the most minutes
-at positions where they play, and those who start at least half of their last ten games go first. Injured players keep their place, but those who
-have not played for the team this season are left out. Without the starters of a game the chart uses the others, and
-`--force` asks for them again.
+run gets this season and the one before, and `--force` asks again for games without starters. The site shows the position a player starts at the most,
+and a second one with at least 30% of the starts, from the last season or two with at least 5 starts. Only starts that agree with NBA.com's list of players
+count, because a third guard is called a small forward in a lineup. The others have the position from that list, which is only guard, forward or center.
 
 The job then calculates season stats from the game logs, which takes a few seconds. If that
 fails, the download is kept, the previous calculated stats stay, and the next run tries again.
@@ -198,7 +195,6 @@ http://localhost:8000/api/docs shows every option and lets you try it out. It is
 | `/api/players/{id}/seasons` | One row for every season of a player, the latest first, with the teams and the main stats. The same whichever season is chosen |
 | `/api/players/{id}/shot-defense` | How opponents shoot against a player |
 | `/api/teams/{id}/injuries` | Injured players, their status and injury, and when the list is from |
-| `/api/teams/{id}/depth` | The players at each position, the starter first |
 | `/api/teams/{id}/lineups` | Five-man lineups, each from guard to center |
 
 To put another database in place, such as a backup, first stop the API and all jobs. Then delete
@@ -289,7 +285,7 @@ to the API and answer every other unknown address with `index.html`.
 |---|---|
 | `/` | Search, my team, the five best players in overall, offensive and defensive rating, points, assists and rebounds, the best teams, and the top of the standings |
 | `/players`, `/teams` | Tables divided into categories, with tiers from S+ to F. The address holds the category, sorting and filters, so a view can be shared. The back button goes to the category before, as with the tabs of leaders and diagrams. Players can be filtered by position, conference, team and age |
-| `/players/{id}`, `/teams/{id}` | This season, the career and the trophies of a player, with a table of all seasons where each leads to its page. Percentile bars, for a player of every stat in the tables in the same categories, games, shot zones, play types, on/off, for players season highs, and for teams lineups, players, injuries and depth |
+| `/players/{id}`, `/teams/{id}` | This season, the career and the trophies of a player, with a table of all seasons where each leads to its page. Percentile bars, for a player of every stat in the tables in the same categories, games, shot zones, play types, on/off, for players season highs, and for teams lineups, players and injuries |
 | `/leaders/players`, `/leaders/teams` | The five best in twelve stats, and in every stat of a category |
 | `/compare/players?ids=1,2`, `/compare/teams?ids=1,2` | Up to four side by side, two of them with the stats between them, and with the best number in each row marked. The names stay at the top, and on phones the cards are small so that the numbers start on the first screen. Players with too few minutes also get bars. Two players have a link to a graphic of them |
 | `/diagrams` | Make a diagram of players or teams: scatter plot, bars, radar, the trend of a stat through the season, careers side by side, or two players against each other. The address holds everything that is chosen |
@@ -318,7 +314,7 @@ in the standings and a team with and without a player, are green above zero and 
 that are neither good nor bad, such as pace and minutes, have no colour.
 
 Player and team pages show the last five results, and the next game of the team with the day, time and channel, but not
-when an earlier season is chosen. Both have a bar that scrolls to the parts of the page: stats, games, shots, seasons and game log for a player, and stats, schedule, injuries, depth, roster and game log for a team. A part that is not there has no button.
+when an earlier season is chosen. Both have a bar that scrolls to the parts of the page: stats, games, shots, seasons and game log for a player, and stats, schedule, injuries, roster and game log for a team. A part that is not there has no button.
 This season is also shown at a glance, with every game of the regular season in order. A team has a bar for each game: up and green for a win, down and red
 for a loss, and full from 30 points, with a line for the games that are left. A player has a square for each game with the Game Score, stronger from 5, 12, 20 and 30. An empty square is a
 game that the player missed. Those before the first one played are left out, and so are all of them for a player who has had several teams, because the day of
@@ -514,6 +510,7 @@ failed, incomplete or outdated datasets. It exits with code 1 if the data has er
 | `backend/nbastats/calc/` | The formulas, without database access. `recent.py` is for the last ten games |
 | `backend/nbastats/api.py` | The API |
 | `backend/nbastats/nicknames.py` | Nicknames of teams and players, for the search |
+| `backend/nbastats/lineup.py` | The order of the players in a lineup, from guard to center |
 | `backend/nbastats/chances.py` | The chance of winning a game, from the scores of earlier games |
 | `backend/nbastats/rating.py` | The ratings of players and teams |
 | `backend/nbastats/pairs.py`, `backend/nbastats/answers.py` | The pairs of Pick a player, and how many picked each player |

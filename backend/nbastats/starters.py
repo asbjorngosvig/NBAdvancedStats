@@ -1,9 +1,12 @@
 """Who started every game, and at which position. NBA.com has one file with the lineups of all games of a day.
 
 Part of the update job. It asks only for days with a finished game whose starters are missing, so it is safe to stop
-and start again. The first run gets the whole season, one request per day.
+and start again. The first run gets this season and the one before, one request per day.
+
+These are the positions that the site shows. NBA.com's list of players only has guard, forward and center, and calls
+Luka Dončić a forward and guard. It is used for those who hardly ever start.
 """
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import date, timedelta
 
 from . import db
@@ -15,6 +18,9 @@ TABLE = "starters"
 COLUMNS = ["TEAM_ID", "PLAYER_ID", "POSITION"]
 POSITIONS = ["PG", "SG", "SF", "PF", "C"]
 MAX_FAILURES = 3  # days in a row without an answer
+ENOUGH = 5  # starts that say where a player plays
+SHARE = 0.3  # of those starts, for a second position
+EXACT = {"G": ["PG", "SG"], "F": ["SF", "PF", "C"], "C": ["PF", "C"]}  # many big players are listed as forwards
 GIVE_UP = timedelta(days=3)  # after this, a game that is not in the file never will be
 
 
@@ -84,9 +90,29 @@ def fill(con, source, season: str, today: date | None = None, log=print, force: 
     return failed
 
 
-def positions(con, season: str, team: int) -> dict[tuple[str, int], int]:
-    """The position from 1 to 5 of every start for a team, by game and player."""
+def starts(con) -> dict[int, list[Counter]]:
+    """How often each player started at each position, by season with the latest first."""
     if not has_table(con, TABLE):
         return {}
-    return {(r["GAME_ID"], r["PLAYER_ID"]): POSITIONS.index(r["POSITION"]) + 1
-            for r in con.execute(f"SELECT * FROM {TABLE} WHERE SEASON = ? AND TEAM_ID = ?", (season, team))}
+    found = defaultdict(lambda: defaultdict(Counter))
+    for player, season, position, n in con.execute(
+            f"""SELECT PLAYER_ID, SEASON, POSITION, COUNT(*) FROM {TABLE} WHERE PLAYER_ID IS NOT NULL
+                GROUP BY PLAYER_ID, SEASON, POSITION ORDER BY SEASON DESC"""):
+        found[player][season][position] = n
+    return {player: list(seasons.values()) for player, seasons in found.items()}
+
+
+def usual(seasons: list[Counter], listed: str | None) -> str | None:
+    """Where a player starts, such as "PG" or "SF-PF", the most common first. From this season, or also earlier ones
+    for who has too few starts. Without enough of them it is `listed`, the position in NBA.com's list of players.
+
+    A lineup has one player at each position, so a third guard is the small forward in it. That is why only starts at
+    positions that agree with the list count."""
+    agree = {position for part in (listed or "").split("-") for position in EXACT.get(part, ())}
+    counted = Counter()
+    for season in seasons:
+        counted += Counter({p: n for p, n in season.items() if p in agree or not listed})
+        if counted.total() >= ENOUGH:
+            often = sorted(counted, key=lambda p: (-counted[p], POSITIONS.index(p)))
+            return "-".join(often[:1] + [p for p in often[1:2] if counted[p] >= SHARE * counted.total()])
+    return listed

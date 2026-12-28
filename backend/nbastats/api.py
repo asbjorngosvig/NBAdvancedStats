@@ -30,9 +30,9 @@ from . import (
     career,
     chances,
     db,
-    depth,
     game,
     injuries,
+    lineup,
     live,
     nicknames,
     pairs,
@@ -476,6 +476,12 @@ def people(season: Season) -> list[dict]:
          "TEAM_ABBREVIATION": p["TEAM_ABBREVIATION"], "POSITION": p["POSITION"]} for p in season.table("calc_player")]
 
 
+def position_of(season: Season, id: int | None, listed: str | None) -> str | None:
+    """Where a player starts, such as "PG" or "SF-PF", or what NBA.com's list says, such as "G" or "F-G"."""
+    starts = cache.get(season.database.version, ("starts",), lambda: starters.starts(season.con))
+    return starters.usual(starts.get(id, []), listed)
+
+
 def find(season: Season, words: list[str], same) -> tuple[list[dict], list[dict]]:
     """Teams and players, first those with exactly this nickname, and then the highest rated.
     Players without a rating come last, by minutes."""
@@ -490,7 +496,8 @@ def find(season: Season, words: list[str], same) -> tuple[list[dict], list[dict]
         return {r[key]: (-(r.get("RATING") or 0), -(r.get("MIN") or 0)) for r in season.whole.table(table)}
 
     best = order("calc_player", "PLAYER_ID")
-    players = [{"id": p["PERSON_ID"], "name": full_name(p), "team": p["TEAM_ABBREVIATION"], "position": p["POSITION"],
+    players = [{"id": p["PERSON_ID"], "name": full_name(p), "team": p["TEAM_ABBREVIATION"],
+                "position": position_of(season, p["PERSON_ID"], p["POSITION"]),
                 "nickname": nickname(nicknames.PLAYERS.get(plain(full_name(p))))}
                for p in people(season) if matches(full_name(p), nicknames.PLAYERS.get(plain(full_name(p))))]
     players.sort(key=lambda p: (not p["nickname"], best.get(p["id"], (0, 0)), p["name"]))
@@ -934,7 +941,8 @@ def table(season: CurrentSeason, kind: KindName, group: str = "calculated",
     def keep(r):
         b = base.get(r[k.id], {})
         return ((team_id is None or (b or r).get("TEAM_ID") == team_id)
-                and (position is None or position in (b.get("POSITION") or "").split("-"))
+                and (position is None or position in  # PG and SG are guards too
+                     [p[-1:] for p in (position_of(season, r[k.id], b.get("POSITION")) or "").split("-")])
                 and (not conference or conferences.get((b or r).get("TEAM_ID")) == conference)
                 and (not by_age or right_age(ages.get(r[k.id])))
                 and (b.get("GP") or 0) >= min_games and (b.get("MIN") or 0) >= min_minutes
@@ -953,10 +961,13 @@ def table(season: CurrentSeason, kind: KindName, group: str = "calculated",
     def percentile_of(r):
         return {c: place(c, r[c], field[c], ranks_for(r[k.id], c, r))["percentile"] for c in wanted}
 
+    def where(r):
+        return {"position": position_of(season, r[k.id], base.get(r[k.id], {}).get("POSITION"))}
+
     return season.answer(group=group, total=len(rows), rows=[
         {"id": r[k.id], "name": r[k.name],
          "team_id": base.get(r[k.id], r).get("TEAM_ID"), "team": base.get(r[k.id], r).get("TEAM_ABBREVIATION"),
-         **({"position": base.get(r[k.id], {}).get("POSITION")} if kind == "players" else {}),
+         **(where(r) if kind == "players" else {}),
          **({"percentiles": percentile_of(r)} if percentiles else {}),
          **{c: r[c] for c in wanted}} for r in rows[offset:offset + limit]])
 
@@ -1010,7 +1021,7 @@ def player(season: CurrentSeason, id: Id):
         team_id=info.get("TEAM_ID") or (row and row["TEAM_ID"]),
         team=info.get("TEAM_ABBREVIATION") or (row and row["TEAM_ABBREVIATION"]),
         teams_this_season=row["TEAMS"].split(", ") if row else [],
-        position=info.get("POSITION") or (row and row["POSITION"]), age=base.get("AGE"),
+        position=position_of(season, id, info.get("POSITION") or (row and row["POSITION"])), age=base.get("AGE"),
         number=info.get("JERSEY_NUMBER"), height=info.get("HEIGHT"), weight=info.get("WEIGHT"),
         college=info.get("COLLEGE"), country=info.get("COUNTRY"),
         draft={"year": info.get("DRAFT_YEAR"), "round": info.get("DRAFT_ROUND"), "pick": info.get("DRAFT_NUMBER")},
@@ -1167,7 +1178,8 @@ def hurt(season: Season, id: int, only_hurt=True) -> tuple[str | None, list[dict
     minutes = {p["PLAYER_ID"]: p["MIN"] for p in season.whole.table("calc_player")}
     names = {}
     for p in sorted(season.whole.table("players"), key=lambda p: p["TEAM_ID"] == id):  # the team's own players win
-        names[same_name(full_name(p))] = {"id": p["PERSON_ID"], "name": full_name(p), "position": p["POSITION"]}
+        names[same_name(full_name(p))] = {"id": p["PERSON_ID"], "name": full_name(p),
+                                          "position": position_of(season, p["PERSON_ID"], p["POSITION"])}
     rows = [{**names.get(same_name(p["PLAYER_NAME"]), {"id": None, "name": p["PLAYER_NAME"], "position": None}),
              "status": p["STATUS"], "injury": p["REASON"] or None}
             for p in listed if (p["KIND"] == "Injury/Illness" or not only_hurt) and p["STATUS"] in UNAVAILABLE]
@@ -1175,49 +1187,25 @@ def hurt(season: Season, id: int, only_hurt=True) -> tuple[str | None, list[dict
     return updated, rows
 
 
-def positions_of(season: Season, id: int) -> tuple[dict, dict]:
-    """The official starts of a team's players, and how well each position fits everyone. See depth.py."""
-    guesses = {p["PLAYER_ID"]: p["BPM_POSITION"] for p in season.whole.table("calc_player")}
-    track = {p["PLAYER_ID"]: p for p in season.whole.table("player_track_possessions")}
-    fits = {(i := p["PERSON_ID"]): depth.misfits(depth.size(p, guesses.get(i)), depth.ball(track.get(i)))
-            for p in season.whole.table("players")}
-    return starters.positions(season.con, season.season, id), fits
-
-
 def ids_in(lineup: dict) -> list[int]:
     return [int(p) for p in lineup["GROUP_ID"].split("-") if p]
-
-
-@app.get("/api/teams/{id}/depth")
-def depth_chart(season: CurrentSeason, id: Id):
-    """The players of a team at each position, the starter first. Some are at more than one. `starts` and `minutes` are
-    from the last ten games that the player played for the team, and `status` is from the injury report."""
-    listed = {p["PERSON_ID"]: p for p in season.whole.rows("players", "AND TEAM_ID = ?", (id,))}
-    played = [g for g in season.whole.rows("player_games", "AND TEAM_ID = ? ORDER BY GAME_DATE DESC, GAME_ID DESC",
-                                           (id,)) if g["PLAYER_ID"] in listed]
-    starts, fits = positions_of(season, id)
-    together = [(ids_in(r), r["MIN"]) for r in season.whole.rows("lineups_base", "AND TEAM_ID = ?", (id,)) if r["MIN"]]
-    status = {p["id"]: p["status"] for p in hurt(season, id)[1]}
-    places = depth.chart(depth.roles(played, starts, depth.minutes_at(together, starts, fits)))
-    return season.answer(rows=[] if not played else [
-        {"position": position, "players": [
-            {"id": p["id"], "name": full_name(listed[p["id"]]), "games": p["games"], "starts": p["starts"],
-             "minutes": round(p["minutes"], 1), "status": status.get(p["id"])} for p in players]}
-        for position, players in zip(starters.POSITIONS, places, strict=True)])
 
 
 @app.get("/api/teams/{id}/lineups")
 def lineups(season: CurrentSeason, id: Id, min_minutes: Annotated[int, Query(ge=0, le=5000)] = 0,
             limit: Annotated[int, Query(ge=1, le=500)] = 50):
     """Five-man lineups, most used first. MIN is the season total, and PLAYERS go from guard to center."""
-    _, fits = positions_of(season, id)
+    guesses = {p["PLAYER_ID"]: p["BPM_POSITION"] for p in season.whole.table("calc_player")}
+    track = {p["PLAYER_ID"]: p for p in season.whole.table("player_track_possessions")}
+    fits = {(i := p["PERSON_ID"]): lineup.misfits(lineup.size(p, guesses.get(i)), lineup.ball(track.get(i)))
+            for p in season.whole.table("players")}
 
     def five(r):
         ids, names = ids_in(r), r["GROUP_NAME"].split(" - ")
         if len(ids) != len(names):
             return [{"id": None, "name": n} for n in names]  # not known who is who
         name = dict(zip(ids, names, strict=True))
-        return [{"id": i, "name": name[i]} for i in (depth.line_up(ids, fits) if len(ids) == 5 else ids)]
+        return [{"id": i, "name": name[i]} for i in (lineup.line_up(ids, fits) if len(ids) == 5 else ids)]
 
     advanced = {r["GROUP_ID"]: r for r in season.rows("lineups_advanced", "AND TEAM_ID = ?", (id,))}
     rows = [{**r, **{c: v for c, v in advanced.get(r["GROUP_ID"], {}).items() if c not in r},
