@@ -144,6 +144,16 @@ not the games. The whole database is then about 30 MB. It can be stopped and sta
 where games or players are missing. `--season 2012-13` repeats one season, `--allow-fewer` accepts a season with fewer games
 than expected, and `--db` works as above.
 
+Championships, MVPs and other honors are downloaded one player at a time, which takes about 15 minutes for the league, and
+about an hour with `--everyone`, which also gets those who only played in earlier seasons:
+
+```powershell
+.venv\Scripts\python -m nbastats.trophies --everyone
+```
+
+It continues where it stopped. After that the download job asks again for 40 players every time, so new honors appear within
+about a month.
+
 A database from before the stats of earlier seasons were kept only has careers. Run the command again, or let the
 download job do it: it gets every season again once.
 
@@ -273,7 +283,7 @@ to the API and answer every other unknown address with `index.html`.
 |---|---|
 | `/` | Search, my team, the five best players in overall, offensive and defensive rating, points, assists and rebounds, the best teams, and the top of the standings |
 | `/players`, `/teams` | Tables divided into categories, with tiers from S+ to F. The address holds the category, sorting and filters, so a view can be shared. The back button goes to the category before, as with the tabs of leaders and diagrams. Players can be filtered by position, conference, team and age |
-| `/players/{id}`, `/teams/{id}` | This season and the career of a player, with a table of all seasons where each leads to its page. Percentiles, games, shot zones, play types, on/off, for players season highs, and for teams lineups, players, injuries and depth |
+| `/players/{id}`, `/teams/{id}` | This season, the career and the trophies of a player, with a table of all seasons where each leads to its page. Percentiles, games, shot zones, play types, on/off, for players season highs, and for teams lineups, players, injuries and depth |
 | `/leaders/players`, `/leaders/teams` | The five best in twelve stats, and in every stat of a category |
 | `/compare/players?ids=1,2`, `/compare/teams?ids=1,2` | Up to four side by side, two of them with the stats between them, and with the best number in each row marked. The names stay at the top, and on phones the cards are small so that the numbers start on the first screen. Players with too few minutes also get bars |
 | `/diagrams` | Make a diagram of players or teams: scatter plot, bars, radar, the trend of a stat through the season, or careers side by side. The address holds everything that is chosen |
@@ -451,6 +461,7 @@ failed, incomplete or outdated datasets. It exits with code 1 if the data has er
 | `backend/nbastats/db.py` | Database storage |
 | `backend/nbastats/calculate.py` | Calculates season stats and stores them |
 | `backend/nbastats/history.py` | Downloads and calculates earlier seasons |
+| `backend/nbastats/trophies.py` | Downloads championships, MVPs and other honors |
 | `backend/nbastats/periods.py` | Points per quarter, part of the download job |
 | `backend/nbastats/game.py` | Team and player stats of one game |
 | `backend/nbastats/career.py` | Adds up careers |

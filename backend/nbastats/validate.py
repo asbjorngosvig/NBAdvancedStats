@@ -8,7 +8,7 @@ import sys
 from contextlib import closing
 from datetime import date
 
-from . import calculate, career, db, injuries, periods, starters
+from . import calculate, career, db, injuries, periods, starters, trophies
 from .datasets import SCHEDULE, WHOLE_SEASON, build_catalog
 from .update import current_season
 
@@ -268,6 +268,29 @@ def validate_threes(con, season: str) -> tuple[list[str], list[str]]:
     return errors, []
 
 
+def validate_trophies(con, season: str) -> tuple[list[str], list[str]]:
+    """Championships, MVPs and other honors, see trophies.py."""
+    if not periods.has_table(con, trophies.ASKED):
+        return [], ["trophies: none, run nbastats.trophies"]
+    errors, warnings = [], []
+    # An honor that a player can only get once a season, so a second one is a mistake.
+    twice = con.execute(f"""SELECT COUNT(*) FROM (SELECT 1 FROM {trophies.TABLE} WHERE AWARD IN
+                            ({', '.join('?' * len(trophies.SHOWN))})
+                            GROUP BY PLAYER_ID, AWARD, AWARD_SEASON HAVING COUNT(*) > 1)""",
+                        list(trophies.SHOWN)).fetchone()[0]
+    if twice:
+        errors.append(f"trophies: {twice} are there twice for the same season")
+    for award in ("NBA Most Valuable Player", "NBA Finals Most Valuable Player"):
+        for r in con.execute(f"""SELECT AWARD_SEASON, COUNT(DISTINCT PLAYER_ID) n FROM {trophies.TABLE} WHERE AWARD = ?
+                                 GROUP BY AWARD_SEASON HAVING n > 1""", (award,)):
+            errors.append(f"trophies: {r['n']} players have {award} in {r['AWARD_SEASON']}")
+    missing = con.execute(f"""SELECT COUNT(DISTINCT PERSON_ID) FROM players WHERE SEASON = ? AND PERSON_ID NOT IN
+                              (SELECT PLAYER_ID FROM {trophies.ASKED})""", (season,)).fetchone()[0]
+    if missing:
+        warnings.append(f"trophies: {missing} players were not asked for yet")
+    return errors, warnings
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--season", default=current_season())
@@ -282,7 +305,7 @@ def main(argv=None) -> int:
     with closing(con):
         errors, warnings = validate(con, a.season, a.season_type)
         if a.season_type == career.SEASON_TYPE and not (errors and errors[0].startswith("no game logs")):
-            for check in (validate_careers, validate_earlier, validate_threes):
+            for check in (validate_careers, validate_earlier, validate_threes, validate_trophies):
                 more = check(con, a.season)
                 errors, warnings = errors + more[0], warnings + more[1]
     for w in warnings:

@@ -10,7 +10,7 @@ import sys
 import time
 from datetime import date
 
-from . import calculate, db, history, injuries, periods, starters
+from . import calculate, db, history, injuries, periods, starters, trophies
 from .datasets import SCHEDULE, WHOLE_SEASON, build_catalog
 from .source import NbaSource, SourceError
 
@@ -144,6 +144,8 @@ def main(argv=None) -> int:
         failed += periods.fill(con, source, a.season, lambda m: print(m, flush=True))
     if not a.only or a.only in starters.TABLE:
         failed += starters.fill(con, source, a.season, log=lambda m: print(m, flush=True), force=a.force)
+    if a.season == current_season() and (not a.only or a.only in trophies.TABLE):
+        failed += trophies.fill(con, source, a.season, log=lambda m: print(m, flush=True))
     if not a.only:
         failed += history.keep_complete(con, source, lambda m: print(m, flush=True))
     return 1 if failed else 0

@@ -47,7 +47,7 @@ export function PlayerCard({ player }: { player: Player }) {
   return (
     <ProfileCard photo={credit && { ...credit, src: `/photos/${player.id}.webp` }} team={player.team} mark={player.number ?? ""} behind={player.team ?? ""} name={last ? [first, last] : ["", first]} about={about}
       note={earlier.length > 0 && <>Also played for <TeamNames teams={earlier} /> {period.last10 ? "in these games" : period.earlier ? `in ${player.season}` : "this season"}</>}
-      compare={narrow ? undefined : compare(player)} facts={narrow ? [] : facts(player)}
+      compare={narrow ? undefined : compare(player)} facts={narrow ? [] : facts(player)} trophies={player.trophies}
       rating={<><OverallRating stat={player.stats[RATING]} /><RatingParts offense={player.stats.OFFENSE_RATING} defense={player.stats.DEFENSE_RATING} /></>} />
   )
 }
