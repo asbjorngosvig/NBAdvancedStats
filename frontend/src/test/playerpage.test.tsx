@@ -1,0 +1,110 @@
+import { screen, waitFor, within } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { expect, it, vi } from "vitest"
+import { seasonHighs } from "../components/SeasonHighs"
+import type { GameRow } from "../components/Sections"
+import { address, fake, open } from "./site"
+
+const NONE = { PTS: 0, REB: 0, AST: 0, STL: 0, BLK: 0, FG3M: 0 }
+const row = (day: string, stats: Record<string, number | null>, changes: Partial<GameRow> = {}): GameRow =>
+  ({ GAME_ID: day, GAME_DATE: day, START_UTC: null, MATCHUP: "T1 vs. T2", WL: "W", TEAM_SCORE: 100, OPP_SCORE: 90, MIN: 30, ...NONE, ...stats, ...changes }) as GameRow
+const highs = (rows: GameRow[]) => seasonHighs(rows).map((h) => `${h.label} ${h.value} ${h.game.GAME_ID}`)
+
+it("finds the best game of the season in each stat", () => {
+  expect(highs([
+    row("2026-11-03", { PTS: 20, REB: 11, AST: 3, STL: 1, BLK: 0, FG3M: 2 }),
+    row("2026-11-02", { PTS: 9, REB: 12, AST: 2, STL: 0, BLK: 4, FG3M: 1 }),
+    row("2026-11-01", { PTS: 30, REB: 10, AST: 7, STL: 0, BLK: 1, FG3M: 6 }),
+  ])).toEqual(["PTS 30 2026-11-01", "REB 12 2026-11-02", "AST 7 2026-11-01", "STL 1 2026-11-03", "BLK 4 2026-11-02", "3PM 6 2026-11-01"])
+})
+
+it("takes the latest of equal games in any order, and leaves out a stat without any", () => {
+  const rows = [row("2026-11-01", { PTS: 25 }), row("2026-11-09", { PTS: 25 }), row("2026-11-05", { PTS: 25 })]
+  expect(highs(rows)).toEqual(["PTS 25 2026-11-09"])
+  expect(highs(rows.toReversed())).toEqual(["PTS 25 2026-11-09"])
+  expect(highs(rows.map((r) => ({ ...r, PTS: 0 })))).toEqual([])
+})
+
+it("does not count missing numbers or a game that is still being played", () => {
+  expect(highs([row("2026-11-03", { PTS: 50 }, { WL: null }), row("2026-11-02", { PTS: null, REB: 3 }), row("2026-11-01", { PTS: 8, REB: null })]))
+    .toEqual(["PTS 8 2026-11-01", "REB 3 2026-11-02"])
+})
+
+it("has no highs for a player with one game or none", () => {
+  expect(highs([])).toEqual([])
+  expect(highs([row("2026-11-01", { PTS: 20 })])).toEqual([])
+  expect(highs([row("2026-11-02", { PTS: 20 }, { WL: null }), row("2026-11-01", { PTS: 20 })])).toEqual([])
+})
+
+const list = async () => within((await screen.findByRole("heading", { name: "Season highs" })).closest("section")!).getAllByRole("listitem")
+
+it("shows each high with the opponent and the visitor's own day, also from before a trade, and leads to the game", async () => {
+  const start = "2026-11-20T00:30:00Z" // the evening before in America
+  fake.replies["/api/players/11/games"] = { rows: [row("2026-12-01", { PTS: 12, FG3M: 4 }, { START_UTC: "2026-12-01T17:00:00Z" }),
+    row("2026-11-19", { PTS: 41 }, { GAME_ID: "old", START_UTC: start, MATCHUP: "T3 @ T4" })] }
+  open("/players/11")
+  const day = new Date(start).toLocaleDateString("en-US", { month: "short", day: "numeric" })
+  const items = await list()
+  expect(items.map((i) => i.textContent)).toEqual([`PTS41@T4${day}`, "3PM4vsT2Dec 1"])
+  const link = within(items[0]).getByRole("link", { name: `41 points, @ T4, ${day}` })
+  expect(link.getAttribute("href")).toBe("/games/old")
+  fake.game = { ...fake.game!, id: "old" }
+  await userEvent.click(link)
+  expect(address).toBe("/games/old")
+})
+
+it("has season highs only where the page is about the whole season", async () => {
+  fake.replies["/api/players/11/games"] = { rows: [row("2026-12-02", { PTS: 12 }), row("2026-12-01", { PTS: 9 })] }
+  open("/players/11?season=last-10")
+  await screen.findByRole("region", { name: "Game log" })
+  expect(screen.queryByRole("heading", { name: "Season highs" })).toBeNull()
+})
+
+const bar = () => within(screen.getByRole("navigation", { name: "On this page" })).getAllByRole("button").map((b) => b.textContent)
+const PLAYER = "/api/players/14", OLD = { id: 14, name: "Old Timer", team: "T1", team_id: 1, position: "F", season: "2026-27", teams_this_season: ["T1"], qualified: true, draft: { year: null, round: null, pick: null } }
+const STATS = { GP: { value: 2, rank: 1, of: 30, percentile: 50 } }
+
+it("has a bar with the parts of the page, and leaves out those that are not there", async () => {
+  const zones = { stats: { MID_RANGE_FGA: { value: 3 } } }
+  Object.assign(fake.replies, { [PLAYER]: { ...OLD, stats: STATS, seasons: ["2026-27", "2025-26"] }, [`${PLAYER}/stats/shot_zones`]: zones,
+    [`${PLAYER}/games`]: { rows: [row("2026-12-01", { PTS: 9 })] } })
+  open("/players/14")
+  await screen.findByRole("region", { name: "Game log" })
+  expect(bar()).toEqual(["Stats", "Games", "Shots", "Seasons", "Game log"])
+  for (const name of ["stats", "games", "shots", "seasons", "game-log"]) expect(document.getElementById(name)).toBeTruthy()
+})
+
+it("has no buttons for the seasons of a rookie, or for shots when there were none", async () => {
+  Object.assign(fake.replies, { [PLAYER]: { ...OLD, stats: STATS, seasons: ["2026-27"] }, [`${PLAYER}/stats/shot_zones`]: { stats: { MID_RANGE_FGA: { value: 0 } } },
+    [`${PLAYER}/games`]: { rows: [row("2026-12-01", { PTS: 9 })] } })
+  open("/players/14")
+  await screen.findByRole("region", { name: "Game log" })
+  await waitFor(() => expect(bar()).toEqual(["Stats", "Games", "Game log"]))
+})
+
+it("keeps the button for games when they could not be loaded, but not the one for the log", async () => {
+  fake.broken = /players\/11\/games/
+  open("/players/11")
+  await screen.findByRole("heading", { name: "Games" })
+  expect(bar()).toEqual(["Stats", "Games", "Shots"])
+})
+
+it("has no bar when there is only one part to go to", async () => {
+  open("/players/14") // has not played this season
+  await screen.findByText(/has not played this season/)
+  expect(screen.queryByRole("navigation", { name: "On this page" })).toBeNull()
+  await userEvent.click(screen.getByRole("link", { name: "See 2025-26" }))
+  await screen.findByRole("region", { name: "2025-26" })
+  expect(screen.queryByRole("navigation", { name: "On this page" })).toBeNull() // one season, with only its stats
+})
+
+it("has the details and the button to compare once, after the numbers on a phone", async () => {
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("639px"), addEventListener() {}, removeEventListener() {} }))
+  open("/players/11")
+  const details = await screen.findByRole("region", { name: "Details" }), numbers = screen.getByRole("region", { name: "2026-27" })
+  expect(numbers.compareDocumentPosition(details)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  expect(details.textContent).toContain("Denmark")
+  expect(screen.getAllByText("Denmark")).toHaveLength(1)
+  expect(within(details).getByRole("link", { name: "Compare" }).getAttribute("href")).toBe("/compare/players?ids=11")
+  expect(within(screen.getByRole("main")).getAllByRole("link", { name: "Compare" })).toHaveLength(1)
+})

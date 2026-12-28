@@ -154,6 +154,30 @@ def test_a_failure_keeps_the_last_score_and_waits_longer_every_time(clock):
     assert scores.failures == 0
 
 
+def test_a_final_score_stays_until_the_database_has_the_result(clock):
+    source = Source(row("a", status="final"), row("b"), row("c", status="final"))
+    scores, day = live.Scores(source, clock), "2026-12-27"
+    scores.games({"a": day, "b": day, "c": day})
+    clock.now += 7 * 24 * 3600
+    late = {"a": day, "b": day}  # the database has c now
+    assert [g["GAME_ID"] for g in scores.games({}, late)] == ["a"]  # b was never seen to end
+    assert len(source.asked) == 1  # and nobody asked about games that are this old
+    source.rows = [row("d")]
+    scores.games({"d": "2027-01-03"}, late)
+    assert {d: set(games) for d, games in scores.known.items()} == {day: {"a", "b"}, "2027-01-03": {"d"}}
+    clock.now += live.WAIT
+    scores.games({"d": "2027-01-03"})
+    assert set(scores.known) == {"2027-01-03"}  # nothing is kept after that
+
+
+def test_a_restart_forgets_old_scores_and_asks_again_for_the_new_ones(clock):
+    source = Source(row("new", status="final"), row("old", status="final"))
+    scores = live.Scores(source, clock)
+    assert scores.games({}, {"old": "2026-12-26"}) == [] and source.asked == []
+    found = scores.games({"new": "2026-12-27"}, {"old": "2026-12-26"})
+    assert [g["GAME_ID"] for g in found] == ["new"] and source.asked == [date(2026, 12, 27)]
+
+
 def test_nothing_is_known_when_the_first_request_fails(clock):
     source = Source()
     source.rows = None
@@ -211,6 +235,24 @@ def save_games(*games):
     columns = ["GAME_ID", "GAME_DATE", "START_UTC", "STATUS"]
     db.save_slice(con, "schedule", columns, [list(g) for g in games], "2026-27", "All", {})
     con.close()
+
+
+def test_the_api_keeps_a_result_after_a_day_until_the_schedule_has_it(get, monkeypatch):
+    now, client = datetime.now(UTC), TestClient(api.app)
+
+    def starts(hours, status="scheduled"):
+        start = (now + timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        save_games(("a", "2026-12-27", start, status), ("b", "2026-12-27", start, status))
+
+    def ids():
+        return [g["id"] for g in client.get("/api/live").json()["games"]]
+    starts(-15)
+    games, asked = get(row("a", status="final"), row("b"))
+    assert [g["id"] for g in games] == ["a", "b"]
+    starts(-40)
+    assert ids() == ["a"]
+    starts(-40, "final")
+    assert ids() == [] and len(asked) == 1
 
 
 def test_only_games_that_have_begun_are_asked_for(get):

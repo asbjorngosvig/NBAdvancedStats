@@ -3,10 +3,11 @@ import userEvent from "@testing-library/user-event"
 import { MemoryRouter } from "react-router"
 import { beforeAll, beforeEach, expect, it, vi } from "vitest"
 import { DiagramView } from "../components/DiagramView"
-import { bars, course, PictureSvg, radar, scatter, type Drawn } from "../components/Diagrams"
+import { bars, careers, course, PictureSvg, radar, scatter, type Drawn } from "../components/Diagrams"
 import type { GameRow } from "../components/Sections"
-import type { Row } from "../lib/api"
-import { around, choices, dayTicks, examples, LOG_STATS, nameOf, ordered, overlap, parseIds, percentileOf, placeLabels, rolling, START, textWidth, ticks, tickTexts, wrap, type LogStat } from "../lib/diagram"
+import type { Careers, Row, SeasonRow } from "../lib/api"
+import { around, careerLine, choices, dayTicks, examples, LOG_STATS, nameOf, ordered, overlap, parseIds, percentileOf, placeLabels, rolling, START, textWidth, ticks, tickTexts, wrap, type LogStat } from "../lib/diagram"
+import { addDays, localDay, visitorDay } from "../lib/dates"
 import { downloadPicture, fileName } from "../lib/picture"
 import { share } from "../lib/share"
 import { columnFor } from "../lib/leaders"
@@ -73,10 +74,33 @@ it("has round numbers beside the axes", () => {
   expect(tickTexts([0.525, 0.55], "share")).toEqual(["52.5%", "55.0%"])
   expect(tickTexts([-5, 0, 5], "signed")).toEqual(["−5", "0", "+5"])
   expect(around([4, 4])).toEqual([3.6, 4.4])
-  const at = (d: string) => Date.parse(d), day = (t: { at: number }) => new Date(t.at).toISOString().slice(5, 10)
+  const at = (d: string) => Date.parse(d), day = (t: { at: number }) => visitorDay(new Date(t.at)).slice(5)
   expect(dayTicks(at("2026-10-20"), at("2027-01-15"), 8).map(day)).toEqual(["11-01", "12-01", "01-01"])
-  expect(dayTicks(at("2026-12-01T20:00Z"), at("2026-12-09T20:00Z"), 4).map(day)).toEqual(["12-02", "12-04", "12-06", "12-08"])
+  expect(dayTicks(at("2026-12-01T20:00"), at("2026-12-09T20:00"), 4).map(day)).toEqual(["12-02", "12-04", "12-06", "12-08"])
   expect(wrap("one two three", 10, textWidth("one two", 10))).toEqual(["one two", "three"])
+})
+
+it.each(["America/Los_Angeles", "Europe/Copenhagen", "Pacific/Auckland"])("has the days of the visitor under a trend, in %s", (zone) => {
+  const before = new Intl.DateTimeFormat().resolvedOptions().timeZone
+  process.env.TZ = zone
+  try {
+    expect(new Intl.DateTimeFormat().resolvedOptions().timeZone).toBe(zone)
+    // Late evening in New York, and a game without a time.
+    const points = rolling([played("2026-12-01", { PTS: 1, START_UTC: "2026-12-02T03:00:00Z" }), played("2026-12-02", { PTS: 2, START_UTC: "2026-12-03T03:00:00Z" }),
+      played("2026-12-06", { PTS: 3, START_UTC: null })], log("PTS"), 1)
+    const marks = dayTicks(points[0].at - 86_400_000, points[2].at, 8)
+    for (const p of points) {
+      const day = localDay(p.game.START_UTC, p.game.GAME_DATE), last = marks.findLast((m) => m.at <= p.at)!
+      expect(visitorDay(new Date(last.at))).toBe(day) // so the dot is between its own day and the next one
+    }
+    // The clocks change in this time, and every mark is still at midnight.
+    const change = zone === "Pacific/Auckland" ? "2026-09-25" : "2026-10-23"
+    const across = dayTicks(Date.parse(`${change}T12:00`), Date.parse(`${addDays(change, 12)}T12:00`), 20)
+    expect(across.map((m) => visitorDay(new Date(m.at)))).toEqual(Array.from({ length: 12 }, (_, i) => addDays(change, i + 1)))
+    expect(across.every((m) => new Date(m.at).getHours() === 0)).toBe(true)
+  } finally {
+    process.env.TZ = before
+  }
 })
 
 it("never lets a label cover another, and leaves out those without room", () => {
@@ -453,4 +477,108 @@ it("goes through the numbers with the arrow keys", async () => {
   expect(said()).toContain("Cy Young")
   fireEvent.keyDown(diagram, { key: "Escape" })
   expect(said()).toBe("")
+})
+
+// Careers
+
+const season = (from: number, stats: object, teams = ["BOS"]): SeasonRow => ({ season: `${from}-${String(from + 1).slice(-2)}`, teams, stats: { GP: 50, ...stats } })
+const person = (id: number, name: string, rows: SeasonRow[], changes: object = {}) => ({ id, name, began: rows[0]?.season ?? null, complete: true, rows, ...changes })
+const reply = (...players: Careers["players"]) => { fake.replies["/api/careers"] = { season: "2026-27", unfinished: "2026-27", players } }
+
+it("numbers the seasons of a career from the first one, also after one that was missed", () => {
+  const rows = [season(2020, { PTS_PG: 10, PTS: 500 }), season(2021, { PTS_PG: 20, PTS: 1000 }), season(2023, { PTS_PG: null, PTS: null }), season(2024, { PTS_PG: 30, PTS: 300 }), season(2025, { PTS_PG: 31, PTS: 310 })]
+  expect(careerLine(rows, "PTS_PG").map((p) => [p.number, p.value, p.joined])).toEqual([[1, 10, false], [2, 20, true], [4, null, false], [5, 30, false], [6, 31, true]])
+  expect(careerLine(rows, "PTS", true).map((p) => [p.number, p.value, p.joined])).toEqual([[1, 500, false], [2, 1500, true], [4, 1500, true], [5, 1800, true], [6, 2110, true]])
+  expect(careerLine([season(1999, { PTS_PG: 1 }), season(2000, { PTS_PG: 2 })], "PTS_PG").map((p) => p.number)).toEqual([1, 2])
+  expect(careerLine([], "PTS")).toEqual([])
+})
+
+it("draws careers beside each other, with a gap for a missed season and dashes to the one that is not over", () => {
+  const lines = [{ id: 1, name: "Old", points: careerLine([2010, 2011, 2013, 2014].map((y) => season(y, { PTS_PG: y - 2000 })), "PTS_PG") },
+    { id: 2, name: "New", points: careerLine([2025, 2026].map((y) => season(y, { PTS_PG: 20 }, ["BOS", "NYK"])), "PTS_PG") }, { id: 3, name: "Rookie", points: careerLine([season(2026, { PTS_PG: 5, GP: 1 })], "PTS_PG") }]
+  for (const width of [340, 960]) {
+    const { spots, body } = careers({ lines, column: PTS, mode: "game", title: "Points per game", unfinished: "2026-27" })(width)
+    const { container } = render(<svg>{body}</svg>)
+    expect([...container.querySelectorAll("path")].map((p) => [p.getAttribute("d")!.replace(/[\d. ]/g, ""), !!p.getAttribute("stroke-dasharray")])).toEqual([["MLML", false], ["M", false], ["ML", true], ["", false]])
+    const at = (name: string) => spots.filter((s) => s.name === name).map((s) => s.x)
+    expect(at("New")).toEqual(at("Old").slice(0, 2)) // the second season is above the second season
+    expect(at("Rookie")[0]).toBe(at("Old")[0])
+    expect(spots.every((s) => s.x > 0 && s.x < width)).toBe(true)
+    expect(spots.find((s) => s.name === "New" && s.x > at("New")[0])!.text).toEqual(["20.0 points per game", "Season 2: 2026-27 so far, BOS and NYK", "50 games"])
+    expect(spots.find((s) => s.name === "Rookie")!.text[2]).toBe("1 game")
+  }
+})
+
+it("opens with examples, which make room for the first one who is chosen", async () => {
+  players()
+  reply(person(2544, "LeBron James", [season(2003, { PTS_PG: 21 }), season(2004, { PTS_PG: 27 })]), person(1629029, "Luka Dončić", [season(2018, { PTS_PG: 21.2 })]))
+  open("/diagrams?type=radar&season=last-10")
+  await userEvent.click(await screen.findByRole("tab", { name: "Careers" }))
+  expect(address).toBe("/diagrams?type=career")
+  await title("Points per game, season by season")
+  expect(fake.asked).toContain("/api/careers?ids=2544,201142,201939,1629029&columns=PTS_PG,GP")
+  expect(await numbers()).toEqual([["1", "21.0", "21.2"], ["2", "27.0", "–"]])
+  expect(screen.queryByRole("combobox", { name: "Season" })).toBeNull()
+  expect(screen.queryByText(/is not over yet/)).toBeNull() // nobody has played in it
+  reply(person(11, "Ann Čapek", [season(2025, { PTS_PG: 9 }), season(2026, { PTS_PG: 11 })]))
+  await userEvent.type(screen.getByRole("combobox", { name: "Add a player" }), "ann{Enter}")
+  await waitFor(() => expect(address).toBe("/diagrams?type=career&ids=11"))
+  await waitFor(() => expect(words(drawing())).toContain("Ann Čapek"))
+  expect(words(drawing())).not.toContain("LeBron James")
+  expect(screen.getByText("2026-27 is not over yet, and is dashed.")).toBeTruthy()
+  await userEvent.click(screen.getByRole("button", { name: "Remove Ann Čapek" }))
+  expect(await screen.findByText("Add a player to start.")).toBeTruthy()
+  expect(address).toBe("/diagrams?type=career&ids=none")
+})
+
+it("adds up a career, and only offers stats that every season has", async () => {
+  reply(person(11, "Ann Čapek", [season(2020, { PTS_PG: 10, PTS: 500, TS_PCT: 0.5 }), season(2021, { PTS_PG: 20, PTS: 1000, TS_PCT: 0.61 })]))
+  open("/diagrams?type=career&ids=11&stat=DRIVES&mode=36")
+  await title("Points per game, season by season")
+  await userEvent.selectOptions(screen.getByRole("combobox", { name: "Box score numbers" }), "total")
+  await title("Career points, season by season")
+  expect(address).toContain("mode=total")
+  expect(await numbers()).toEqual([["1", "500"], ["2", "1,500"]])
+  const stats = screen.getByRole("combobox", { name: "Stat" })
+  expect(within(stats).queryByRole("option", { name: /Drives|Overall rating|Defense rating/ })).toBeNull()
+  await userEvent.selectOptions(stats, "TS_PCT")
+  await title("True shooting percentage, season by season")
+  expect(screen.queryByRole("combobox", { name: "Box score numbers" })).toBeNull()
+})
+
+it("draws no line for someone whose first seasons are missing or not known", async () => {
+  reply(person(1, "Early Bird", [season(2003, { PTS_PG: 24 })], { began: "1996-97", complete: false }), person(2, "Unknown Man", [season(2005, { PTS_PG: 4 })], { began: null, complete: false }), person(11, "Ann Čapek", [season(2020, { PTS_PG: 10 })]))
+  open("/diagrams?type=career&ids=1,2,11,99")
+  await title("Points per game, season by season")
+  expect(screen.getByText("Early Bird began in 1996-97, and not every season since then is here, so there is no line.")).toBeTruthy()
+  expect(screen.getByText("It is not known when Unknown Man began, so there is no line.")).toBeTruthy()
+  expect(screen.getByText(/Someone in this address has not played/)).toBeTruthy()
+  expect(words(drawing()).join(" ")).not.toMatch(/Early|Unknown/)
+  expect(await numbers()).toEqual([["1", "10.0"]])
+  expect(screen.getByRole("button", { name: "Remove Early Bird" })).toBeTruthy()
+})
+
+it("has careers for players only", async () => {
+  open("/diagrams?type=career&of=teams")
+  await screen.findByRole("tab", { name: "Scatter plot", selected: true })
+  expect(screen.queryByRole("tab", { name: "Careers" })).toBeNull()
+  reply(...[1, 2, 3, 4].map((id) => person(id, `First${id} Last${id}`, [season(2020, { PTS_PG: id })])))
+  await userEvent.click(screen.getByRole("button", { name: "Players" }))
+  await userEvent.click(await screen.findByRole("tab", { name: "Careers" }))
+  await userEvent.click(screen.getByRole("button", { name: "Teams" }))
+  expect(address).toBe("/diagrams?of=teams")
+  back()
+  await waitFor(() => expect(address).toBe("/diagrams?type=career"))
+})
+
+it("says when four are chosen, when there are no careers, and tries again", async () => {
+  fake.broken = /careers/
+  reply(...[1, 2, 3, 4].map((id) => person(id, `First${id} Last${id}`, [season(2020, { PTS_PG: id })])))
+  open("/diagrams?type=career&ids=1,2,3,4")
+  await screen.findByRole("alert")
+  fake.broken = /^$/
+  await userEvent.click(screen.getByRole("button", { name: "Try again" }))
+  await title("Points per game, season by season")
+  expect(screen.getByText("4 is the most here.")).toBeTruthy()
+  expect(new Set([...drawing().querySelectorAll("circle[r='5.5']")].map((c) => c.getAttribute("fill"))).size).toBe(4)
 })

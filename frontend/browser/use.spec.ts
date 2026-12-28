@@ -30,6 +30,24 @@ test("search leads to a player, and back keeps the filter of the table", async (
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Bartholomew")
 })
 
+test("back goes one tab back at a time, with the filters of that tab", async ({ page }) => {
+  await page.goto("/standings")
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Players" }).click()
+  const chosen = page.getByRole("tablist", { name: "Category" }).locator("[aria-selected=true]")
+  for (const name of ["Shooting", "Defense"]) {
+    await page.getByRole("tab", { name }).click()
+    await page.getByRole("button", { name: name === "Shooting" ? "Totals" : "Per game" }).click()
+  }
+  await expect(page).toHaveURL(/\?view=defense$/)
+  await page.goBack()
+  await expect(chosen).toHaveText("Shooting")
+  await expect(page).toHaveURL(/\?view=shooting&mode=total$/)
+  await page.goBack()
+  await expect(chosen).toHaveText("Overview")
+  await page.goBack()
+  await expect(page).toHaveURL(/\/standings$/)
+})
+
 test("the bar has a box for every game of the day, which can all be reached", async ({ page }) => {
   await page.goto("/standings")
   const bar = page.getByRole("region", { name: "Games by day" }), games = bar.getByRole("listitem")
@@ -78,6 +96,21 @@ for (const [timezoneId, moves] of [["America/Los_Angeles", false], ["Europe/Cope
       const day = inZone({ weekday: "long", month: "long", day: "numeric" })
       await expect(page.getByRole("heading", { level: 2 }).first()).toContainText(`${day}`)
       await expect(page.getByRole("region", { name: "Games by day" }).getByRole("list", { name: `Games on ${day}` }).getByRole("listitem")).not.toHaveCount(0)
+      // The front page has the best games of one of these days, with only games that the bar has on that day.
+      await page.goto("/")
+      const best = page.getByRole("region", { name: "Best games" })
+      await expect(best.getByRole("listitem")).toHaveCount(5)
+      const title = (await best.getByRole("heading").textContent())!.replace("Best games, ", "")
+      const latest = await (await page.request.get("/api/best-games")).json(), days = latest.rows.map((g: { start: string }) => new Date(g.start).toLocaleDateString("en-CA", { timeZone: timezoneId })).sort()
+      expect(title).toBe(new Date(`${days.at(-1)}T12:00Z`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" }))
+      const addresses = (within: typeof best) => within.locator("a[href^='/games/']").evaluateAll((all) => all.map((a) => a.getAttribute("href")!))
+      const shown = await addresses(best)
+      expect(shown).toHaveLength(5)
+      await page.goto(`/schedule?day=${days.at(-1)}`)
+      const bar = page.getByRole("region", { name: "Games by day" }).getByRole("list", { name: `Games on ${title}` })
+      await expect(bar.getByRole("listitem")).not.toHaveCount(0)
+      const inBar = await addresses(bar)
+      expect(shown.filter((a) => !inBar.includes(a))).toEqual([])
     })
   })
 }
@@ -120,9 +153,80 @@ test("the bar on a team's page scrolls to each section, and marks it", async ({ 
       await bar.getByRole("button", { name }).click()
       await expect(marked).toHaveText(name)
       const title = page.getByRole("heading", { level: 2, name, exact: true })
-      await expect(title).toBeInViewport({ ratio: 1 })
+      await expect(title).toBeInViewport({ ratio: 0.98 }) // all but parts of a pixel
       await expect.poll(async () => (await title.boundingBox())!.y - (await bar.boundingBox())!.y - (await bar.boundingBox())!.height, `${name} is below the bar`).toBeGreaterThan(0)
     }
+  }
+})
+
+for (const width of [375, 1280]) for (const ids of ["101,203", "101,203,305,406"]) {
+  test(`the names stay at the top of a comparison of ${ids.split(",").length} at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 700 })
+    await page.goto(`/compare/players?ids=${ids}`)
+    const table = page.getByRole("table", { name: "Comparison" }), names = table.getByRole("row").first(), last = table.getByRole("row").last()
+    await table.waitFor()
+    await last.scrollIntoViewIfNeeded()
+    await expect.poll(async () => Math.round((await names.boundingBox())!.y)).toBe(0)
+    const { x, width: wide } = (await names.boundingBox())!
+    // Nothing shines through or lies on top.
+    expect(await page.evaluate(([at, y]) => !!document.elementFromPoint(at, y)?.closest("[role=row]")?.matches("[role=table] > :first-child"), [x + wide / 2, 12])).toBe(true)
+    expect(await names.evaluate((e) => getComputedStyle(e).backgroundColor)).toMatch(/^rgb\(/)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+  })
+}
+
+for (const [ids, width] of [["101,203,305", 375], ["101,203,305,406", 375], ["101,203", 360]] as const) {
+  test(`a comparison of ${ids.split(",").length} has numbers on the first screen of a phone ${width} wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 812 })
+    await page.goto(`/compare/players?ids=${ids}`)
+    await expect(page.getByRole("rowheader", { name: "PTS", exact: true })).toBeInViewport({ ratio: 1 })
+    await page.setViewportSize({ width, height: 667 }) // a small phone has at least the first ones
+    await expect(page.getByRole("rowheader", { name: "GP", exact: true })).toBeInViewport({ ratio: 1 })
+    const cards = page.getByRole("button", { name: /^Remove / }), boxes = await Promise.all((await cards.all()).map(async (b) => (await b.boundingBox())!))
+    expect(boxes).toHaveLength(ids.split(",").length)
+    expect(new Set(boxes.map((b) => Math.round(b.y))).size).toBe(1) // one row
+    expect(Math.max(...boxes.map((b) => b.x + b.width))).toBeLessThanOrEqual(width)
+    await cards.first().click()
+    await expect(cards).toHaveCount(ids.split(",").length - 1)
+  })
+}
+
+test("the bar on a player's page scrolls to each section, and marks it also when the page ends before", async ({ page }) => {
+  const TITLES = { "Game log": "Game log", Seasons: "Season by season", Shots: "Shot zones", Games: "Season highs", Stats: "Stats" }
+  await page.goto("/players/101")
+  await page.waitForLoadState("networkidle")
+  const bar = page.getByRole("navigation", { name: "On this page" }), marked = bar.locator("[aria-current]")
+  await expect(bar.getByRole("button")).toHaveText(["Stats", "Games", "Shots", "Seasons", "Game log"])
+  for (const [width, height] of [[375, 700], [1280, 700], [1280, 1300]]) { // on the highest screen the last two are in view together
+    await page.setViewportSize({ width, height })
+    for (const [name, heading] of Object.entries(TITLES)) {
+      await bar.getByRole("button", { name }).click()
+      await page.waitForTimeout(700) // the page scrolls smoothly
+      await expect(marked, `${name} at ${width} x ${height}`).toHaveText(name)
+      const title = page.getByRole("heading", { level: 2, name: heading, exact: true })
+      await expect(title).toBeInViewport({ ratio: 1 })
+      expect((await title.boundingBox())!.y - (await bar.boundingBox())!.y - (await bar.boundingBox())!.height, `${name} is below the bar`).toBeGreaterThan(0)
+    }
+  }
+})
+
+test("a season at a glance is one stop for the keyboard, and each game opens with a click", async ({ page }) => {
+  for (const [path, name] of [["/teams/1", "Every game"], ["/players/101", "Game Score"]]) for (const width of [375, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto(path)
+    const card = page.getByRole("region", { name, exact: true }), range = card.getByRole("slider"), marks = card.locator("[aria-hidden] a")
+    await range.focus()
+    const last = await range.getAttribute("aria-valuetext")
+    await page.keyboard.press("ArrowLeft")
+    expect(await range.getAttribute("aria-valuetext")).not.toBe(last)
+    await expect(card.getByRole("link")).toBeVisible() // the chosen game in words
+    expect(await card.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0)
+    const address = (await marks.nth(-2 + await marks.count()).getAttribute("href"))!
+    await page.keyboard.press("Enter")
+    await expect(page).toHaveURL(new RegExp(`${address}$`))
+    await page.goBack()
+    await marks.first().click()
+    await expect(page).toHaveURL(/\/games\//)
   }
 })
 
@@ -179,7 +283,7 @@ test("the filters of the players open and fit on a phone", async ({ page }) => {
   await expect(page).toHaveURL(/\/players$/)
 })
 
-for (const [name, address, width] of [["scatter plot", "/diagrams?of=teams", 1280], ["bars", "/diagrams?type=bars", 360], ["radar", "/diagrams?type=radar", 1280], ["trend", "/diagrams?type=line&of=teams", 360]] as const) {
+for (const [name, address, width] of [["scatter plot", "/diagrams?of=teams", 1280], ["bars", "/diagrams?type=bars", 360], ["radar", "/diagrams?type=radar", 1280], ["trend", "/diagrams?type=line&of=teams", 360], ["careers", "/diagrams?type=career&ids=101,203", 360]] as const) {
   test(`a diagram is downloaded as a large image with everything in it: ${name}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })
     await page.goto(address)
@@ -259,4 +363,34 @@ test("a diagram can be made with the keyboard, and its address shows the same", 
   await expect(said).toContainText("Bartholomew")
   await page.reload()
   await expect(page.getByRole("img", { name: /numbers are in the table/ })).toContainText("Bartholomew")
+})
+
+test("the blind test can be played with the keyboard on a phone, and keeps the count", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 })
+  await page.goto("/blind-test")
+  await expect(page.getByRole("link", { name: "Blind test" })).toBeInViewport({ ratio: 0.98 }) // all but parts of a pixel
+  const first = page.getByRole("button", { name: "Player A" }), main = page.locator("main"), table = main.getByRole("table")
+  await first.waitFor()
+  await expect(main.getByRole("link")).toHaveCount(0)
+  const top = (await table.boundingBox())!.y
+  await first.press("Enter")
+  await expect(main.getByRole("heading", { name: /^Our rating (agrees|prefers)/ })).toBeFocused()
+  await expect(main.locator('a[href^="/players/"]')).toHaveCount(2)
+  expect(Math.abs((await table.boundingBox())!.y - top)).toBeLessThanOrEqual(8) // only a long name moves it a little
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
+  expect(await main.getByRole("region").evaluateAll((all) => all.filter((e) => e.scrollHeight > e.clientHeight).length)).toBe(0)
+  await page.keyboard.press("Tab")
+  await page.keyboard.press("Enter")
+  await expect(first).toBeVisible()
+  await page.reload()
+  await expect(main.getByText(/^[01] of 1$/)).toBeVisible()
+})
+
+test("the whole menu fits from a tablet up", async ({ page }) => {
+  await page.goto("/glossary")
+  for (const width of [768, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    const cut = await page.getByRole("navigation", { name: "Main" }).evaluate((e) => e.scrollWidth - e.clientWidth)
+    expect(cut, String(width)).toBeLessThanOrEqual(0)
+  }
 })

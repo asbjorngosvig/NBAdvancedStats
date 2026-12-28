@@ -97,7 +97,7 @@ test("the bars of a player fit from phone to desktop, also with a long career", 
   await page.route("**/api/players/101", async (route) => {
     const response = await route.fetch(), body = await response.json()
     const stats = { ...body.career.stats, PTS: 43874, PTS_PG: 26.7, REB: 12254, FGM: 16124, BPM: -10.1 }
-    await route.fulfill({ response, json: { ...body, career: { seasons: 24, games: 1646, stats } } })
+    await route.fulfill({ response, json: { ...body, stats: { ...body.stats, BPM: { ...body.stats.BPM, value: -10.3 } }, career: { seasons: 24, games: 1646, stats } } })
   })
   await ready(page, "/players/101")
   for (const width of [360, 375, 768, 1024, 1440]) {
@@ -107,12 +107,35 @@ test("the bars of a player fit from phone to desktop, also with a long career", 
       await expect(cells).toHaveCount(9)
       const bad = await cells.evaluateAll((all) => all.filter((e) => e.scrollWidth > e.clientWidth || e.lastElementChild!.getBoundingClientRect().height > 40).map((e) => e.textContent))
       expect(bad, `${name} at ${width}`).toEqual([])
+      const close = await cells.evaluateAll((all) => all.filter((e) => {
+        const text = document.createRange()
+        text.selectNodeContents(e.children[1])
+        return e.getBoundingClientRect().right - text.getBoundingClientRect().right < 6
+      }).map((e) => e.textContent))
+      expect(close, `numbers at the edge of ${name} at ${width}`).toEqual([])
     }
   }
   await ready(page, "/players/108") // began before the seasons that are stored
   await expect(page.getByRole("region", { name: "2026-27", exact: true })).toBeVisible()
   await expect(page.getByRole("region", { name: "Career" })).toHaveCount(0)
 })
+
+for (const [path, games] of [["/players/101", 1], ["/players/101", 5], ["/teams/1", 1], ["/teams/1", 5]] as const) {
+  test(`recent games are at the top of their card with normal rows: ${games} on ${path}`, async ({ page }) => {
+    await page.route(`**/api${path}/games`, async (route) => {
+      const response = await route.fetch(), body = await response.json()
+      await route.fulfill({ response, json: { ...body, rows: body.rows.slice(0, games) } })
+    })
+    await ready(page, path)
+    for (const width of [375, 1280]) {
+      await page.setViewportSize({ width, height: 800 })
+      const card = page.getByRole("region", { name: "Recent games" }), rows = card.getByRole("listitem")
+      await expect(rows).toHaveCount(games)
+      for (const row of await rows.all()) expect((await row.boundingBox())!.height).toBeLessThan(48)
+      expect((await rows.first().boundingBox())!.y - (await card.boundingBox())!.y).toBeLessThan(60)
+    }
+  })
+}
 
 test("ranks up to three digits line up beside the percentiles", async ({ page }) => {
   await page.route("**/api/players/101", async (route) => {
@@ -153,6 +176,43 @@ test("the games in a game log are not covered by the next column on a phone", as
   }
 })
 
+test("the numbers of a player are on the first screen of a phone, before the details", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 })
+  await ready(page, "/players/101")
+  const numbers = (await page.getByRole("region", { name: "2026-27", exact: true }).boundingBox())!, details = page.getByRole("region", { name: "Details" })
+  for (const name of ["PTS", "AST", "REB"]) await expect(page.getByRole("region", { name: "2026-27", exact: true }).locator("dl > div", { hasText: name })).toBeInViewport({ ratio: 1 })
+  expect((await details.boundingBox())!.y).toBeGreaterThan(numbers.y + numbers.height)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await expect(details).toHaveCount(0)
+  await expect(page.locator("header dl").filter({ hasText: "Draft" })).toBeVisible()
+})
+
+test("the numbers in the squares of a season are readable in both themes", async ({ page }) => {
+  await page.route("**/api/players/101/games", async (route) => { // one of each strength
+    const response = await route.fetch(), body = await response.json()
+    await route.fulfill({ response, json: { ...body, rows: body.rows.map((r: object, i: number) => ({ ...r, GAME_SCORE: [0, 5, 12, 20, 30][i % 5] })) } })
+  })
+  for (const theme of ["dark", "light"]) {
+    await ready(page, "/players/101")
+    await page.evaluate((t) => localStorage.setItem("theme", t), theme)
+    await ready(page, "/players/101")
+    const contrast = await page.getByRole("region", { name: "Game Score" }).evaluate((card) => {
+      const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!
+      const light = (color: string) => { // of a colour in any notation
+        canvas.fillStyle = color
+        canvas.fillRect(0, 0, 1, 1)
+        const [r, g, b] = [...canvas.getImageData(0, 0, 1, 1).data].map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4))
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05
+      }
+      return [0, 1, 2, 3, 4].map((step) => {
+        const { color, backgroundColor } = getComputedStyle(card.querySelector(`[data-step="${step}"]`)!), [a, b] = [light(color), light(backgroundColor)]
+        return Math.max(a, b) / Math.min(a, b)
+      })
+    })
+    for (const c of contrast) expect(c, `${theme}: ${contrast.map((n) => n.toFixed(1))}`).toBeGreaterThanOrEqual(4.5)
+  }
+})
+
 test("the button to compare covers no facts on a phone", async ({ page }) => {
   await page.route("**/api/players/101?*", async (route) => { // no age, as in earlier seasons, and a long school
     const response = await route.fetch(), body = await response.json()
@@ -161,7 +221,9 @@ test("the button to compare covers no facts on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 })
   await ready(page, "/players/101?season=2024-25")
   const button = (await page.getByRole("link", { name: "Compare" }).last().boundingBox())!
-  const covered = await page.locator("header dl dd").evaluateAll((all, b) => all.filter((e) => {
+  const facts = page.getByRole("region", { name: "Details" }).locator("dd")
+  await expect(facts).not.toHaveCount(0)
+  const covered = await facts.evaluateAll((all, b) => all.filter((e) => {
     const text = document.createRange()
     text.selectNodeContents(e)
     return [...text.getClientRects()].some((r) => r.right > b.x && r.left < b.x + b.width && r.bottom > b.y && r.top < b.y + b.height)

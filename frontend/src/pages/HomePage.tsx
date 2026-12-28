@@ -7,7 +7,7 @@ import { GameLink, NameLink } from "../components/Names"
 import { TeamMark } from "../components/TeamMark"
 import { TierBadge } from "../components/Tier"
 import { useApi, type Kind, type Loaded, type Row, type StandingRow, type Table } from "../lib/api"
-import { showDay } from "../lib/dates"
+import { latestDay, showDay } from "../lib/dates"
 import { format, unit } from "../lib/format"
 import { columnFor, leaders } from "../lib/leaders"
 import { GAME_SCORE } from "../lib/names"
@@ -72,19 +72,20 @@ function BestPlayers() {
 }
 
 type BestGame = {
-  id: number; name: string; team_id: number; team: string; game_id: string; opponent: string; home: boolean; won: boolean
+  id: number; name: string; team_id: number; team: string; game_id: string; date: string; start: string | null; opponent: string; home: boolean; won: boolean
   game_score: number; PTS: number; REB: number; AST: number; STL: number; BLK: number
 }
 
-/** The best performances of the latest day with games. */
+/** The best performances of the latest day with finished games, where the day is the visitor's own like in the games bar. */
 function BestGames() {
-  const { data, error, retry } = useApi<{ date: string | null; rows: BestGame[] }>("/best-games")
+  const { data, error, retry } = useApi<{ rows: BestGame[] }>("/best-games") // the best of each game
+  const { day, items } = latestDay(data?.rows ?? [])
   if (data && !data.rows.length) return null
   return (
     <section className="panel mb-5 overflow-hidden" aria-label="Best games">
-      <h2 className="border-b border-line px-4 py-2.5 text-center">Best games{data?.date && `, ${showDay(data.date, { weekday: "long", month: "long", day: "numeric" })}`}</h2>
+      <h2 className="border-b border-line px-4 py-2.5 text-center">Best games{day && `, ${showDay(day, { weekday: "long", month: "long", day: "numeric" })}`}</h2>
       {error ? <p role="alert" className="p-6 text-center text-soft">Could not be loaded. <button className="control ml-1 text-ink" onClick={retry}>Try again</button></p>
-        : <ol className="grid grid-cols-1 lg:min-h-[108px] lg:grid-cols-5">{data?.rows.map((g) => (
+        : <ol className="grid grid-cols-1 lg:min-h-[108px] lg:grid-cols-5">{items.slice(0, 5).map((g) => (
           <li key={`${g.id} ${g.game_id}`} className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 border-row px-4 py-2.5 not-last:border-b hover:bg-raised lg:content-center lg:border-line lg:py-4 lg:not-last:border-r lg:not-last:border-b-0">
             <NameLink kind="players" id={g.id} className="relative z-1 justify-self-start max-w-full truncate">{g.name}</NameLink>
             <strong title={`Game Score. ${GAME_SCORE}`} className="relative z-1 row-span-2 text-[20px] tabular-nums lg:row-span-1">{format(g.game_score, "one")}</strong>

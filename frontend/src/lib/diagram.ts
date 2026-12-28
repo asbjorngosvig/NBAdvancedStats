@@ -1,15 +1,19 @@
 import type { GameRow } from "../components/Sections"
-import type { Kind, Row } from "./api"
+import type { Kind, Row, SeasonRow } from "./api"
 import { format, unit, type Format } from "./format"
 import { FULL_NAMES } from "./names"
 import { CATEGORIES, columnsOf, formatOf, statName, type Column, type Mode } from "./stats"
 
 // The numbers and the geometry of the diagrams, without any drawing.
 
-export type DiagramType = "scatter" | "bars" | "radar" | "line"
-export const TYPES: [DiagramType, string][] = [["scatter", "Scatter plot"], ["bars", "Bars"], ["radar", "Radar"], ["line", "Trend"]]
+export type DiagramType = "scatter" | "bars" | "radar" | "line" | "career"
+export const TYPES: [DiagramType, string][] = [["scatter", "Scatter plot"], ["bars", "Bars"], ["radar", "Radar"], ["line", "Trend"], ["career", "Careers"]]
+/** Only players have a career. */
+export const typesOf = (kind: Kind) => TYPES.filter(([id]) => kind === "players" || id !== "career")
 /** How many players or teams can be picked for each type. */
-export const MOST: Record<DiagramType, number> = { scatter: 10, bars: 20, radar: 3, line: 3 }
+export const MOST: Record<DiagramType, number> = { scatter: 10, bars: 20, radar: 3, line: 3, career: 4 }
+/** James, Durant, Curry and Dončić, the careers that are there before anyone is picked. */
+export const CAREERS = [2544, 201142, 201939, 1629029]
 export const MOST_STATS = 10, LEAST_STATS = 3
 export const COUNTS = ["5", "10", "15", "20", "30"], WINDOWS = ["1", "5", "10", "20"]
 
@@ -96,13 +100,27 @@ export type LogPoint = { game: GameRow; at: number; value: number | null; averag
 export const single = (v: number | null, as: Format) => format(v, as).replace(/\.0$/, "") + (v === null ? "" : unit(as))
 /** Every game, oldest first, with the average of it and those before, `size` games in all. There is none until that many were played. */
 export function rolling(games: GameRow[], stat: LogStat, size: number): LogPoint[] {
-  const all = games.map((game) => ({ game, at: Date.parse(game.START_UTC ?? game.GAME_DATE), made: stat.made(game), tried: stat.tried ? stat.tried(game) : 1 }))
+  const all = games.map((game) => ({ game, at: Date.parse(game.START_UTC ?? `${game.GAME_DATE}T12:00`), made: stat.made(game), tried: stat.tried ? stat.tried(game) : 1 }))
     .sort((a, b) => a.at - b.at)
   const average = (some: typeof all) => {
     const known = some.filter((g) => g.made !== null && g.tried !== null), tried = known.reduce((sum, g) => sum + g.tried!, 0)
     return tried > 0 ? known.reduce((sum, g) => sum + g.made!, 0) / tried : null
   }
   return all.map((g, i) => ({ game: g.game, at: g.at, value: average([g]), average: i + 1 < size ? null : average(all.slice(i + 1 - size, i + 1)) }))
+}
+
+/** The seasons since a career began, where the first one with a game is number 1 and `value` is null without a number.
+ *  A season that was missed counts too, so the next one is not `joined` to the one before it. */
+export type CareerPoint = { number: number; season: string; teams: string[]; games: number | null; value: number | null; joined: boolean }
+/** One stat in every season, or with `total` everything until then. The rows come with the first season first. */
+export function careerLine(rows: SeasonRow[], stat: string, total = false): CareerPoint[] {
+  const first = parseInt(rows[0]?.season)
+  let sum = 0
+  const points = rows.map((r): CareerPoint => {
+    const raw = r.stats[stat] ?? null
+    return { number: parseInt(r.season) - first + 1, season: r.season, teams: r.teams, games: r.stats.GP ?? null, value: total ? (sum += raw ?? 0) : raw, joined: false }
+  })
+  return points.map((p, i) => ({ ...p, joined: i > 0 && p.value !== null && points[i - 1].value !== null && (total || p.number === points[i - 1].number + 1) }))
 }
 
 /** Round numbers from `low` to `high`, about `count` of them. */
@@ -128,19 +146,19 @@ export function around(values: number[], room = 0.07): [number, number] {
 }
 
 const DAY = 86_400_000
-/** Days for the axis of a season: the first of each month, or every few days when it is short. */
+/** Days for the axis of a season: the first of each month, or every few days when it is short. They begin at midnight where the visitor is. */
 export function dayTicks(from: number, to: number, most: number): { at: number; month: boolean }[] {
-  const days = (to - from) / DAY, found: { at: number; month: boolean }[] = []
+  const days = (to - from) / DAY, found: { at: number; month: boolean }[] = [], start = new Date(from)
   if (days > 50) {
-    const start = new Date(from)
     for (let i = 1; ; i++) {
-      const at = Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + i, 1)
+      const at = new Date(start.getFullYear(), start.getMonth() + i, 1).getTime()
       if (at > to) return found
       found.push({ at, month: true })
     }
   }
   const step = [1, 2, 4, 7, 14].find((n) => days / n <= most) ?? 28
-  for (let at = Math.ceil(from / DAY) * DAY; at <= to; at += step * DAY) found.push({ at, month: false })
+  const midnight = (i: number) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i).getTime() // a day can have 23 or 25 hours
+  for (let i = midnight(0) < from ? 1 : 0; midnight(i) <= to; i += step) found.push({ at: midnight(i), month: false })
   return found
 }
 

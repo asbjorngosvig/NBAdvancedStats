@@ -491,6 +491,48 @@ def compare(season: CurrentSeason, kind: KindName, ids: Annotated[str, Query(exa
         for i in wanted])
 
 
+MOST_CAREERS = 10
+
+
+@app.get("/api/careers")
+def careers(season: CurrentSeason, ids: Annotated[str, Query(examples=["2544,1629029"])],
+            columns: Annotated[str, Query(description="Comma separated calculated stats")] = "PTS_PG,GP"):
+    """Every season of up to ten players, the first one first, to compare them at the same point of their careers.
+
+    `began` is the player's first season in the league, or empty when it is not known. `complete` tells whether every
+    season since then is in the database. If not, the first row is not the start of the career. A season without games
+    has no row. `unfinished` is the season that still has games to play. Players without any season are left out.
+    """
+    wanted, chosen = parse_ids(ids), list(dict.fromkeys(columns.split(",")))
+    if len(wanted) > MOST_CAREERS or max(wanted) > MAX_ID:
+        raise HTTPException(422, f"Choose up to {MOST_CAREERS} ids")
+    if not periods.has_table(season.con, "calc_player"):
+        return season.answer(unfinished=None, players=[])
+    if unknown := [c for c in chosen if c not in season.columns("calc_player")]:
+        raise HTTPException(422, f"Unknown stats: {', '.join(unknown)[:200]}")
+    rows = defaultdict(list)
+    for r in season.con.execute(f"""SELECT * FROM calc_player WHERE SEASON_TYPE = ? AND GP > 0
+            AND PLAYER_ID IN ({', '.join('?' * len(wanted))}) ORDER BY SEASON""", (season.season_type, *wanted)):
+        rows[r["PLAYER_ID"]].append(r)
+    stored = {r["season"] for r in seasons(season.con) if r["season_type"] == season.season_type}
+
+    def of(id):
+        first = career.first_year(season.con, season.season, id)
+        return {"id": id, "name": rows[id][-1]["PLAYER_NAME"], "began": career.season_name(first) if first else None,
+                "complete": bool(first) and set(career.seasons_between(first, season.season)) <= stored,
+                "rows": [{"season": r["SEASON"], "teams": r["TEAMS"].split(", "), "stats": {c: r[c] for c in chosen}}
+                         for r in rows[id]]}
+    return season.answer(unfinished=season.season if to_play(season) else None,
+                         players=[of(id) for id in wanted if id in rows])
+
+
+def to_play(season: Season) -> bool:
+    """Whether games of this part of the season are left. Postponed ones have no new day yet, so they count too."""
+    return periods.has_table(season.con, SCHEDULE.table) and season.con.execute(
+        f"SELECT 1 FROM {SCHEDULE.table} WHERE SEASON = ? AND GAME_TYPE = ? AND STATUS <> 'final' LIMIT 1",
+        (season.season, season.season_type)).fetchone() is not None
+
+
 @app.get("/api/standings")
 def standings(season: CurrentSeason):
     """The regular season standings, best of each conference first."""
@@ -576,13 +618,14 @@ scores = live.Scores()
 @app.get("/api/live")
 def live_scores(database: OpenDatabase):
     """The scores of games that have begun and are not in the schedule as finished yet. Usually up to ten minutes old,
-    so every game has the time of its score in `updated_at`. Games without a score are not in it."""
-    wanted = live.started(database.con, datetime.now(UTC))
+    so every game has the time of its score in `updated_at`. Games without a score are not in it. A final score stays
+    until the schedule has it."""
+    begun, late = live.started(database.con, datetime.now(UTC))
     database.close()  # NBA.com can be slow, and nothing more is read
     return JSONResponse({"games": [
         {"id": g["GAME_ID"], "status": g["STATUS"], "status_text": g["STATUS_TEXT"], "updated_at": g["UPDATED_AT"],
          **{side: {"score": g[f"{side.upper()}_SCORE"], "periods": g[f"{side.upper()}_PERIODS"]}
-            for side in ("home", "away")}} for g in scores.games(wanted)]},
+            for side in ("home", "away")}} for g in scores.games(begun, late)]},
         headers={"Cache-Control": "public, max-age=15"})
 
 
@@ -651,26 +694,39 @@ def game_page(database: OpenDatabase, id: Annotated[str, Path(pattern=r"^[A-Za-z
                          "home_chance": None if chance is None else round(chance, 2)})
 
 
-def best_of_day(con: sqlite3.Connection, count: int) -> dict:
-    """The best performances of the latest day with finished games, in any part of the season."""
-    nothing = {"date": None, "rows": []}
+def latest_best(con: sqlite3.Connection, count: int) -> list[dict]:
+    """The best performances in each of the latest finished games, in any part of the season."""
     if not periods.has_table(con, "player_games"):
-        return nothing
-    day = con.execute("SELECT MAX(GAME_DATE) FROM player_games WHERE WL IS NOT NULL").fetchone()[0]
+        return []
     known = " AND ".join(f"{c} IS NOT NULL" for c in ["WL", *BOX])
-    played = [dict(r) for r in con.execute(f"SELECT * FROM player_games WHERE GAME_DATE = ? AND {known}", (day,))]
+    # The latest day with games is at most a day away from the American one in every time zone, and so are its games.
+    played = [dict(r) for r in con.execute(f"""SELECT * FROM player_games WHERE {known} AND GAME_DATE >=
+        (SELECT date(MAX(GAME_DATE), '-2 days') FROM player_games WHERE {known})""")]
+    ids, starts = list({p["GAME_ID"] for p in played}), {}
+    if periods.has_table(con, SCHEDULE.table):
+        starts = dict(con.execute(f"""SELECT GAME_ID, START_UTC FROM {SCHEDULE.table}
+                                      WHERE GAME_ID IN ({', '.join('?' * len(ids))})""", ids).fetchall())
     scored = sorted(((game.game_score(p), p) for p in played), key=lambda s: (-s[0], -s[1]["PTS"], s[1]["PLAYER_ID"]))
-    return {"date": day, "rows": [
-        {"id": p["PLAYER_ID"], "name": p["PLAYER_NAME"], "team_id": p["TEAM_ID"], "team": p["TEAM_ABBREVIATION"],
-         "game_id": p["GAME_ID"], "opponent": p["MATCHUP"].split()[-1], "home": "@" not in p["MATCHUP"],
-         "won": p["WL"] == "W", "game_score": round(score, 1), **{c: p[c] for c in ("PTS", "REB", "AST", "STL", "BLK")}}
-        for score, p in scored[:count]]} if played else nothing
+    rows, taken = [], defaultdict(int)
+    for score, p in scored:
+        taken[p["GAME_ID"]] += 1
+        if taken[p["GAME_ID"]] <= count:
+            rows.append({
+                "id": p["PLAYER_ID"], "name": p["PLAYER_NAME"], "team_id": p["TEAM_ID"], "team": p["TEAM_ABBREVIATION"],
+                "game_id": p["GAME_ID"], "date": p["GAME_DATE"], "start": starts.get(p["GAME_ID"]),
+                "opponent": p["MATCHUP"].split()[-1], "home": "@" not in p["MATCHUP"], "won": p["WL"] == "W",
+                "game_score": round(score, 1), **{c: p[c] for c in ("PTS", "REB", "AST", "STL", "BLK")}})
+    return rows
 
 
 @app.get("/api/best-games")
-def best_games(database: OpenDatabase, limit: Annotated[int, Query(ge=1, le=20)] = 5):
-    """The best performances of players on the latest day with finished games, by Game Score."""
-    return JSONResponse(cache.get(database.version, ("best_games", limit), lambda: best_of_day(database.con, limit)))
+def best_games(database: OpenDatabase, limit: Annotated[int, Query(ge=1, le=20, description="From each game")] = 5):
+    """The best performances of players by Game Score, the best first, in every game of the latest days.
+
+    `date` is in US Eastern time, and `start` is the exact time in UTC, or empty when it is not known. The games are
+    enough for the whole latest day with finished games in any time zone, so the answer is the same for everyone."""
+    return JSONResponse({"rows": cache.get(
+        database.version, ("best_games", limit), lambda: latest_best(database.con, limit))})
 
 
 # --- Teams and players ---
@@ -848,7 +904,7 @@ def games(season: CurrentSeason, kind: KindName, id: Id):
     """The game log, latest game first. WL is empty while a game is being played.
 
     GAME_DATE is in US Eastern time. START_UTC is the exact start. TEAM_SCORE and OPP_SCORE are the
-    final score. They are empty if the schedule does not have them.
+    final score. They are empty if the schedule does not have them. Games of players have GAME_SCORE.
     """
     schedule = Season(season.database, season.season, WHOLE_SEASON).table(SCHEDULE.table)
     known = {g["GAME_ID"]: g for g in schedule}
@@ -857,7 +913,9 @@ def games(season: CurrentSeason, kind: KindName, id: Id):
         g = known.get(r["GAME_ID"], {})
         scores = [g.get("HOME_SCORE"), g.get("AWAY_SCORE")]
         ours, theirs = scores if g.get("HOME_TEAM_ID") == r["TEAM_ID"] else reversed(scores)
-        return {**r, "START_UTC": g.get("START_UTC"), "TEAM_SCORE": ours, "OPP_SCORE": theirs}
+        score = game.game_score(r) if kind == "players" else None
+        return {**r, "START_UTC": g.get("START_UTC"), "TEAM_SCORE": ours, "OPP_SCORE": theirs,
+                **({"GAME_SCORE": score and round(score, 1)} if kind == "players" else {})}
 
     rows = [with_game(r)
             for r in season.whole.rows(f"{kind.removesuffix('s')}_games", f"AND {KINDS[kind].id} = ?", (id,))]

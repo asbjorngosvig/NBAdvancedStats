@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event"
 import { expect, it } from "vitest"
 import { OTHER_STATS } from "../lib/names"
 import { glossary } from "../pages/GlossaryPage"
-import { fake, address, open, names, cells, gamesBar } from "./site"
+import { fake, address, back, go, open, names, cells, gamesBar } from "./site"
 
 it("sorts the player table, with the best first and missing values last", async () => {
   open("/players?sort=PTS")
@@ -89,7 +89,40 @@ it("filters by name without accents, and shows percentiles on request", async ()
   await userEvent.type(screen.getByLabelText("Search player"), "capek")
   expect(names()).toEqual(["Ann Čapek"])
   await userEvent.type(screen.getByLabelText("Search player"), "zzz")
-  expect(screen.getByText(/No players or teams match/)).toBeTruthy()
+  expect(screen.getByText("No players match “capekzzz” with these filters.")).toBeTruthy()
+})
+
+it("keeps the percentiles in the address, also after a reload and with other choices", async () => {
+  open("/players?view=scoring&percentiles=1")
+  await waitFor(() => expect(names()).toHaveLength(2))
+  const box = () => screen.getByLabelText<HTMLInputElement>("Show percentiles")
+  expect(box().checked).toBe(true)
+  await userEvent.click(screen.getByRole("tab", { name: "Overview" }))
+  expect(address).toBe("/players?view=overview&percentiles=1")
+  expect(cells(/Ann/)[6]).toBe("20.0100")
+  await userEvent.click(within(screen.getByRole("row", { name: /Ann/ })).getByRole("link", { name: "Ann Čapek" }))
+  await screen.findByRole("heading", { level: 1, name: /Čapek/ })
+  back()
+  await waitFor(() => expect(names()).toHaveLength(2))
+  expect(box().checked).toBe(true)
+  await userEvent.click(box())
+  expect(address).toBe("/players?view=overview")
+})
+
+it("clears every filter that can hide the player who is searched for, and keeps the name", async () => {
+  open("/players?conference=East&q=berg")
+  await screen.findByText("No players match “berg” with these filters.")
+  await userEvent.click(within(screen.getByRole("region", { name: "Overview stats" })).getByRole("button", { name: "Clear filters" }))
+  await waitFor(() => expect(names()).toEqual(["Bo Berg"]))
+  expect(address).toBe("/players?q=berg&all=1") // Regulars only is off too
+  await userEvent.clear(screen.getByLabelText("Search player"))
+  await userEvent.type(screen.getByLabelText("Search player"), "zzzz")
+  expect((await screen.findByText("No players match “zzzz”.")).parentElement!.querySelector("button")).toBeNull() // nothing hides anybody
+})
+
+it("does not speak of filters where there are none", async () => {
+  open("/teams?q=zzzz")
+  expect((await screen.findByText("No teams match “zzzz”.")).parentElement!.querySelector("button")).toBeNull()
 })
 
 it("says so when the stats cannot be loaded, and can try again", async () => {
@@ -129,10 +162,10 @@ it("filters by the full team name, keeps the filter in the address, and finds no
   await userEvent.clear(filter)
   expect(names()).toHaveLength(2)
   await userEvent.type(filter, "🏀")
-  expect(screen.getByText(/No players or teams match/).textContent).toContain("Regulars only")
+  expect(screen.getByText("No players match “🏀” with these filters.")).toBeTruthy()
   await waitFor(() => expect(address).toBe(`/players?q=${encodeURIComponent("🏀")}`))
   await userEvent.click(screen.getByLabelText("Regulars only"))
-  expect(screen.getByText(/No players or teams match/).textContent).not.toContain("Regulars only") // it is already off
+  expect(screen.getByText("No players match “🏀”.")).toBeTruthy() // nothing else hides anybody
 })
 
 it("hides players who can't win awards, and keeps that in the address", async () => {
@@ -144,7 +177,7 @@ it("hides players who can't win awards, and keeps that in the address", async ()
   await waitFor(() => expect(names()).toEqual(["Ann Čapek"]))
   expect(address).toBe("/players?view=impact&awards=1")
   await userEvent.type(screen.getByLabelText("Search player"), "berg")
-  expect((await screen.findByText(/No players or teams match/)).textContent).toContain("“Regulars only” and “Award eligible only” may be hiding players.")
+  await screen.findByText("No players match “berg” with these filters.")
   await userEvent.clear(screen.getByLabelText("Search player"))
   await userEvent.click(toggle)
   await waitFor(() => expect(names()).toHaveLength(2))
@@ -189,7 +222,7 @@ it("finds nicknames and typing mistakes in the name filter too", async () => {
   await userEvent.type(screen.getByLabelText("Search player"), "annie")
   await waitFor(() => expect(names()).toEqual(["Ann Čapek"]))
   await userEvent.type(screen.getByLabelText("Search player"), "zz")
-  expect(await screen.findByText(/No players or teams match/)).toBeTruthy()
+  expect(await screen.findByText(/^No players match/)).toBeTruthy()
 })
 
 it("shows a team's players when the filter is the nickname of a team", async () => {
@@ -240,7 +273,7 @@ it("filters by conference and age, keeps both in the address, and clears them", 
   await userEvent.click(conference("East"))
   await waitFor(() => expect(names()).toEqual(["Ann Čapek"]))
   await userEvent.selectOptions(screen.getByRole("combobox", { name: "Youngest" }), "26")
-  await screen.findByText(/No players or teams match these filters/)
+  await screen.findByText("No players match these filters.")
   expect(address).toBe("/players?conference=East&youngest=26")
   await userEvent.click(screen.getByRole("tab", { name: "Scoring" }))
   expect(address).toBe("/players?conference=East&youngest=26&view=scoring")
@@ -292,4 +325,77 @@ it("has them for the last ten games too, but not for teams", async () => {
   await userEvent.click(screen.getByRole("link", { name: "Teams" }))
   await waitFor(() => expect(names()).toEqual(["Team 1"]))
   expect(screen.queryByRole("group", { name: "Age" })).toBeNull()
+})
+
+const tab = (name: string) => screen.getByRole("tab", { name })
+const chosenTab = () => screen.getAllByRole("tab").find((t) => t.getAttribute("aria-selected") === "true")!.textContent
+const mainMenu = (name: string) => within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", { name })
+
+it("goes back through the tabs of a table one at a time, and not through filters and sorting", async () => {
+  open("/standings")
+  await userEvent.click(mainMenu("Players"))
+  await waitFor(() => expect(names()).toHaveLength(2))
+  await userEvent.click(tab("Shooting"))
+  await userEvent.click(screen.getByRole("button", { name: "Totals" }))
+  await userEvent.click(within(screen.getByRole("group", { name: "Position" })).getByRole("button", { name: "C" }))
+  await userEvent.click(tab("Shooting")) // the open one is no step
+  await userEvent.click(tab("Defense"))
+  expect(address).toBe("/players?view=defense&mode=total&position=C")
+  back()
+  expect([address, chosenTab()]).toEqual(["/players?view=shooting&mode=total&position=C", "Shooting"])
+  back()
+  expect([address, chosenTab()]).toEqual(["/players", "Overview"])
+  back()
+  expect(address).toBe("/standings")
+})
+
+it("keeps the search with the tab it was typed in, also when the next tab is opened at once", async () => {
+  open("/players")
+  await waitFor(() => expect(names()).toHaveLength(2))
+  await userEvent.type(screen.getByLabelText("Search player"), "berg")
+  fireEvent.click(tab("Scoring"))
+  expect(address).toBe("/players?q=berg&view=scoring")
+  await userEvent.clear(screen.getByLabelText("Search player"))
+  await waitFor(() => expect(address).toBe("/players?view=scoring"))
+  back()
+  await waitFor(() => expect(names()).toEqual(["Bo Berg"]))
+  expect([address, screen.getByLabelText<HTMLInputElement>("Search player").value]).toEqual(["/players?q=berg", "berg"])
+})
+
+it("opens a shared link to a tab, and the first tab is no step when it is open already", async () => {
+  open("/standings")
+  await userEvent.click(mainMenu("Teams"))
+  await screen.findByRole("tab", { name: "Overview" })
+  await userEvent.click(tab("Overview"))
+  back()
+  expect(address).toBe("/standings")
+  cleanup()
+  open("/teams?view=shooting&sort=FG3_PCT")
+  await waitFor(() => expect(chosenTab()).toBe("Shooting"))
+  expect(address).toBe("/teams?view=shooting&sort=FG3_PCT")
+})
+
+it.each([["Leaders", "Shooting", "Defense", "/leaders/players?view=shooting", "/leaders/players"], ["Diagrams", "Bars", "Radar", "/diagrams?type=bars", "/diagrams"]])("goes back through the tabs of %s", async (page, first, second, address1, address0) => {
+  open("/standings")
+  await userEvent.click(mainMenu(page))
+  await userEvent.click(await screen.findByRole("tab", { name: first }))
+  await userEvent.click(tab(first))
+  await userEvent.click(tab(second))
+  back()
+  expect([address, chosenTab()]).toEqual([address1, first])
+  back()
+  expect(address).toBe(address0)
+  back()
+  expect(address).toBe("/standings")
+})
+
+it("needs one press to leave a page whose first tab has its name in the address", async () => {
+  for (const [path, name] of [["/diagrams?type=scatter", "Scatter plot"], ["/leaders/teams?view=nothing", "Highlights"]]) {
+    open("/standings")
+    act(() => go(path))
+    await userEvent.click(await screen.findByRole("tab", { name }))
+    back()
+    expect(address).toBe("/standings")
+    cleanup()
+  }
 })

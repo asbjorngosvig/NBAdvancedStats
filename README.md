@@ -22,10 +22,14 @@ version of the website work. It is not online yet.
 - [x] A page for each game: score, points per quarter, box scores and team stats
 - [x] Website: leaderboards, and comparison of players or teams
 - [x] Website: earlier regular seasons, and the last ten games
-- [x] Website: every season of a player in one table
-- [x] Website: the best games of the latest day
+- [x] Website: the best games of the visitor's latest day
+- [x] Website: every season of a player in one table, and the season highs
+- [x] Website: the whole season of a team or a player at a glance
 - [x] Website: a preview before each game, with the chances of winning
+- [x] Website: the record each team would be expected to have from its points
 - [x] Website: diagrams of players and teams, which can be downloaded as images
+- [x] Website: careers of players beside each other in a diagram
+- [x] Website: a blind test, a game of picking the better of two players without their names
 - [x] Website: scores of games being played, up to about ten minutes old
 - [ ] Website: playoffs
 - [ ] Automatic updates after games
@@ -161,15 +165,16 @@ http://localhost:8000/api/docs shows every option and lets you try it out.
 | `/api/groups` | The groups of stats and the stats in each |
 | `/api/schedule` | Upcoming and played games, by date, team or status, with the top scorers of finished games |
 | `/api/games/{id}` | One game: points per quarter, records, team stats and everyone who played, or before it the chance of winning |
-| `/api/best-games` | The best performances of the latest day with games, by Game Score |
-| `/api/live` | The scores of games being played, each with the time it is from |
+| `/api/best-games` | The best performances by Game Score in each game of the latest days, with its start, so that the website can pick the visitor's own latest day |
+| `/api/live` | The scores of games being played, each with the time it is from, and final scores until the database has them |
 | `/api/standings` | Both conferences |
 | `/api/search?q=jokic` | Teams and players by name, accents optional, the highest rated first |
 | `/api/teams`, `/api/players` | Everyone with their stats. Can be sorted and filtered, for tables and leaderboards, with `percentiles=true` for the percentile of every stat, `award_eligible_only=true` for players on pace for season awards, and `conference`, `min_age` and `max_age` for this season |
 | `/api/compare/players?ids=1,2` | Two to ten players, or `teams`, side by side |
+| `/api/careers?ids=2544,1629029&columns=PTS_PG,GP` | Every season of up to ten players, the first one first. `began` is when the career began, and without `complete` seasons since then are missing |
 | `/api/teams/{id}`, `/api/players/{id}` | Details and calculated stats, and for players the career until this season and `seasons`, those with stats. A player who did not play in the season has empty `stats` |
 | `/api/players/{id}/stats/{group}` | Another group, such as `shot_zones` or `track_drives`. Also for teams |
-| `/api/players/{id}/games`, `/play-types`, `/on-off` | Game log, play types and on/off, the last two with the place in the league. Also for teams |
+| `/api/players/{id}/games`, `/play-types`, `/on-off` | Game log, for players with the Game Score of each game, play types and on/off, the last two with the place in the league. Also for teams |
 | `/api/players/{id}/seasons` | One row for every season of a player, the latest first, with the teams and the main stats. The same whichever season is chosen |
 | `/api/players/{id}/shot-defense` | How opponents shoot against a player |
 | `/api/teams/{id}/injuries` | Injured players, their status and injury, and when the list is from |
@@ -249,19 +254,20 @@ to the API and answer every other unknown address with `index.html`.
 | Address | Contents |
 |---|---|
 | `/` | Search, the five best players in overall, offensive and defensive rating, points, assists and rebounds, the best teams, and the top of the standings |
-| `/players`, `/teams` | Tables divided into categories, with tiers from S+ to F. The address holds the category, sorting and filters, so a view can be shared. Players can be filtered by position, conference, team and age |
-| `/players/{id}`, `/teams/{id}` | This season and the career of a player, with a table of all seasons where each leads to its page. Percentiles, games, shot zones, play types, on/off, and for teams lineups, players, injuries and depth |
+| `/players`, `/teams` | Tables divided into categories, with tiers from S+ to F. The address holds the category, sorting and filters, so a view can be shared. The back button goes to the category before, as with the tabs of leaders and diagrams. Players can be filtered by position, conference, team and age |
+| `/players/{id}`, `/teams/{id}` | This season and the career of a player, with a table of all seasons where each leads to its page. Percentiles, games, shot zones, play types, on/off, for players season highs, and for teams lineups, players, injuries and depth |
 | `/leaders/players`, `/leaders/teams` | The five best in twelve stats, and in every stat of a category |
-| `/compare/players?ids=1,2`, `/compare/teams?ids=1,2` | Up to four side by side, two of them with the stats between them, and with the best number in each row marked. Players with too few minutes also get bars |
-| `/diagrams` | Make a diagram of players or teams: scatter plot, bars, radar or the trend of a stat through the season. The address holds everything that is chosen |
+| `/compare/players?ids=1,2`, `/compare/teams?ids=1,2` | Up to four side by side, two of them with the stats between them, and with the best number in each row marked. The names stay at the top, and on phones the cards are small so that the numbers start on the first screen. Players with too few minutes also get bars |
+| `/diagrams` | Make a diagram of players or teams: scatter plot, bars, radar, the trend of a stat through the season, or careers side by side. The address holds everything that is chosen |
+| `/blind-test` | Two players without their names. Pick the better one, and see who they are and which one our rating prefers |
 | `/glossary` | Every stat in plain words |
 | `/ratings` | How the ratings and the tiers work |
-| `/standings`, `/schedule` | Both conferences, and a week of games with the top scorers of finished ones and a button for more |
+| `/standings`, `/schedule` | Both conferences or, with `view=expected`, the record of each team beside the one expected from its points, and a week of games with the top scorers of finished ones and a button for more |
 | `/games/{id}` | One game. Every place that shows a game leads here |
 
 The tables, leaders, comparison, diagrams and the pages of players and teams have a choice of season: this one, the last ten games, or an
 earlier one. The address holds it as `season=2015-16` or `season=last-10`, and links between these pages keep it. Stats that
-don't exist for the choice are left out, and so are the filters for conference and age in earlier seasons. The page of a player offers the seasons in which that player played.
+don't exist for the choice are left out, and so are the filters for conference and age in earlier seasons. The page of a player offers the seasons in which that player played. On a phone it has the size, age, school and draft after the numbers.
 
 The badge next to a player or team comes from their overall rating: S+ from 97, S from 90, A from 70,
 B from 50, C from 40, D from 30 and F below, so that S is rare and S+ very rare. There is no fixed number of
@@ -269,8 +275,21 @@ places in a tier. The colours of single stats use the same limits on the percent
 3%, S the top 10% and so on.
 
 Player and team pages show the last five results, and the next game of the team with the day, time and channel, but not
-when an earlier season is chosen. Team pages also have a bar that scrolls to the stats, schedule, injuries, depth, roster and game log. The schedule has two weeks and a button for more. The page of a game compares the leaders of both teams in points, assists, rebounds and stocks, and has the last five games between them. Every list with stats of players, games, lineups, plays or shots can be
+when an earlier season is chosen. Both have a bar that scrolls to the parts of the page: stats, games, shots, seasons and game log for a player, and stats, schedule, injuries, depth, roster and game log for a team. A part that is not there has no button.
+This season is also shown at a glance, with every game of the regular season in order. A team has a bar for each game: up and green for a win, down and red
+for a loss, and full from 30 points, with a line for the games that are left. A player has a square for each game with the Game Score, stronger from 5, 12, 20 and 30. An empty square is a
+game that the player missed. Those before the first one played are left out, and so are all of them for a player who has had several teams, because the day of
+the trade is not in the data. Each game opens with a press, and the arrow keys go through them. On a phone the first press on a bar only shows which game it is.
+Season highs are the most points, rebounds, assists, steals, blocks and threes in a game of this season, and each leads to that game. Of equal games it is the latest. They are not shown for the last ten games, for seasons without a game log, or for a player with a single game. The schedule has two weeks and a button for more. The page of a game compares the leaders of both teams in points, assists, rebounds and stocks, and has the last five games between them. Every list with stats of players, games, lineups, plays or shots can be
 sorted by pressing the name of a stat: in tables, box scores, and on player and team pages.
+
+#### Blind test
+
+The pairs are players with at least 24 minutes per game, whose ratings are 2 to 6 points apart, where neither is ahead in all
+six stats. They have the same main position if possible. The last 300 pairs do not come again while there are others, and nobody
+is in two pairs in a row. How often the visitor agreed with the rating is kept in their own browser, as `blind-test`, and is
+never sent anywhere. If the browser stores nothing, it is kept until the page is closed. The names are in the answer from the
+API, but not in the page before the choice.
 
 #### Diagrams
 
@@ -283,6 +302,12 @@ game keeps it open with links, and the address can be shared with a button.
 | Bars | One stat, for the 5 to 30 highest or lowest, with the chosen ones pointed out. Those further down come after them with their place. Or only the chosen ones, up to 20 |
 | Radar | The percentiles of up to three in 3 to 10 stats. Those with too few minutes are placed where their numbers would be among the ranked |
 | Trend | One stat in every game, for up to three, with the average of the last 5, 10 or 20 games. Percentages are made shots through attempts in all of those games. Only for this season |
+| Careers | One stat in every season of up to four players, with the first season of all of them beside each other. Box score stats per game or added up through the career. Only players |
+
+The careers start with James, Durant, Curry and Dončić. The first season is the first one with a game, so someone who was injured
+in all of the first year begins the year after. A season that is missed later is a gap in the line, and still counts in the number of the season.
+A traded player has one number for the whole season. The dashed end is the season that is not over yet. Our seasons begin with 2003-04, so players who came to the league before
+that, or whose first year is not known, get no line, and the page says so.
 
 Where a low number is good, the scatter plot turns the axis around, and the radar has it further out. The scatter plot
 and the lists of the highest and lowest leave out players with too few minutes to be ranked, but the scatter plot can show everyone.
@@ -312,7 +337,8 @@ The photos keep their own licenses, so anyone who uses them elsewhere must follo
 
 The bar at the top has a box for every game of a day, with the score or the start and the records. The arrows go
 a day back or forward, and the day opens a calendar. All days and times are in the visitor's own time zone, also in the game logs, and times are shown with AM and PM. The API has
-American days, so the website asks for a day more at both ends and sorts the games into days itself.
+American days, so the website asks for a day more at both ends and sorts the games into days itself. The best games on the front page
+are from the latest of these days.
 
 ## Testing
 
@@ -368,7 +394,9 @@ failed, incomplete or outdated datasets. It exits with code 1 if the data has er
 | `backend/check.py` | Runs all code checks, also for the website |
 | `backend/tests/` | Tests |
 | `frontend/src/lib/stats.ts` | The categories and columns of the stats tables |
+| `frontend/src/lib/blind.ts` | The pairs and the results of the blind test |
 | `frontend/src/lib/period.ts` | The chosen season, and which stats exist for it |
+| `frontend/src/lib/expected.ts` | Records beside the expected ones |
 | `frontend/src/lib/diagram.ts`, `frontend/src/lib/picture.tsx`, `frontend/src/components/Diagrams.tsx` | The numbers, the image and the drawing of the diagrams |
 | `frontend/src/lib/` | Loading from the API, dates, number formats, tiers, team colours |
 | `frontend/public/logos/` | Our own drawings for the teams |
@@ -407,6 +435,8 @@ failed, incomplete or outdated datasets. It exits with code 1 if the data has er
 - The scores of games being played are not saved. While a game is on and somebody has the website open, the API asks for
   NBA.com's scoreboard, at most once a minute for everybody together, and less often after failures. NBA.com only makes a new one
   about every ten minutes, so the website shows the time of the score. Without an answer it says "In progress".
+  Games are asked for until 16 hours after the start. The API keeps a final score in memory after that, until the database has the
+  result. When the API restarts it asks again, but not for games that are older, which say "Result to come" until the next update.
 
 ## Calculated stats
 

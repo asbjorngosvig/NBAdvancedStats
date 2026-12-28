@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
-import { around, dayTicks, inside, mean, nameOf, placeLabels, show, single, textWidth, ticks, tickTexts, wrap, type Box, type LogPoint, type LogStat } from "../lib/diagram"
-import { localDay, showDay } from "../lib/dates"
+import { around, dayTicks, inside, mean, nameOf, placeLabels, show, single, textWidth, ticks, tickTexts, wrap, type Box, type CareerPoint, type LogPoint, type LogStat } from "../lib/diagram"
+import { localDay, showDay, visitorDay } from "../lib/dates"
 import { format, unit, type Format } from "../lib/format"
 import { formatOf, type Column, type Mode } from "../lib/stats"
 import { hasLogo } from "../lib/teams"
@@ -14,7 +14,7 @@ export type Spot = { x: number; y: number; name: string; text: string[]; also?: 
 export type Drawn = { height: number; body: ReactNode; spots: Spot[] }
 export type Draw = (width: number) => Drawn
 
-export const SERIES = ["var(--series-1)", "var(--series-2)", "var(--series-3)"]
+export const SERIES = ["var(--series-1)", "var(--series-2)", "var(--series-3)", "var(--series-4)"]
 const INK = "var(--ink)", SOFT = "var(--soft)", LINE = "var(--line)", SURFACE = "var(--surface)", ACCENT = "var(--accent)"
 /** Below this width names are shorter and numbers fewer. */
 const small = (width: number) => width < 560
@@ -237,11 +237,53 @@ export function course({ courses, stat, size }: { courses: Course[]; stat: LogSt
         <Text x={0} y={head.height + 12} size={13} weight={650} fill={INK}>{stat.name}{size > 1 ? `, ${size}-game average` : ""}{stat.low ? " (low is good)" : ""}</Text>
         {marks.map((v, i) => <g key={v}><line x1={left} x2={right} y1={sy(v)} y2={sy(v)} stroke={v === 0 ? "var(--bar)" : LINE} /><Text x={left - 7} y={sy(v) + 4} anchor="end">{texts[i]}</Text></g>)}
         {dayTicks(first, last, tight ? 4 : 8).map(({ at, month }) => (
-          <Text key={at} x={sx(at)} y={height - 8} anchor="middle">{showDay(new Date(at).toISOString().slice(0, 10), month ? { month: "short" } : { month: "short", day: "numeric" })}</Text>
+          <Text key={at} x={sx(at)} y={height - 8} anchor="middle">{showDay(visitorDay(new Date(at)), month ? { month: "short" } : { month: "short", day: "numeric" })}</Text>
         ))}
         {size > 1 && courses.map((c, n) => c.points.map((p) => p.value !== null && <circle key={`${n} ${p.game.GAME_ID}`} cx={sx(p.at)} cy={sy(p.value)} r={tight ? 2.5 : 3.5} fill={SERIES[n]} fillOpacity={0.32} />))}
         {courses.map((c, n) => <path key={c.name} d={path(c.points)} fill="none" stroke={SERIES[n]} strokeWidth={tight ? 2.5 : 3} strokeLinejoin="round" strokeLinecap="round" />)}
         {courses.map((c, n) => { const end = c.points.findLast((p) => p.average !== null); return end && <circle key={c.name} cx={sx(end.at)} cy={sy(end.average!)} r={5} fill={SERIES[n]} stroke={SURFACE} strokeWidth={2} /> })}
+      </>,
+    }
+  }
+}
+
+export type CareerLine = { id: number; name: string; points: CareerPoint[] }
+/** One stat through careers, by the number of the season. The part to a season that is not over is dashed, and its dot is open. */
+export function careers({ lines, column, mode, title, unfinished }: { lines: CareerLine[]; column: Column; mode: Mode; title: string; unfinished: string | null }): Draw {
+  return (width) => {
+    const tight = small(width), head = legend(lines.map((l) => l.name), width), all = lines.flatMap((l) => l.points), as = formatOf(column, mode)
+    const numbers = all.flatMap((p) => p.value ?? []), most = Math.max(...all.map((p) => p.number))
+    const top = head.height + 8, height = head.height + Math.round(tight ? width * 0.86 : width * 0.5), bottom = height - 44
+    const [low, high] = around(numbers, 0.05), floor = Math.min(...numbers) >= 0 ? Math.max(0, low) : low
+    const marks = ticks(floor, high, 5), texts = tickTexts(marks, as), left = 10 + Math.max(...texts.map((t) => textWidth(t, 12))), right = width - 10
+    const sx = (n: number) => (most === 1 ? (left + right) / 2 : left + 10 + ((n - 1) / (most - 1)) * (right - left - 20))
+    const sy = (v: number) => bottom - ((v - floor) / (high - floor)) * (bottom - top)
+    const seasons = Array.from({ length: most }, (_, i) => i + 1).filter((n) => most <= (tight ? 10 : 24) || n === 1 || n % 5 === 0)
+    const at = (p: CareerPoint) => `${sx(p.number).toFixed(1)} ${sy(p.value!).toFixed(1)}`
+    const drawn = (points: CareerPoint[]) => points.filter((p) => p.value !== null), r = tight ? 3 : 4
+    return {
+      height,
+      spots: lines.flatMap((l) => drawn(l.points).map((p) => ({ id: l.id, x: sx(p.number), y: sy(p.value!), name: l.name,
+        text: [`${show(p.value, column, mode)} ${inside(title)}`, `Season ${p.number}: ${p.season}${p.season === unfinished ? " so far" : ""}, ${p.teams.join(" and ")}`, ...(p.games === null ? [] : [`${p.games} ${p.games === 1 ? "game" : "games"}`])],
+      }))).sort((a, b) => a.x - b.x),
+      body: <>
+        {head.body}
+        {marks.map((v, i) => <g key={v}><line x1={left} x2={right} y1={sy(v)} y2={sy(v)} stroke={v === 0 ? "var(--bar)" : LINE} /><Text x={left - 7} y={sy(v) + 4} anchor="end">{texts[i]}</Text></g>)}
+        {seasons.map((n) => <Text key={n} x={sx(n)} y={bottom + 18} anchor="middle">{n}</Text>)}
+        <Text x={(left + right) / 2} y={height - 7} size={13} anchor="middle" weight={650} fill={INK}>Season of the career</Text>
+        {lines.map((l, n) => {
+          const over = l.points.filter((p) => p.season !== unfinished), last = l.points.findIndex((p) => p.season === unfinished && p.joined)
+          const line = { fill: "none", stroke: SERIES[n], strokeWidth: tight ? 2 : 2.5, strokeLinejoin: "round", strokeLinecap: "round" } as const
+          return (
+            <g key={l.id}>
+              <path d={drawn(over).map((p) => (p.joined ? "L" : "M") + at(p)).join("")} {...line} />
+              {last > 0 && <path d={`M${at(l.points[last - 1])}L${at(l.points[last])}`} {...line} strokeDasharray="2 6" />}
+              {drawn(l.points).map((p) => p.season === unfinished
+                ? <circle key={p.number} cx={sx(p.number)} cy={sy(p.value!)} r={r} fill={SURFACE} stroke={SERIES[n]} strokeWidth={2} />
+                : <circle key={p.number} cx={sx(p.number)} cy={sy(p.value!)} r={r} fill={SERIES[n]} stroke={SURFACE} strokeWidth={1.5} />)}
+            </g>
+          )
+        })}
       </>,
     }
   }

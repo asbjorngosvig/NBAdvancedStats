@@ -1,5 +1,5 @@
 import { Children, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
-import { bars, course, radar, scatter, type Picture } from "../components/Diagrams"
+import { bars, careers, course, radar, scatter, type Picture } from "../components/Diagrams"
 import { DiagramView } from "../components/DiagramView"
 import { Choices } from "../components/Choices"
 import { NameLink } from "../components/Names"
@@ -11,18 +11,18 @@ import { SmallTable, type SmallRow } from "../components/SmallTable"
 import { join } from "../components/StatsTable"
 import { TeamMark } from "../components/TeamMark"
 import { useAddress } from "../lib/address"
-import { useApiAll, useApiEach, type Kind, type Row, type Table } from "../lib/api"
+import { useApiAll, useApiEach, type Careers, type Kind, type Row, type Table } from "../lib/api"
 import { localDay, showDay } from "../lib/dates"
-import { choices, COUNTS, examples, inside, isRanked, LEAST_STATS, LOG_STATS, mean, MOST, MOST_STATS, nameOf, ordered, parseIds, percentileOf, rolling, show, single as plain, START,
-  TYPES, valueOf, WINDOWS, type DiagramType } from "../lib/diagram"
+import { careerLine, CAREERS, choices, COUNTS, examples, inside, isRanked, LEAST_STATS, LOG_STATS, mean, MOST, MOST_STATS, nameOf, ordered, parseIds, percentileOf, rolling, show, single as plain, START,
+  typesOf, valueOf, WINDOWS, type DiagramType } from "../lib/diagram"
 import { format, unit } from "../lib/format"
 import { downloadPicture } from "../lib/picture"
 import { share } from "../lib/share"
 import { useNarrow } from "../lib/narrow"
 import { usePeriod } from "../lib/period"
-import { groupsNeeded, MODES, MODES_FOR, type Column, type Mode } from "../lib/stats"
+import { groupsNeeded, MODES, MODES_FOR, statName, type Column, type Mode } from "../lib/stats"
 import { teamName } from "../lib/teams"
-import { RATING } from "../lib/tiers"
+import { RATING, RATINGS } from "../lib/tiers"
 import { shortNames } from "./ComparePage"
 
 type Made = Picture & { table: { head: [string, string][]; rows: SmallRow[]; sorted?: string; low?: string[] } }
@@ -57,25 +57,45 @@ const Chip = ({ name, onRemove, disabled = false, title, children }: { name: str
   </li>
 )
 
+/** Those in the diagram, and a search for more. `own` are the ones that were chosen, without examples. */
+function People({ kind, chosen, own, most, full, label, onIds, onAll }: {
+  kind: Kind; chosen: { id: number; name: string; team?: string }[]; own: number[]; most: number; full: boolean; label: string; onIds: (ids: number[]) => void; onAll?: () => void
+}) {
+  const teams = kind === "teams"
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Chips label={teams ? "Teams" : "Players"}>
+        {chosen.map((r) => <Chip key={r.id} name={r.name} onRemove={() => onIds(chosen.filter((c) => c !== r).map((c) => c.id))}>
+          {teams && <TeamMark team={r.team} />}<NameLink kind={kind} id={r.id} className={teams ? "max-sm:hidden" : ""}>{r.name}</NameLink>
+        </Chip>)}
+      </Chips>
+      {full ? <span className="text-soft">{most} is the most here.</span> : (
+        <div className="w-64 max-w-full max-sm:w-full"><Search kind={kind} exclude={own} onPick={(id) => onIds([...own, id])} label={label} /></div>
+      )}
+      {onAll && chosen.length > 1 && <button className="px-1 text-soft underline hover:text-ink" onClick={onAll}>Remove all</button>}
+    </div>
+  )
+}
+
 export default function DiagramsPage() {
   const [params, set] = useAddress(), kind: Kind = params.get("of") === "teams" ? "teams" : "players"
-  const type = TYPES.find(([id]) => id === params.get("type"))?.[0] ?? "scatter"
+  const types = typesOf(kind), type = types.find(([id]) => id === params.get("type"))?.[0] ?? "scatter"
   usePageTitle(usePeriod().title("Diagrams"))
   // The stats of players and teams are not the same, so only the type and the season stay.
-  const other = (to: Kind) => set({ ...Object.fromEntries(["ids", "x", "y", "stat", "stats", "mode", "order", "all"].map((k) => [k, null])), of: to === "players" ? null : to }, true)
+  const other = (to: Kind) => set({ ...Object.fromEntries(["ids", "x", "y", "stat", "stats", "mode", "order", "all"].map((k) => [k, null])), of: to === "players" ? null : to, ...(type === "career" && { type: null }) }, true)
   return (
     <>
       <PageHead title="Diagrams"
         feature={<Choices<Kind> label="Diagram of" options={[["players", "Players"], ["teams", "Teams"]]} value={kind} onChange={other} />}
-        tabs={<div role="tablist" aria-label="Type of diagram" className="flex gap-6">
-          {TYPES.map(([id, name]) => <button key={id} role="tab" aria-selected={id === type} className="tab" onClick={() => set({ type: id === "scatter" ? null : id }, true)}>{name}</button>)}
+        tabs={<div role="tablist" aria-label="Type of diagram" className="flex gap-6 max-sm:gap-3.5">
+          {types.map(([id, name]) => <button key={id} role="tab" aria-selected={id === type} className="tab" onClick={() => set({ type: id === "scatter" ? null : id, ...(id === "career" && { season: null }) }, id !== type)}>{name}</button>)}
         </div>} />
-      <Maker key={kind} kind={kind} type={type} params={params} set={set} />
+      {type === "career" ? <CareerMaker params={params} set={set} /> : <Maker key={kind} kind={kind} type={type} params={params} set={set} />}
     </>
   )
 }
 
-function Maker({ kind, type, params, set }: { kind: Kind; type: DiagramType; params: URLSearchParams; set: ReturnType<typeof useAddress>[1] }) {
+function Maker({ kind, type, params, set }: { kind: Kind; type: Exclude<DiagramType, "career">; params: URLSearchParams; set: ReturnType<typeof useAddress>[1] }) {
   const period = usePeriod(), teams = kind === "teams", one = teams ? "team" : "player", start = START[kind]
   const groups = useMemo(() => choices(kind, (c) => period.has(kind, c)), [kind, period.complete, period.last10])
   const every = useMemo(() => choices(kind, () => true).flatMap((g) => g.columns), [kind])
@@ -186,20 +206,8 @@ function Maker({ kind, type, params, set }: { kind: Kind; type: DiagramType; par
   const shown = made ?? last
 
   const scaled = columns.some((c) => c.scaled), phone = useNarrow()
-  const people = (
-    <div className="flex flex-wrap items-center gap-2">
-      <Chips label={teams ? "Teams" : "Players"}>
-        {chosen.map((r) => <Chip key={r.id} name={r.name} onRemove={() => setIds(chosen.filter((c) => c !== r).map((c) => c.id))}>
-          {teams && <TeamMark team={r.team} />}<NameLink kind={kind} id={r.id} className={teams ? "max-sm:hidden" : ""}>{r.name}</NameLink>
-        </Chip>)}
-      </Chips>
-      {full ? <span className="text-soft">{MOST[type]} is the most here.</span> : (
-        <div className="w-64 max-w-full max-sm:w-full"><Search kind={kind} exclude={own} onPick={add}
-          label={type === "scatter" && teams ? "Point out a team" : type === "scatter" ? "Add the name of a player" : `Add a ${one}`} /></div>
-      )}
-      {type === "bars" && chosen.length > 1 && <button className="px-1 text-soft underline hover:text-ink" onClick={() => set({ ids: null }, true)}>Remove all</button>}
-    </div>
-  )
+  const people = <People kind={kind} chosen={chosen} own={own} most={MOST[type]} full={full} onIds={setIds} onAll={type === "bars" ? () => set({ ids: null }, true) : undefined}
+    label={type === "scatter" && teams ? "Point out a team" : type === "scatter" ? "Add the name of a player" : `Add a ${one}`} />
   return (
     <>
       <section aria-label="Choices" className="panel mb-4 grid grid-cols-[minmax(0,1fr)] gap-3 p-4">
@@ -255,6 +263,57 @@ function Maker({ kind, type, params, set }: { kind: Kind; type: DiagramType; par
         : typeof shown === "string" ? <p className="py-16 text-center text-soft">{shown}</p>
         : <Result made={shown} busy={waiting} kind={kind} marked={own} onMark={full || (type !== "scatter" && type !== "bars") ? undefined : add} />}
       {phone && <section aria-label={`${teams ? "Teams" : "Players"} in the diagram`} className="panel mt-4 p-4">{people}</section>}
+    </>
+  )
+}
+
+// The stats that are calculated for every season.
+const CAREER_STATS = choices("players", (c) => c.group === "calculated" && !RATINGS.includes(c.stat))
+
+/** A stat in every season of a few players, side by side from the first one. It has all seasons, so there is no choice of season. */
+function CareerMaker({ params, set }: { params: URLSearchParams; set: ReturnType<typeof useAddress>[1] }) {
+  const known = (stat: string | null) => CAREER_STATS.flatMap((g) => g.columns).find((c) => c.stat === stat)
+  const column = known(params.get("stat")) ?? known(START.players.stat)!, mode: Mode = column.scaled && params.get("mode") === "total" ? "total" : "game"
+  const wanted = parseIds(params.get("ids"), MOST.career), ids = wanted ?? CAREERS, stat = statName(column, mode)
+  const { data, error, loading, retry } = useApiAll<Careers>(ids.length ? [`/careers?ids=${ids.join(",")}&columns=${[...new Set([stat, "GP"])].join(",")}`] : [])
+  const answer = data?.[0], found = ids.length ? answer?.players ?? [] : []
+  const own = wanted ? (answer && !loading ? found.map((p) => p.id) : wanted) : []
+  const setIds = (next: number[]) => set({ ids: next.join(",") || "none" }, true)
+  const made = useMemo((): Made | string | null => {
+    if (!ids.length) return "Add a player to start."
+    if (loading || !answer) return null
+    const lines = found.filter((p) => p.complete && p.rows.length).map((p) => ({ id: p.id, name: p.name, points: careerLine(p.rows, stat, mode === "total") }))
+    const notes = found.filter((p) => !p.complete).map((p) => p.began ? `${p.name} began in ${p.began}, and not every season since then is here, so there is no line.` : `It is not known when ${p.name} began, so there is no line.`)
+    const drawn = lines.filter((l) => l.points.some((p) => p.value !== null)), title = mode === "total" ? `Career ${inside(nameOf(column, mode))}` : nameOf(column, mode)
+    if (!drawn.length) return notes.join(" ") || (found.length ? "There are not enough numbers for this diagram yet." : "Add a player to start.")
+    const most = Math.max(...drawn.flatMap((l) => l.points.map((p) => p.number))), short = shortNames(drawn.map((l) => l.name))
+    return {
+      title: `${title}, season by season`, subtitle: `Regular seasons until ${answer.season}${column.low ? ". Low is good" : ""}`,
+      notes: [...notes, ...lines.filter((l) => !drawn.includes(l)).map((l) => `No numbers for ${l.name}.`), ...(answer.unfinished && drawn.some((l) => l.points.some((p) => p.season === answer.unfinished)) ? [`${answer.unfinished} is not over yet, and is dashed.`] : [])],
+      draw: careers({ lines: drawn, column, mode, title, unfinished: answer.unfinished }),
+      table: { head: [["Season", "The number of the season in the career"], ...short.map((n, i): [string, string] => [n, `${title}, ${drawn[i].name}`])],
+        rows: Array.from({ length: most }, (_, i) => ({ key: i + 1, cells: [i + 1, ...drawn.map((l) => show(l.points.find((p) => p.number === i + 1)?.value ?? null, column, mode))] })) },
+    }
+  }, [answer, loading, stat, mode, ids.join()])
+  const [last, setLast] = useState<Made | string | null>(null)
+  useEffect(() => { if (made) setLast(made) }, [made])
+  const shown = made ?? last, phone = useNarrow(), lost = !!wanted && !!answer && !loading && found.length < wanted.length
+  const people = <People kind="players" chosen={found} own={own} most={MOST.career} full={!!wanted && found.length >= MOST.career} onIds={setIds} label="Add a player" />
+  return (
+    <>
+      <section aria-label="Choices" className="panel mb-4 grid grid-cols-[minmax(0,1fr)] gap-3 p-4">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
+          <StatChoice label="Stat" groups={CAREER_STATS} value={column.stat} onChange={(s) => set({ stat: s === START.players.stat ? null : s })} />
+          {column.scaled && <select className="control" aria-label="Box score numbers" value={mode} onChange={(e) => set({ mode: e.target.value === "game" ? null : e.target.value })}>
+            <option value="game">Per game</option><option value="total">Career total</option>
+          </select>}
+        </div>
+        {!phone && people}
+        {lost && <p role="status" className="text-[13px] text-soft">Someone in this address has not played in these seasons, and is left out.</p>}
+      </section>
+      {error ? <Failed error={error} retry={retry} missing="There are no careers yet." /> : !shown ? <Loading />
+        : typeof shown === "string" ? <p className="py-16 text-center text-soft">{shown}</p> : <Result made={shown} busy={!made} kind="players" marked={own} />}
+      {phone && <section aria-label="Players in the diagram" className="panel mt-4 p-4">{people}</section>}
     </>
   )
 }
