@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { useParams } from "react-router"
+import { TeamSeason } from "../components/EveryGame"
 import { Failed, Loading, MoreGames, Panel, PanelFailed, usePageTitle } from "../components/Page"
 import { Headline, ProfilePanel } from "../components/Profile"
 import { GameLog, OnOff, PlayTypes, ShotZones, type GameRow } from "../components/Sections"
@@ -137,6 +138,7 @@ export function TeamPage() {
           <Headline stats={team.stats} />
           {!period.earlier && <NextGame team={team.id} />}
         </RecentGames>
+        {!period.earlier && !period.last10 && <TeamSeason key={`season ${team.id}`} id={team.id} rows={games.data?.rows} />}
         <Section id="stats"><ProfilePanel kind="teams" stats={team.stats} /></Section>
         {!period.earlier && <Section id="schedule"><Upcoming key={team.id} id={team.id} /></Section>}
         {!period.earlier && <Section id="injuries"><Injuries key={team.id} id={team.id} /></Section>}

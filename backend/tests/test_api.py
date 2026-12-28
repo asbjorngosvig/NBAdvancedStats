@@ -277,6 +277,21 @@ def test_best_games_are_kept_once_for_everybody(get, con, monkeypatch):
         get("/best-games", 422, limit=wrong)
 
 
+def test_game_log_of_a_player_has_the_game_score(get, con):
+    line = {"PTS": 30, "FGM": 10, "FGA": 20, "FTM": 7, "FTA": 10, "OREB": 2, "DREB": 10, "REB": 12, "STL": 3,
+            "AST": 10, "BLK": 1, "PF": 5, "TOV": 4, "PLAYER_ID": 9}
+    save_player_games(con, line, {**line, "GAME_ID": "g2", "GAME_DATE": "2026-12-25", "PF": None},
+                      {"PLAYER_ID": 9, "GAME_ID": "g3", "GAME_DATE": "2026-12-24"},
+                      {"PLAYER_ID": 9, "GAME_ID": "g4", "GAME_DATE": "2026-12-23", "FGA": 5})
+    # Worked out by hand above. A missing number gives none, nothing at all is 0, and five misses are -3.5.
+    assert [g["GAME_SCORE"] for g in get("/players/9/games")["rows"]] == [27.9, None, 0, -3.5]
+    assert get("/best-games")["rows"][0]["game_score"] == 27.9  # the same number
+
+
+def test_game_log_of_a_team_has_no_game_score(get):
+    assert all("GAME_SCORE" not in g for g in get("/teams/1/games")["rows"])
+
+
 def test_no_best_games_before_the_first_game(get, con):
     con.execute("DROP TABLE IF EXISTS player_games")
     con.commit()

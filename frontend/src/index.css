@@ -13,6 +13,10 @@
   --badge-top: linear-gradient(135deg, #fff0b8, #f2bf49 45%, #ee8a3c);
   --glow-1: #4d3fae; --glow-2: #8a5a1c; --glow: 26%;
   --series-1: #9887ef; --series-2: #00a888; --series-3: #d28e05; /* of diagrams, tested for colour blindness */
+  /* Squares with the Game Score, from a poor game to a great one */
+  --game-0: color-mix(in oklab, var(--accent) 12%, var(--surface)); --game-1: color-mix(in oklab, var(--accent) 28%, var(--surface));
+  --game-2: color-mix(in oklab, var(--accent) 46%, var(--surface)); --game-3: color-mix(in oklab, var(--accent) 76%, var(--surface)); --game-4: var(--accent);
+  --on-game-0: var(--ink); --on-game-1: var(--ink); --on-game-2: var(--ink); --on-game-3: #14121f; --on-game-4: var(--on-accent);
   color-scheme: dark;
 }
 :root[data-theme="light"] {

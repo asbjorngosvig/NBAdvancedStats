@@ -30,8 +30,12 @@ def percent(a, b) -> float | None:
     return None if part is None else 100 * part
 
 
-def game_score(p: dict) -> float:
-    """John Hollinger's Game Score: how much a player did in one game, on about the same scale as points."""
+def game_score(p: dict) -> float | None:
+    """John Hollinger's Game Score: how much a player did in one game, on about the same scale as points.
+
+    None if a number is missing."""
+    if any(p.get(c) is None for c in BOX):
+        return None
     return (p["PTS"] + 0.4 * p["FGM"] - 0.7 * p["FGA"] - 0.4 * (p["FTA"] - p["FTM"]) + 0.7 * p["OREB"]
             + 0.3 * p["DREB"] + p["STL"] + 0.7 * p["AST"] + 0.7 * p["BLK"] - 0.4 * p["PF"] - p["TOV"])
 

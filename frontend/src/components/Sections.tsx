@@ -3,7 +3,7 @@ import { localDay, showDay } from "../lib/dates"
 import { format, placeOf } from "../lib/format"
 import { usePeriod } from "../lib/period"
 import { titleOf } from "../lib/stats"
-import { Panel, PanelFailed } from "./Page"
+import { isMissing, Panel, PanelFailed } from "./Page"
 import { SmallTable } from "./SmallTable"
 import { GameLink, Matchup, NameLink } from "./Names"
 import { TeamMark } from "./TeamMark"
@@ -66,11 +66,23 @@ export function PlayTypes({ kind, id }: { kind: Kind; id: string }) {
 const ZONES = [["RESTRICTED_AREA", "At the rim"], ["IN_THE_PAINT_NON_RA", "Paint, not at the rim"], ["MID_RANGE", "Mid-range"],
   ["CORNER_3", "Corner three"], ["ABOVE_THE_BREAK_3", "Other threes"]]
 
+const attemptsIn = (data?: { stats: Stats }) => ZONES.map(([zone]) => data?.stats[`${zone}_FGA`]?.value ?? 0)
+const useZones = (kind: Kind, id: string, wanted = true) => {
+  const address = usePeriod().path(`/${kind}/${id}/stats/shot_zones`)
+  return useApi<{ stats: Stats }>(wanted ? address : null)
+}
+
+/** Whether a player or team has shot zones. Yes until the answer says otherwise, also when they could not be loaded. */
+export function useHasShots(kind: Kind, id: string, wanted: boolean) {
+  const { data, error } = useZones(kind, id, wanted)
+  return wanted && (error ? !isMissing(error) : !data || attemptsIn(data).some(Boolean))
+}
+
 export function ShotZones({ kind, id }: { kind: Kind; id: string }) {
-  const { path, earlier, value } = usePeriod()
-  const { data, error, retry } = useApi<{ stats: Stats }>(path(`/${kind}/${id}/stats/shot_zones`))
+  const { earlier, value } = usePeriod()
+  const { data, error, retry } = useZones(kind, id)
   if (error) return <PanelFailed title="Shot zones" error={error} retry={retry} />
-  const attempts = ZONES.map(([zone]) => data?.stats[`${zone}_FGA`]?.value ?? 0)
+  const attempts = attemptsIn(data)
   const total = attempts.reduce((a, b) => a + b, 0)
   if (!data || !total) return null
   return (
