@@ -5,7 +5,7 @@ import { expect, it } from "vitest"
 import { facts } from "../components/PlayerCard"
 import type { Player } from "../lib/api"
 import { addDays, showDay } from "../lib/dates"
-import { fake, address, game, open, cells, side, today } from "./site"
+import { fake, address, game, gamesBar, label, open, cells, side, today } from "./site"
 
 it("shows the best in several parts of the game on the front page, and the standings", async () => {
   open("/")
@@ -24,10 +24,28 @@ it("shows the best in several parts of the game on the front page, and the stand
   expect(fake.asked.filter((u) => u.startsWith("/api/players"))).toEqual([expect.stringContaining("qualified=true")]) // one request for all
 })
 
-const best = { id: 11, name: "Ann Čapek", team_id: 1, team: "T1", game_id: "7", opponent: "T2", home: true, won: true, game_score: 27.9, PTS: 30, REB: 12, AST: 10, STL: 2, BLK: 3 }
+const best = { id: 11, name: "Ann Čapek", team_id: 1, team: "T1", game_id: "7", opponent: "T2", date: "2026-12-26", start: null as string | null, home: true, won: true, game_score: 27.9, PTS: 30, REB: 12, AST: 10, STL: 2, BLK: 3 }
+
+it("has the best games of the visitor's own latest day, the same as in the games bar", async () => {
+  // Late on the American day before, which is another day for many visitors. Here it is yesterday for the one who reads.
+  const start = (day: string, hour: number) => new Date(`${day}T${String(hour).padStart(2, "0")}:30:00`).toISOString(), own = addDays(today, -1), before = addDays(today, -2)
+  fake.replies["/api/best-games"] = { rows: [
+    { ...best, name: "The day before", game_id: "1", date: before, start: start(before, 23) },
+    ...Array.from({ length: 6 }, (_, i) => ({ ...best, id: 20 + i, name: `Late ${i}`, game_id: "2", date: before, start: start(own, 1) })),
+  ] }
+  fake.noGames = true
+  fake.extraGames = [game(before, { id: "1", start: start(before, 23), status: "final" }), game(before, { id: "2", start: start(own, 1), status: "final" })]
+  open("/")
+  const list = await screen.findByRole("region", { name: "Best games" })
+  await within(list).findByRole("heading", { name: label(own) })
+  expect(within(list).getAllByRole("listitem").map((l) => within(l).getAllByRole("link")[0].textContent)).toEqual([0, 1, 2, 3, 4].map((i) => `Late ${i}`))
+  await userEvent.click(gamesBar().getByRole("button", { name: "Day before" }))
+  await waitFor(() => expect(gamesBar().getAllByRole("listitem")).toHaveLength(1))
+  expect(within(gamesBar().getByRole("list", { name: label(own) })).getAllByRole("link")[0].getAttribute("href")).toBe("/games/2")
+})
 
 it("shows the best games of the latest day on the front page", async () => {
-  fake.replies["/api/best-games"] = { date: "2026-12-26", rows: [best, { ...best, id: 12, name: "Bo Berg", team: "T2", opponent: "T1", home: false, won: false, game_score: 24, BLK: 0 }] }
+  fake.replies["/api/best-games"] = { rows: [best, { ...best, id: 12, name: "Bo Berg", team: "T2", opponent: "T1", home: false, won: false, game_score: 24, BLK: 0 }] }
   open("/")
   const list = await screen.findByRole("region", { name: "Best games" })
   await within(list).findByRole("heading", { name: "Best games, Saturday, December 26" })

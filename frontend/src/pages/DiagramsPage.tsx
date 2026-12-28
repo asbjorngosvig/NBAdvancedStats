@@ -68,7 +68,7 @@ export default function DiagramsPage() {
       <PageHead title="Diagrams"
         feature={<Choices<Kind> label="Diagram of" options={[["players", "Players"], ["teams", "Teams"]]} value={kind} onChange={other} />}
         tabs={<div role="tablist" aria-label="Type of diagram" className="flex gap-6">
-          {TYPES.map(([id, name]) => <button key={id} role="tab" aria-selected={id === type} className="tab" onClick={() => set({ type: id === "scatter" ? null : id }, true)}>{name}</button>)}
+          {TYPES.map(([id, name]) => <button key={id} role="tab" aria-selected={id === type} className="tab" onClick={() => set({ type: id === "scatter" ? null : id }, id !== type)}>{name}</button>)}
         </div>} />
       <Maker key={kind} kind={kind} type={type} params={params} set={set} />
     </>

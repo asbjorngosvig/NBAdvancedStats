@@ -96,7 +96,7 @@ it("keeps a game that has just ended in the schedule of the team, but not as the
   open("/teams/1")
   await waitFor(() => expect(screen.getByRole("region", { name: "Next game" }).textContent).toContain("Team 7"))
   const rows = within(within(screen.getByRole("region", { name: "Schedule" })).getByRole("table")).getAllByRole("row").slice(1)
-  expect(rows[0].textContent).toContain("Final")
+  expect(within(rows[0]).getAllByRole("cell").at(-1)!.textContent).toBe("L 70-64") // the winner's points first
   expect(within(rows[0]).getAllByRole("link")[0].getAttribute("href")).toBe("/games/now")
 })
 
@@ -105,7 +105,35 @@ it("also keeps a game that ended after midnight in the schedule of the team", as
   fake.extraGames = [game(addDays(today, -1), { id: "late", start: hoursAgo(2.6) })]
   scores(score("late", { status: "final", status_text: "Final" }))
   open("/teams/1")
-  await waitFor(() => expect(screen.getByRole("region", { name: "Schedule" }).textContent).toContain("Final"))
+  await waitFor(() => expect(screen.getByRole("region", { name: "Schedule" }).textContent).toContain("L 70-64"))
+})
+
+it.each([[1, "W 110-98"], [2, "L 110-98"]])("says who won in the schedule of team %i the morning after", async (team, text) => {
+  fake.extraGames = [game(today, { id: "now", start: hoursAgo(8) })]
+  if (team === 2) fake.replies["/api/teams/2"] = { ...side(2), standing: null, stats: {} }
+  scores(score("now", { status: "final", status_text: "Final", home: { score: 110, periods: [] }, away: { score: 98, periods: [] } }))
+  open(`/teams/${team}`)
+  await waitFor(() => expect(screen.getByRole("region", { name: "Schedule" }).textContent).toContain(text))
+})
+
+it("keeps a final score until the schedule has it, but not one from the middle of an old game", async () => {
+  fake.extraGames = [game(today, { id: "over", start: hoursAgo(11) }), game(today, { id: "stuck", start: hoursAgo(10) })]
+  vi.setSystemTime(NOON + 8 * 3_600_000) // 19 and 18 hours after the start, on the same day
+  scores(score("over", { status: "final", status_text: "Final" }), score("stuck"))
+  open("/schedule")
+  await waitFor(() => expect(games()).toEqual(["T2 70 Final 64 T1", "T2 Result to come T1"]))
+})
+
+it("keeps the result on an open page when the API stops sending it", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true, now: NOON })
+  fake.extraGames = [game(today, { id: "over", start: hoursAgo(3) })]
+  scores(score("over", { status: "final", status_text: "Final" }))
+  open("/schedule")
+  await waitFor(() => expect(games()).toEqual(["T2 70 Final 64 T1"]))
+  scores() // the schedule has it now, but this page has the schedule from before
+  await act(() => vi.advanceTimersByTimeAsync(61_000))
+  expect(asked()).toBe(2)
+  expect(games()).toEqual(["T2 70 Final 64 T1"])
 })
 
 it("notices the start of a game on a page that was opened days before", async () => {

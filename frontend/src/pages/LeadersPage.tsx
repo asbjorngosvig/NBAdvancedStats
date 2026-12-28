@@ -81,7 +81,7 @@ export function LeadersPage({ kind }: { kind: Kind }) {
         </nav>}
         tabs={<div role="tablist" aria-label="Category" className="flex gap-6">
           {[{ id: null, name: "Highlights" }, ...CATEGORIES[kind]].map(({ id, name }) => (
-            <button key={name} role="tab" aria-selected={id === (category?.id ?? null)} className="tab" onClick={() => set({ view: id })}>{name}</button>
+            <button key={name} role="tab" aria-selected={id === (category?.id ?? null)} className="tab" onClick={() => set({ view: id }, id !== (category?.id ?? null))}>{name}</button>
           ))}
         </div>} />
       <div className="mb-4 flex flex-wrap gap-2">

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 import { around, dayTicks, inside, mean, nameOf, placeLabels, show, single, textWidth, ticks, tickTexts, wrap, type Box, type LogPoint, type LogStat } from "../lib/diagram"
-import { localDay, showDay } from "../lib/dates"
+import { localDay, showDay, visitorDay } from "../lib/dates"
 import { format, unit, type Format } from "../lib/format"
 import { formatOf, type Column, type Mode } from "../lib/stats"
 import { hasLogo } from "../lib/teams"
@@ -237,7 +237,7 @@ export function course({ courses, stat, size }: { courses: Course[]; stat: LogSt
         <Text x={0} y={head.height + 12} size={13} weight={650} fill={INK}>{stat.name}{size > 1 ? `, ${size}-game average` : ""}{stat.low ? " (low is good)" : ""}</Text>
         {marks.map((v, i) => <g key={v}><line x1={left} x2={right} y1={sy(v)} y2={sy(v)} stroke={v === 0 ? "var(--bar)" : LINE} /><Text x={left - 7} y={sy(v) + 4} anchor="end">{texts[i]}</Text></g>)}
         {dayTicks(first, last, tight ? 4 : 8).map(({ at, month }) => (
-          <Text key={at} x={sx(at)} y={height - 8} anchor="middle">{showDay(new Date(at).toISOString().slice(0, 10), month ? { month: "short" } : { month: "short", day: "numeric" })}</Text>
+          <Text key={at} x={sx(at)} y={height - 8} anchor="middle">{showDay(visitorDay(new Date(at)), month ? { month: "short" } : { month: "short", day: "numeric" })}</Text>
         ))}
         {size > 1 && courses.map((c, n) => c.points.map((p) => p.value !== null && <circle key={`${n} ${p.game.GAME_ID}`} cx={sx(p.at)} cy={sy(p.value)} r={tight ? 2.5 : 3.5} fill={SERIES[n]} fillOpacity={0.32} />))}
         {courses.map((c, n) => <path key={c.name} d={path(c.points)} fill="none" stroke={SERIES[n]} strokeWidth={tight ? 2.5 : 3} strokeLinejoin="round" strokeLinecap="round" />)}

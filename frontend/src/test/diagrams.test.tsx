@@ -7,6 +7,7 @@ import { bars, course, PictureSvg, radar, scatter, type Drawn } from "../compone
 import type { GameRow } from "../components/Sections"
 import type { Row } from "../lib/api"
 import { around, choices, dayTicks, examples, LOG_STATS, nameOf, ordered, overlap, parseIds, percentileOf, placeLabels, rolling, START, textWidth, ticks, tickTexts, wrap, type LogStat } from "../lib/diagram"
+import { addDays, localDay, visitorDay } from "../lib/dates"
 import { downloadPicture, fileName } from "../lib/picture"
 import { share } from "../lib/share"
 import { columnFor } from "../lib/leaders"
@@ -73,10 +74,33 @@ it("has round numbers beside the axes", () => {
   expect(tickTexts([0.525, 0.55], "share")).toEqual(["52.5%", "55.0%"])
   expect(tickTexts([-5, 0, 5], "signed")).toEqual(["−5", "0", "+5"])
   expect(around([4, 4])).toEqual([3.6, 4.4])
-  const at = (d: string) => Date.parse(d), day = (t: { at: number }) => new Date(t.at).toISOString().slice(5, 10)
+  const at = (d: string) => Date.parse(d), day = (t: { at: number }) => visitorDay(new Date(t.at)).slice(5)
   expect(dayTicks(at("2026-10-20"), at("2027-01-15"), 8).map(day)).toEqual(["11-01", "12-01", "01-01"])
-  expect(dayTicks(at("2026-12-01T20:00Z"), at("2026-12-09T20:00Z"), 4).map(day)).toEqual(["12-02", "12-04", "12-06", "12-08"])
+  expect(dayTicks(at("2026-12-01T20:00"), at("2026-12-09T20:00"), 4).map(day)).toEqual(["12-02", "12-04", "12-06", "12-08"])
   expect(wrap("one two three", 10, textWidth("one two", 10))).toEqual(["one two", "three"])
+})
+
+it.each(["America/Los_Angeles", "Europe/Copenhagen", "Pacific/Auckland"])("has the days of the visitor under a trend, in %s", (zone) => {
+  const before = new Intl.DateTimeFormat().resolvedOptions().timeZone
+  process.env.TZ = zone
+  try {
+    expect(new Intl.DateTimeFormat().resolvedOptions().timeZone).toBe(zone)
+    // Late evening in New York, and a game without a time.
+    const points = rolling([played("2026-12-01", { PTS: 1, START_UTC: "2026-12-02T03:00:00Z" }), played("2026-12-02", { PTS: 2, START_UTC: "2026-12-03T03:00:00Z" }),
+      played("2026-12-06", { PTS: 3, START_UTC: null })], log("PTS"), 1)
+    const marks = dayTicks(points[0].at - 86_400_000, points[2].at, 8)
+    for (const p of points) {
+      const day = localDay(p.game.START_UTC, p.game.GAME_DATE), last = marks.findLast((m) => m.at <= p.at)!
+      expect(visitorDay(new Date(last.at))).toBe(day) // so the dot is between its own day and the next one
+    }
+    // The clocks change in this time, and every mark is still at midnight.
+    const change = zone === "Pacific/Auckland" ? "2026-09-25" : "2026-10-23"
+    const across = dayTicks(Date.parse(`${change}T12:00`), Date.parse(`${addDays(change, 12)}T12:00`), 20)
+    expect(across.map((m) => visitorDay(new Date(m.at)))).toEqual(Array.from({ length: 12 }, (_, i) => addDays(change, i + 1)))
+    expect(across.every((m) => new Date(m.at).getHours() === 0)).toBe(true)
+  } finally {
+    process.env.TZ = before
+  }
 })
 
 it("never lets a label cover another, and leaves out those without room", () => {

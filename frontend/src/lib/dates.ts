@@ -42,6 +42,12 @@ export function localDay(start: string | null, day: string, timeZone?: string): 
   return start ? new Intl.DateTimeFormat("en-CA", { dateStyle: "short", timeZone }).format(new Date(start)) : day
 }
 
+/** The items of games on the latest day in the visitor's own time zone, and that day. */
+export function latestDay<T extends { start: string | null; date: string }>(items: T[], timeZone?: string): { day: string | undefined; items: T[] } {
+  const days = items.map((g) => localDay(g.start, g.date, timeZone)), day = days.toSorted().at(-1)
+  return { day, items: items.filter((_, i) => days[i] === day) }
+}
+
 /** The start of a game as seen from `day`, for example "7:00 PM", or "Mon 1:00 AM" when it is on another day. */
 export function showStart(start: string | null, day: string, timeZone?: string): string {
   const local = localDay(start, day, timeZone)

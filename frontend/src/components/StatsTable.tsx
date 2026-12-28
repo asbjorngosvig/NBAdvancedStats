@@ -1,7 +1,7 @@
 import {
   flexRender, getCoreRowModel, getSortedRowModel, useReactTable, type ColumnDef, type SortingState,
 } from "@tanstack/react-table"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import type { Kind, Row } from "../lib/api"
 import { format, ordinal, unit } from "../lib/format"
 import { columnsOf, formatOf, statName, type Category, type Column, type Mode } from "../lib/stats"
@@ -23,10 +23,10 @@ export function join(rows: Row[], extra: Row[][]): Row[] {
 
 const number = (row: Row, stat: string) => (typeof row[stat] === "number" ? row[stat] : undefined)
 
-/** `hidden`: the names of the switches that hide players, for when nobody is left. `tiers`: whether there are ratings. */
-export function StatsTable({ kind, rows, category, mode, sorting, onSort, numbers, hidden = [], tiers = true }: {
+/** `empty`: what to say when nobody is left. `tiers`: whether there are ratings. */
+export function StatsTable({ kind, rows, category, mode, sorting, onSort, numbers, empty, tiers = true }: {
   kind: Kind; rows: Row[]; category: Category; mode: Mode; sorting: SortingState
-  onSort: (s: SortingState) => void; numbers: boolean; hidden?: string[]; tiers?: boolean
+  onSort: (s: SortingState) => void; numbers: boolean; empty?: ReactNode; tiers?: boolean
 }) {
   const [shown, setShown] = useState(PAGE)
   const columns = useMemo<ColumnDef<Row>[]>(() => columnsOf(category).map((c) => ({
@@ -117,7 +117,7 @@ export function StatsTable({ kind, rows, category, mode, sorting, onSort, number
             ))}
           </tbody>
         </table>
-        {!rows.length && <p className="px-4 py-16 text-center text-soft">No players or teams match these filters.{hidden.length > 0 && ` ${hidden.map((name) => `“${name}”`).join(" and ")} may be hiding players.`}</p>}
+        {!rows.length && <div className="px-4 py-16 text-center text-soft">{empty ?? `No ${kind} match these filters.`}</div>}
       </div>
       {sorted.length > shown && (
         <button className="control mx-auto my-3 block" onClick={() => setShown(sorted.length)}>Show all {sorted.length}</button>

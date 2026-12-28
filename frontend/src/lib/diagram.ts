@@ -96,7 +96,7 @@ export type LogPoint = { game: GameRow; at: number; value: number | null; averag
 export const single = (v: number | null, as: Format) => format(v, as).replace(/\.0$/, "") + (v === null ? "" : unit(as))
 /** Every game, oldest first, with the average of it and those before, `size` games in all. There is none until that many were played. */
 export function rolling(games: GameRow[], stat: LogStat, size: number): LogPoint[] {
-  const all = games.map((game) => ({ game, at: Date.parse(game.START_UTC ?? game.GAME_DATE), made: stat.made(game), tried: stat.tried ? stat.tried(game) : 1 }))
+  const all = games.map((game) => ({ game, at: Date.parse(game.START_UTC ?? `${game.GAME_DATE}T12:00`), made: stat.made(game), tried: stat.tried ? stat.tried(game) : 1 }))
     .sort((a, b) => a.at - b.at)
   const average = (some: typeof all) => {
     const known = some.filter((g) => g.made !== null && g.tried !== null), tried = known.reduce((sum, g) => sum + g.tried!, 0)
@@ -128,19 +128,19 @@ export function around(values: number[], room = 0.07): [number, number] {
 }
 
 const DAY = 86_400_000
-/** Days for the axis of a season: the first of each month, or every few days when it is short. */
+/** Days for the axis of a season: the first of each month, or every few days when it is short. They begin at midnight where the visitor is. */
 export function dayTicks(from: number, to: number, most: number): { at: number; month: boolean }[] {
-  const days = (to - from) / DAY, found: { at: number; month: boolean }[] = []
+  const days = (to - from) / DAY, found: { at: number; month: boolean }[] = [], start = new Date(from)
   if (days > 50) {
-    const start = new Date(from)
     for (let i = 1; ; i++) {
-      const at = Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + i, 1)
+      const at = new Date(start.getFullYear(), start.getMonth() + i, 1).getTime()
       if (at > to) return found
       found.push({ at, month: true })
     }
   }
   const step = [1, 2, 4, 7, 14].find((n) => days / n <= most) ?? 28
-  for (let at = Math.ceil(from / DAY) * DAY; at <= to; at += step * DAY) found.push({ at, month: false })
+  const midnight = (i: number) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i).getTime() // a day can have 23 or 25 hours
+  for (let i = midnight(0) < from ? 1 : 0; midnight(i) <= to; i += step) found.push({ at: midnight(i), month: false })
   return found
 }
 

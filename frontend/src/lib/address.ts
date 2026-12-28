@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router"
 
 /** The settings after the question mark, and a way to change some of them. Empty values are removed.
  *  The page needs a moment to show a change, so quick changes build on the newest one and not on what is shown.
- *  The back button leaves the page, unless a change is made with `undo`: then it takes that back.
+ *  The back button leaves the page, unless a change is made with `undo`, such as by a tab: then it takes that back.
  *  `onOutside` hears of changes made elsewhere, such as by a link or the back button. */
 export function useAddress(onOutside?: (params: URLSearchParams) => void) {
   const [params, setParams] = useSearchParams()

@@ -227,7 +227,7 @@ def save_player_games(con, *lines):
     db.save_slice(con, "player_games", list(rows[0]), [list(r.values()) for r in rows], S, ST, {})
 
 
-def test_best_games_of_the_latest_day(get, con):
+def test_best_games_of_the_latest_games(get, con):
     everything = {"PTS": 30, "FGM": 10, "FGA": 20, "FTM": 7, "FTA": 10, "OREB": 2, "DREB": 10, "REB": 12, "STL": 3,
                   "AST": 10, "BLK": 1, "PF": 5, "TOV": 4}
     save_player_games(
@@ -235,10 +235,11 @@ def test_best_games_of_the_latest_day(get, con):
         {"PLAYER_ID": 2, "PLAYER_NAME": "Bo", "TEAM_ID": 2, "TEAM_ABBREVIATION": "T2", "MATCHUP": "T2 @ T1", "WL": "L",
          "PTS": 40},
         {"PLAYER_ID": 3, "TOV": 2}, {"PLAYER_ID": 4, "PTS": None},
-        {"PLAYER_ID": 5, "PTS": 60, "GAME_DATE": "2026-12-25"},
-        {"PLAYER_ID": 6, "PTS": 70, "GAME_DATE": "2026-12-27", "WL": None})  # not finished
+        {"PLAYER_ID": 5, "PTS": 60, "GAME_DATE": "2026-12-23", "GAME_ID": "old"},  # not the latest day anywhere
+        {"PLAYER_ID": 6, "PTS": 70, "GAME_DATE": "2026-12-27", "GAME_ID": "g2", "WL": None})  # not finished
     result = get("/best-games")
-    assert result["date"] == "2026-12-26" and [r["id"] for r in result["rows"]] == [2, 1, 3]
+    assert [(r["id"], r["date"], r["start"]) for r in result["rows"]] == [
+        (i, "2026-12-26", None) for i in (2, 1, 3)]  # not in the schedule, so without a start
     # 30 + 4 - 14 - 1.2 + 1.4 + 3 + 3 + 7 + 0.7 - 2 - 4 = 27.9
     assert [r["game_score"] for r in result["rows"]] == [40, 27.9, -2]
     best, second, _ = result["rows"]
@@ -247,10 +248,39 @@ def test_best_games_of_the_latest_day(get, con):
     assert [r["id"] for r in get("/best-games", limit=1)["rows"]] == [2]
 
 
+def test_best_games_are_enough_for_the_latest_day_in_every_time_zone(get, con):
+    """The website picks the visitor's day, so every game that may be on it has to be there with its start."""
+    starts = {"noon": "2026-12-26T17:00:00Z", "late": "2026-12-27T03:30:00Z", "tbd": None,
+              "before": "2026-12-26T03:30:00Z"}
+    db.save_slice(con, "schedule", ["GAME_ID", "START_UTC", "STATUS"], [[g, s, "final"] for g, s in starts.items()],
+                  S, "All", {})
+    save_player_games(con, *(
+        {"GAME_ID": g, "PLAYER_ID": 10 * n + i, "PTS": 10 * n + i,
+         "GAME_DATE": "2026-12-25" if g == "before" else "2026-12-26"}
+        for n, g in enumerate(starts) for i in range(7)))
+    rows = get("/best-games")["rows"]
+    assert {r["game_id"]: r["start"] for r in rows} == starts
+    assert next(r["date"] for r in rows if r["game_id"] == "before") == "2026-12-25"
+    # The best of every game, as only one of them may be on the visitor's day.
+    assert {g: [r["PTS"] for r in rows if r["game_id"] == g] for g in ("noon", "before")} == {
+        "noon": [6, 5, 4, 3, 2], "before": [36, 35, 34, 33, 32]}
+    assert len(get("/best-games", limit=1)["rows"]) == 4
+
+
+def test_best_games_are_kept_once_for_everybody(get, con, monkeypatch):
+    save_player_games(con, {})
+    monkeypatch.setattr(api, "cache", api.Cache())
+    for zone in ("Europe/Copenhagen", "Pacific/Auckland", "nonsense"):  # there is nothing to choose, so nothing to mix
+        get("/best-games", time_zone=zone)
+    assert [k for k in api.cache.entries if k[0] == "best_games"] == [("best_games", 5)]
+    for wrong in ("0", "21", "x"):
+        get("/best-games", 422, limit=wrong)
+
+
 def test_no_best_games_before_the_first_game(get, con):
     con.execute("DROP TABLE IF EXISTS player_games")
     con.commit()
-    assert get("/best-games") == {"date": None, "rows": []}
+    assert get("/best-games") == {"rows": []}
 
 
 def test_game(get, con, games):

@@ -89,7 +89,7 @@ function answer(url: string): unknown {
     }
     case "/api/teams": if (q.get("group") === "track_defense") return { ...season, rows: [1, 2].map((id) => ({ ...side(id), DEF_RIM_FG_PCT: 0.5 + id / 10, percentiles: { DEF_RIM_FG_PCT: 100 * (2 - id) } })) }
       return { ...season, rows: [{ ...side(1), NETRTG: 4.2, DRTG: 115, W: 9 }, { ...side(2), NETRTG: -3, DRTG: 105, W: 6 }] }
-    case "/api/best-games": return { date: null, rows: [] }
+    case "/api/best-games": return { rows: [] }
     case "/api/standings": return { rows: ["East", "West"].flatMap((conference, i) => fake.ranks.map((rank) => ({ ...side(i + 2 * rank - 1), conference, division: "D",
       conference_rank: rank, record: "9-6", home: "5-2", road: "4-4", last_10: "6-4", streak: "W 2", games_back: 0 }))) }
     case "/api/search": if (q.get("q") === "king") return { teams: [{ ...side(2), nickname: false }], players: [{ ...PLAYERS[0], nickname: true }] }
@@ -130,6 +130,7 @@ export let address = ""
 function Address() {
   const navigate = useNavigate()
   back = () => act(() => { void navigate(-1) })
+  go = (path) => { void navigate(path) }
   const { pathname, search } = useLocation()
   address = pathname + search
   return null
@@ -137,6 +138,8 @@ function Address() {
 export const open = (path: string) => render(<MemoryRouter initialEntries={[path]}><App /><Address /></MemoryRouter>)
 /** The back button of the browser. */
 export let back = () => {}
+/** A link to another page. */
+export let go: (path: string) => void = () => {}
 export const names = () => within(screen.getByRole("region", { name: /stats$/ })).getAllByRole("rowheader").map((r) => within(r).getAllByRole("link").at(-1)!.textContent) // after the team
 export const cells = (name: RegExp) => within(screen.getByRole("row", { name })).getAllByRole("cell").map((c) => c.textContent)
 
