@@ -449,7 +449,7 @@ def groups(season: CurrentSeason):
 
 
 def full_name(info: dict) -> str:
-    return " ".join(n for n in (info["PLAYER_FIRST_NAME"], info["PLAYER_LAST_NAME"]) if n)
+    return " ".join(n.strip() for n in (info["PLAYER_FIRST_NAME"], info["PLAYER_LAST_NAME"]) if n and n.strip())
 
 
 def plain(text: str) -> str:

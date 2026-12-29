@@ -100,6 +100,11 @@ def test_profile_html(con, monkeypatch, tmp_path):
     assert client.get("/profile/teams/1").status_code == 503
 
 
+def test_single_name_with_blank_first_name():
+    assert api.full_name({"PLAYER_FIRST_NAME": " ", "PLAYER_LAST_NAME": "Nene "}) == "Nene"
+    assert api.full_name({"PLAYER_FIRST_NAME": " ", "PLAYER_LAST_NAME": None}) == ""
+
+
 def test_profiles_of_retired_players(con, monkeypatch, tmp_path):
     shell = tmp_path / "index.html"
     shell.write_text('<title>TheStatsMerchant</title><div id="root"></div>')
