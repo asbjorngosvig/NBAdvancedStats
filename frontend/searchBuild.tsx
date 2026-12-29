@@ -7,7 +7,7 @@ import { RatingsPage } from "./src/pages/RatingsPage"
 import { Header } from "./src/components/Header"
 import { HomePage } from "./src/pages/HomePage"
 import { LeaderLinks } from "./src/components/LeaderLinks"
-import { metadata, origin, pages } from "./src/lib/searchPages"
+import { DIRECTORY, metadata, origin, pages } from "./src/lib/searchPages"
 
 /** Build a first screen for everyone. React replaces it with the interactive page. */
 export function buildSearch(dir: string) {
@@ -33,6 +33,7 @@ export function buildSearch(dir: string) {
           path === "/ratings" ? <RatingsPage /> : <h1>{name}</h1>}
         {path.startsWith("/leaders/") && <LeaderLinks kind={path === "/leaders/players" ? "players" : "teams"} className="panel mt-5 p-4" />}
         <nav className="mt-5 flex flex-wrap gap-4">
+          {path === "/players" && <a href={DIRECTORY}>NBA player directory</a>}
           {["/leaders/players", "/leaders/teams", "/compare/players", "/compare/teams", "/glossary", "/ratings"]
             .map(url => url !== path && <a key={url} href={url}>{pages.get(url)![0]}</a>)}
         </nav>

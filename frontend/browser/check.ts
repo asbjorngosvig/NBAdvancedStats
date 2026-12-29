@@ -13,7 +13,7 @@ export const test = base.extend<{ noErrors: void }>({
 })
 export { expect }
 
-export const PAGES = ["/", "/players", "/players?view=shooting&mode=total", "/teams", "/teams?view=strength", "/players/101", "/teams/1",
+export const PAGES = ["/", "/players", "/players?view=shooting&mode=total", "/teams", "/teams?view=strength", "/players/101", "/players/directory", "/teams/1",
   "/players?conference=East&youngest=22&oldest=30", "/leaders/players", "/leaders/teams", "/leaders/players?view=scoring", "/leaders/teams?view=defense",
   "/leaders/players/true-shooting-percentage", "/leaders/players/per/2024-25", "/leaders/teams/offensive-rating", "/leaders/teams/defensive-rating/2024-25",
   "/compare/players?ids=101,203,305,406", "/compare/teams?ids=1,2", "/standings", "/standings?view=expected", "/schedule", "/games/g000", "/games/0590",

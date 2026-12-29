@@ -130,7 +130,7 @@ it("puts the good end of a scatter plot up and to the right, also when a low num
   expect(best.y).toBeLessThan(worst.y) // y goes down
   expect(best.text).toEqual(["120.0 offensive rating", "105.0 defensive rating"])
   const e = svg(drawn)
-  expect([...e.querySelectorAll("image")].map((i) => i.getAttribute("href"))).toEqual(["/logos/BOS.svg", "/logos/NYK.svg"])
+  expect([...e.querySelectorAll("image")].map((i) => i.getAttribute("href"))).toEqual(["/logos/BOS.svg?v=2", "/logos/NYK.svg?v=2"])
   expect(e.querySelectorAll("circle")).toHaveLength(1) // Seattle has no logo
   expect(words(e)).toEqual(expect.arrayContaining(["Average 115.0", "Average 110.0", "Team BOS", "Defensive rating (low is good)"]))
   const marked = svg(scatter({ points, marked: [2], x: ORTG, y: stat("teams", "PACE"), mode: "game", teams: true })(340))
@@ -641,7 +641,7 @@ it("draws the bars of two from zero towards their sides, with a box around the n
     expect(rects.filter((r) => r.h === 28)).toHaveLength(3)
     expect(words(e)).toEqual(expect.arrayContaining(["Ahead in 1 of 4", "Ahead in 2 of 4", "BOS", "SEA", "30.0", "−2.0", "0.0", "–", "40.0%"]))
     expect(words(e).join(" ")).toMatch(/Turnovers.*low is good/)
-    expect([...e.querySelectorAll("image")].map((i) => i.getAttribute("href"))).toEqual(["/logos/BOS.svg"]) // Seattle has no logo
+    expect([...e.querySelectorAll("image")].map((i) => i.getAttribute("href"))).toEqual(["/logos/BOS.svg?v=2"]) // Seattle has no logo
     expect(drawn.spots[0]).toMatchObject({ name: "Points per game", row: true, text: ["Ann Čapek: 30.0, better than 99%", "Old Timer: 15.0, better than 50%"] })
     expect(drawn.spots[2].text[1]).toBe("Old Timer: 0.0")
     expect(e.innerHTML).not.toContain("NaN")
