@@ -26,7 +26,7 @@ it("has a small drawing for each of the 30 teams, and no others", () => {
   }
 })
 
-it.each([["LAL", "/logos/LAL.svg", "LAL"], ["SEA", undefined, "SEA"], [null, undefined, "TBD"], ["toString", undefined, "toString"]])("shows the logo before %s when there is one", (team, src, text) => {
+it.each([["LAL", "/logos/LAL.svg?v=2", "LAL"], ["SEA", undefined, "SEA"], [null, undefined, "TBD"], ["toString", undefined, "toString"]])("shows the logo before %s when there is one", (team, src, text) => {
   const { container } = render(<MemoryRouter><TeamMark team={team} id={7} /></MemoryRouter>)
   expect([container.querySelector("img")?.getAttribute("src"), container.textContent, container.querySelector("a")!.getAttribute("href")]).toEqual([src, text, "/teams/7"])
 })
@@ -36,7 +36,7 @@ it("has the logos in the bar with the games", async () => {
   open("/glossary")
   await waitFor(() => expect(screen.getAllByText("LAL").length).toBeGreaterThan(0))
   const srcs = [...document.querySelectorAll('img[src^="/logos/"]')].map((i) => i.getAttribute("src"))
-  expect(srcs).toEqual(["/logos/BOS.svg", "/logos/LAL.svg"])
+  expect(srcs).toEqual(["/logos/BOS.svg?v=2", "/logos/LAL.svg?v=2"])
 })
 
 it.each([["/", "li"], ["/players", "tr"], ["/leaders", "li"]])("only has the letters of the team beside players on %s", async (path, row) => {
@@ -51,5 +51,5 @@ it("keeps the logos in lists of teams", async () => {
   fake.replies = { "/api/teams": { season: "2026-27", rows: [{ id: 1, name: "Boston Celtics", team: "BOS", W: 20, percentiles: {} }] } }
   open("/teams")
   const name = await screen.findAllByRole("link", { name: "Boston Celtics" })
-  expect(name.at(-1)!.closest("tr")!.querySelector("img")!.getAttribute("src")).toBe("/logos/BOS.svg")
+  expect(name.at(-1)!.closest("tr")!.querySelector("img")!.getAttribute("src")).toBe("/logos/BOS.svg?v=2")
 })

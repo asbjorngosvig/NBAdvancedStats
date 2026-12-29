@@ -100,6 +100,31 @@ def test_profile_html(con, monkeypatch, tmp_path):
     assert client.get("/profile/teams/1").status_code == 503
 
 
+def test_directory(con, monkeypatch, tmp_path):
+    shell = tmp_path / "index.html"
+    shell.write_text('<title>TheStatsMerchant</title><div id="root"></div>')
+    monkeypatch.setattr(profile_html, "SHELL", shell)
+    client = TestClient(api.app)
+    url = "/players/directory"
+    edit(con, "UPDATE players SET PLAYER_LAST_NAME='Čapek' WHERE PERSON_ID=103",
+         "UPDATE calc_player SET PLAYER_NAME='A & <Čapek>' WHERE PLAYER_ID=103")
+    players = client.get("/api/player-directory").json()["players"]
+    ids = [p["id"] for p in players]
+    assert ids[:4] == [103, 102, 101, 201]
+    assert players[0] == dict(id=103, name="A & <Čapek>", first=S, last=S, letter="C")
+    assert players[-1]["letter"] == "#"
+    html = client.get(url).text
+    assert "A &amp; &lt;Čapek&gt;" in html and "<Čapek>" not in html
+    assert 'href="#letter-C"' in html and 'id="letter-C"' in html and 'id="letter-other"' in html
+    assert f'rel="canonical" href="{profile_html.ORIGIN}{url}"' in html
+    assert [int(i) for i in re.findall(r'href="/players/(\d+)"', html)] == ids
+    assert 999 not in ids
+    edit(con, "DELETE FROM calc_player WHERE PLAYER_ID=103")
+    assert 'href="/players/103"' not in client.get(url).text
+    edit(con, "DELETE FROM calc_player")
+    assert client.get(url).status_code == client.get("/api/player-directory").status_code == 503
+
+
 def test_single_name_with_blank_first_name():
     assert api.full_name({"PLAYER_FIRST_NAME": " ", "PLAYER_LAST_NAME": "Nene "}) == "Nene"
     assert api.full_name({"PLAYER_FIRST_NAME": " ", "PLAYER_LAST_NAME": None}) == ""
@@ -127,6 +152,10 @@ def test_profiles_of_retired_players(con, monkeypatch, tmp_path):
     assert "?" not in xml and listed == sorted(set(listed)) and {101, 201} <= set(listed)
     # Exactly 82 games in two seasons are enough. 6 and 8 have no name, and 999 is injured this season.
     assert set(listed) & {977, *range(2, 9), 999} == {977, 2, 999}
+    directory = client.get("/api/player-directory").json()["players"]
+    assert sorted(p["id"] for p in directory) == listed
+    assert next(p for p in directory if p["id"] == 977) == dict(
+        id=977, name="Kobe Bryant", letter="B", first="2005-06", last="2015-16")
     pages = {i: client.get(f"/profile/players/{i}") for i in (977, *range(2, 9), 999)}
     assert {i for i, r in pages.items() if r.status_code == 200 and "X-Robots-Tag" not in r.headers} == {977, 2, 999}
     assert {i for i, r in pages.items() if r.status_code == 404} == {6, 8}

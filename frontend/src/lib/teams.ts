@@ -7,7 +7,9 @@ const COLORS: Record<string, string> = {
   UTA: "#7b5ca8", WAS: "#d5394f",
 }
 /** Whether there is a drawing in `public/logos/`, which is so for every team of today. */
-export const hasLogo = (team: string | null | undefined) => !!team && Object.hasOwn(COLORS, team)
+export const hasLogo = (team: string | null | undefined): team is string => !!team && Object.hasOwn(COLORS, team)
+// Change the version when replacing artwork so returning visitors get the updated badges immediately.
+export const logoUrl = (team: string) => `/logos/${team}.svg?v=2`
 export const teamColor = (team: string | null | undefined) => COLORS[team ?? ""] ?? "var(--bar)"
 
 /** "Portland Trail Blazers" as its city and its nickname. */

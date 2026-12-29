@@ -19,6 +19,7 @@ import { TeamPage } from "./pages/TeamPage"
 
 // Keep player photos and drawing tools out of the main bundle. GameChart loads its chart library separately.
 const PlayerPage = lazy(() => import("./pages/PlayerPage"))
+const PlayerDirectoryPage = lazy(() => import("./pages/PlayerDirectoryPage"))
 const MetricLeadersPage = lazy(() => import("./pages/MetricLeadersPage"))
 const PickPage = lazy(() => import("./pages/PickPage"))
 const DiagramsPage = lazy(() => import("./pages/DiagramsPage"))
@@ -42,6 +43,7 @@ export function App() {
             <Route path="/" element={<HomePage />} />
             <Route path="/players" element={<StatsPage key="players" kind="players" />} />
             <Route path="/teams" element={<StatsPage key="teams" kind="teams" />} />
+            <Route path="/players/directory" element={<PlayerDirectoryPage />} />
             <Route path="/players/:id" element={<PlayerPage />} />
             <Route path="/teams/:id" element={<TeamPage />} />
             <Route path="/leaders" element={<Forward to="/leaders/players" />} />

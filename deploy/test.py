@@ -79,6 +79,15 @@ def website():
           and f"Sitemap: {origin}/sitemap.xml" in robots and f"Sitemap: {origin}/profiles.xml" in robots)
     code, headers, profiles = get("/profiles.xml")
     check("profile sitemap", code == 200 and "application/xml" in headers["Content-Type"])
+    directory = "/players/directory"
+    code, headers, html = get(directory)
+    listed = re.findall(r"/players/(\d+)</loc>", profiles)
+    check("player directory", code == 200 and "X-Robots-Tag" not in headers
+          and f'rel="canonical" href="{origin}{directory}"' in html and f"<loc>{origin}{directory}</loc>" in profiles
+          and f'href="{directory}"' in get("/players")[2]
+          and listed and sorted(re.findall(r'href="/players/(\d+)"', html)) == sorted(listed))
+    check("updated badge", get("/logos/WAS.svg?v=2")[2] == get("/logos/WAS.svg")[2] and
+          "<svg" in get("/logos/WAS.svg?v=2")[2])
     for profile in ("/players/101", "/teams/1"):
         code, headers, html = get(profile)
         check("initial stats for " + profile, code == 200 and "X-Robots-Tag" not in headers

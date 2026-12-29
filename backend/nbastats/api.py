@@ -983,6 +983,18 @@ def leaderboard_page(request: Request, database: OpenDatabase, kind: KindName, m
     return HTMLResponse(leaderboards.document(data), headers={"Cache-Control": "no-cache"})
 
 
+@app.get("/api/player-directory")
+def player_directory(database: OpenDatabase):
+    """Current and historical profiles by surname with the first and last regular seasons on file."""
+    return JSONResponse({"players": directory_entries(profile_season(database))})
+
+
+@app.get("/players/directory", include_in_schema=False)
+def directory_page(database: OpenDatabase):
+    players = directory_entries(profile_season(database))
+    return HTMLResponse(profile_html.directory(players), headers={"Cache-Control": "no-cache"})
+
+
 @app.get("/api/{kind}")
 def table(season: CurrentSeason, kind: KindName, group: str = "calculated",
           columns: Annotated[str | None, Query(description="Comma separated stats. Default: all")] = None,
@@ -1129,21 +1141,43 @@ def profile_season(database: Database) -> Season:
     return Season(database, known["season"], career.SEASON_TYPE)
 
 
-def historical_players(season: Season) -> set[int]:
-    """Players with enough earlier regular seasons for a page of their own, and a name to put on it."""
-    seasons_played, games_played = defaultdict(int), defaultdict(int)
-    for r in season.con.execute("SELECT PLAYER_ID, GP FROM calc_player WHERE SEASON_TYPE=? AND SEASON<? "
-                                "AND GP>0 AND PTS_PG IS NOT NULL", (season.season_type, season.season)):
-        seasons_played[r["PLAYER_ID"]] += 1
-        games_played[r["PLAYER_ID"]] += r["GP"]
-    enough = {i for i, count in seasons_played.items() if profile_html.enough_history(count, games_played[i])}
-    # The same order as on the page: this season's list first, and then everyone who ever played.
-    names = {}
-    if periods.has_table(season.con, career.ALL_PLAYERS):
-        names = {r["PERSON_ID"]: full_name(r) for r in season.con.execute(
-            f"SELECT PERSON_ID, PLAYER_FIRST_NAME, PLAYER_LAST_NAME FROM {career.ALL_PLAYERS}")}
-    names |= {r["PERSON_ID"]: full_name(r) for r in season.rows("players")}
-    return {i for i in enough if names.get(i)}
+def directory_entries(season: Season) -> list[dict]:
+    """The directory and sitemap share a single list, refreshed when the database changes."""
+    def build():
+        if not periods.has_table(season.con, "calc_player"):
+            raise HTTPException(503, "Stats temporarily unavailable")
+        people = {}
+        if periods.has_table(season.con, career.ALL_PLAYERS):
+            people = {r["PERSON_ID"]: r for r in season.con.execute(
+                f"SELECT PERSON_ID, PLAYER_FIRST_NAME, PLAYER_LAST_NAME FROM {career.ALL_PLAYERS}")}
+        people.update((r["PERSON_ID"], r) for r in season.rows("players"))
+        current = {r["PLAYER_ID"]: r["PLAYER_NAME"] for r in season.con.execute(
+            "SELECT PLAYER_ID, PLAYER_NAME FROM calc_player WHERE SEASON=? AND SEASON_TYPE=?",
+            (season.season, season.season_type))}
+        rows = season.con.execute("""
+            SELECT PLAYER_ID, MIN(SEASON), MAX(SEASON), COUNT(*), SUM(GP) FROM calc_player
+            WHERE SEASON_TYPE=? AND SEASON<=? AND GP>0 AND PTS_PG IS NOT NULL GROUP BY PLAYER_ID
+        """, (season.season_type, season.season))
+        entries = []
+        for ident, first, last, count, games in rows:
+            if not isinstance(ident, int) or not 0 < ident <= MAX_ID:
+                continue
+            if last != season.season and not profile_html.enough_history(count, games):
+                continue
+            person = people.get(ident)
+            name = current.get(ident) or (full_name(person) if person else "")
+            if not name or not name.strip():
+                continue
+            surname = (person["PLAYER_LAST_NAME"] or "").strip() if person else ""
+            key = plain(surname or name.split()[-1]).strip()
+            letter = key[0].upper() if key and "a" <= key[0] <= "z" else "#"
+            entry = dict(id=ident, name=name, letter=letter, first=first, last=last)
+            entries.append(((letter == "#", key, plain(name), ident), entry))
+        if not entries:
+            raise HTTPException(503, "Players temporarily unavailable")
+        return [entry for _, entry in sorted(entries)]
+
+    return season.cached("directory", "calc_player", build)
 
 
 @app.get("/profiles.xml", include_in_schema=False)
@@ -1151,19 +1185,16 @@ def profile_sitemap(database: OpenDatabase):
     season = profile_season(database)
 
     def build():
-        urls = []
-        for kind, table, key in (("players", "calc_player", "PLAYER_ID"), ("teams", "calc_team", "TEAM_ID")):
-            if not periods.has_table(season.con, table):
-                raise HTTPException(503, "Stats temporarily unavailable")
-            ids = {r[0] for r in season.con.execute(
-                f"SELECT {key} FROM {table} WHERE SEASON=? AND SEASON_TYPE=? AND GP>0 AND PTS_PG IS NOT NULL",
-                (season.season, season.season_type))}
-            if kind == "players":
-                ids |= historical_players(season)
-            urls += [f"<url><loc>{profile_html.ORIGIN}/{kind}/{i}</loc></url>"
-                     for i in sorted(i for i in ids if isinstance(i, int) and 0 < i <= MAX_ID)]
-        if not urls:
+        if not periods.has_table(season.con, "calc_team"):
             raise HTTPException(503, "Stats temporarily unavailable")
+        players = sorted(p["id"] for p in directory_entries(season))
+        teams = season.con.execute("SELECT DISTINCT TEAM_ID FROM calc_team WHERE SEASON=? AND SEASON_TYPE=? "
+                                   "AND GP>0 AND PTS_PG IS NOT NULL ORDER BY TEAM_ID",
+                                   (season.season, season.season_type))
+        urls = [f"<url><loc>{profile_html.ORIGIN}/players/directory</loc></url>"]
+        urls += [f"<url><loc>{profile_html.ORIGIN}/players/{i}</loc></url>" for i in players]
+        urls += [f"<url><loc>{profile_html.ORIGIN}/teams/{i}</loc></url>"
+                 for (i,) in teams if isinstance(i, int) and 0 < i <= MAX_ID]
         return '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + "".join(urls) + "</urlset>"
 
     return Response(season.cached("sitemap", "profiles", build), media_type="application/xml")

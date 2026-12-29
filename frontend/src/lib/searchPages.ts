@@ -19,10 +19,14 @@ export const pages = new Map<string, [string, string]>([
   ["/pick-a-player", ["Pick a Player: NBA Stats Game", "Choose between two NBA players by their stats, then reveal their names and see how others voted."]],
 ])
 
+/** The backend writes the HTML of this page and lists it in profiles.xml, so it is not one of the pages above. */
+export const DIRECTORY = "/players/directory"
+const directory = ["NBA Player Directory", "Browse current and former NBA players by last name and see the regular seasons available for each player."]
+
 export function metadata(path: string, search = "", fallback?: string) {
   const clean = path.replace(/\/+$/, "") || "/"
-  const page = pages.get(clean)
-  const custom = [...new URLSearchParams(search).keys()].some(key => !/^(utm_.*|gclid|fbclid)$/i.test(key))
+  const page = clean === DIRECTORY ? directory : pages.get(clean)
+  const custom = clean !== DIRECTORY && [...new URLSearchParams(search).keys()].some(key => !/^(utm_.*|gclid|fbclid)$/i.test(key))
   const board = clean.match(/^\/leaders\/(players|teams)\/([a-z0-9-]+)(?:\/\d{4}-\d{2})?$/)
   if (board && fallback?.startsWith("NBA ")) {
     const entry = catalog.find(item => item.kind === board[1] && item.metric === board[2])
