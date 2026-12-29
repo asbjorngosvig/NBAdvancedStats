@@ -105,7 +105,9 @@
 				}
 			}
 			handle @profile {
+				# A season or a category of a profile is a view of the same page, and only the page itself is for searches.
 				handle @custom {
+					header X-Robots-Tag noindex
 					rewrite * /index.html
 					file_server
 				}

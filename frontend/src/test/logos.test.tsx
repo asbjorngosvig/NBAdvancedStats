@@ -18,6 +18,11 @@ it("has a small drawing for each of the 30 teams, and no others", () => {
     expect([team, [...svg.querySelectorAll("*")].filter((e) => !["svg", "path"].includes(e.localName)).length, text.length < 12_000]).toEqual([team, 0, true]) // only shapes
     const [, , width, height] = svg.documentElement.getAttribute("viewBox")!.split(" ").map(Number)
     expect([team, width]).toEqual([team, height])
+    expect([team, svg.documentElement.getAttribute("viewBox")]).toEqual([team, "0 0 100 100"])
+    const colors = new Set([...svg.querySelectorAll("path")].flatMap((path) =>
+      [path.getAttribute("fill"), path.getAttribute("stroke")].filter((c) => c?.startsWith("#"))))
+    expect(colors.has("#ffffff"), team).toBe(true)
+    expect(colors.size, team).toBeGreaterThanOrEqual(3)
   }
 })
 

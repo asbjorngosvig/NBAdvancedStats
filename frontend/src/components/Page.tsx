@@ -63,20 +63,34 @@ export function Page({ title, text, feature, children }: { title: string; text?:
   )
 }
 
-export function Loading() {
+/** The stats that the server sent with this address, until the page has its own. */
+export function useServerSummary() {
   const { pathname, search } = useLocation()
-  const summary = initial
-  if (summary && firstAddress === pathname + search) {
-    return <div role="status" aria-busy="true" ref={node => { node?.append(summary) }} />
-  }
+  return initial && firstAddress === pathname + search ? initial : null
+}
+
+export function Loading() {
+  const summary = useServerSummary()
+  if (summary) return <div role="status" aria-busy="true" ref={node => { node?.append(summary) }} />
   return <p className="py-16 text-center text-soft" role="status">Loading…</p>
 }
 
 /** The address leads nowhere, so trying again is useless. */
 export const isMissing = (error: Error) => error instanceof ApiError && [404, 422].includes(error.status)
 
+/** Keeps the stats from the server below the message, when there are some. */
 export function Failed({ error, retry, missing }: { error: Error; retry: () => void; missing: string }) {
+  const summary = useServerSummary()
   if (isMissing(error)) return <p className="py-16 text-center text-soft">{missing}</p>
+  if (summary) return (
+    <>
+      <div className="panel mb-4 flex flex-wrap items-center gap-3 p-4" role="alert">
+        <p>The rest of the page could not be loaded.</p>
+        <button className="control" onClick={retry}>Try again</button>
+      </div>
+      <div ref={node => { node?.append(summary) }} />
+    </>
+  )
   return (
     <div className="py-16 text-center" role="alert">
       <p className="mb-3">The stats could not be loaded. Check your connection and try again.</p>

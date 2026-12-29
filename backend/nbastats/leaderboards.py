@@ -115,14 +115,18 @@ def document(data):
     rows = []
     for r in data["rows"]:
         team = (f'<td><a href="/teams/{r["team_id"]}{query}">{escape(r["team"])}</a></td>' if player else "")
+        # The name leads to the season of the page, and this to the page with all of them.
+        profile = (f'<td><a href="/players/{r["id"]}" aria-label="Seasons of {escape(r["name"])}">Seasons</a></td>'
+                   if player and query else "")
         rows.append(f'<tr><td>{r["rank"]}</td><th scope="row" class="p-2 text-left">'
                     f'<a href="/{kind}/{r["id"]}{query}">{escape(r["name"])}</a></th>{team}'
-                    f'<td>{r["value"]}</td><td>{r["games"]}</td></tr>')
+                    f'<td>{r["value"]}</td><td>{r["games"]}</td>{profile}</tr>')
     who = "<th>Player</th><th>Team</th>" if player else "<th>Team</th>"
+    every = "<th>All seasons</th>" if player and query else ""
     content = (f'<main class="wrap py-5"><div id="profile-summary"><nav aria-label="Breadcrumb">{crumbs}</nav>'
                f'<h1>{title}</h1><p>{escape(data["definition"])}</p><p>{escape(data["qualification"])}</p>'
                '<div class="panel overflow-x-auto"><table class="w-full tabular-nums"><thead><tr><th>Rank</th>'
-               f'{who}<th>{escape(data["unit"])}</th><th>GP</th></tr></thead><tbody>{"".join(rows)}</tbody></table>'
+               f'{who}<th>{escape(data["unit"])}</th><th>GP</th>{every}</tr></thead><tbody>{"".join(rows)}</tbody></table>'
                f'</div><p>Source: NBA.com</p><a href="{data["glossary"]}">'
                f'What the stat means</a><nav aria-label="Seasons">{seasons}</nav>'
                f'<nav aria-label="Leaders by stat">{related}</nav>'

@@ -50,6 +50,9 @@ def test_history_escaping_and_canonical(site):
     assert "A &lt;/script&gt;&lt;b&gt;" in html and "</script><b>" not in html
     assert f'rel="canonical" href="https://thestatsmerchant.com{URL}/2024-25"' in html
     assert 'href="/players/1?season=2024-25"' in html and 'href="/teams/1?season=2024-25"' in html
+    assert '<a href="/players/1" aria-label="Seasons of A &lt;/script&gt;&lt;b&gt;">' in html
+    assert "Seasons of" not in client.get(URL).text  # the names lead there already
+    assert "Seasons of" not in client.get("/leaders/teams/defensive-rating/2024-25").text
     schema = json.loads(re.search('<script type="application/ld\\+json">(.*?)</script>', html)[1])
     crumbs, items = schema["@graph"]
     assert crumbs["itemListElement"][-1]["name"] == "2024-25"

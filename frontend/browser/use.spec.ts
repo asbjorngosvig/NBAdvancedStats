@@ -249,7 +249,7 @@ test("a chosen season survives a reload, follows links, and is undone by back", 
   await expect(page).toHaveURL(/\/players\/197\?season=2023-24$/)
   await expect(page.getByRole("region", { name: "2023-24", exact: true })).toBeVisible()
   await page.locator("#stats").getByRole("button", { name: "This season" }).click() // on the page of a player the choice is in the open
-  await expect(page.getByText("Olaf Retiredsen has not played this season.")).toBeVisible()
+  await expect(page.getByText("No 2026-27 stats for Olaf Retiredsen.")).toBeVisible()
   await page.goBack()
   await expect(page.getByRole("region", { name: "2023-24", exact: true })).toBeVisible()
   await page.goBack()

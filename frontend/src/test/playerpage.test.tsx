@@ -99,7 +99,7 @@ it("keeps the button for games when they could not be loaded, but not the one fo
 
 it("has no bar when there is only one part to go to", async () => {
   open("/players/14") // has not played this season
-  await screen.findByText(/has not played this season/)
+  await screen.findByText(/No 2026-27 stats for Old Timer/)
   expect(screen.queryByRole("navigation", { name: "On this page" })).toBeNull()
   await userEvent.click(screen.getByRole("link", { name: "See 2025-26" }))
   await screen.findByRole("region", { name: "2025-26" })
@@ -186,7 +186,7 @@ it("stays on the page while another season loads, so that the choice keeps its p
 
 it("gives the keyboard the choice again when it moves, from a season without stats to one with some", async () => {
   open("/players/14")
-  await screen.findByText(/has not played this season/)
+  await screen.findByText(/No 2026-27 stats for Old Timer/)
   await userEvent.selectOptions(await screen.findByRole("combobox", { name: "Earlier seasons" }), "2025-26")
   await screen.findByRole("region", { name: "2025-26" })
   await waitFor(() => expect((document.activeElement as HTMLSelectElement).value).toBe("2025-26"))
@@ -229,7 +229,7 @@ it("does not ask for the shots of a season before it is known that the player pl
   open("/players/14?season=2025-26")
   await waitFor(() => expect(fake.asked).toContain(`${PLAYER}/stats/shot_zones?season=2025-26`))
   await userEvent.click(await screen.findByRole("button", { name: "This season" }))
-  await screen.findByText(/has not played this season/)
+  await screen.findByText(/No 2026-27 stats for Old Timer/)
   expect(fake.asked).toContain(PLAYER)
   expect(fake.asked.filter((u) => u.startsWith(`${PLAYER}/`) && !u.includes("season=") && !/\/(games|seasons)$/.test(u))).toEqual([])
 })
