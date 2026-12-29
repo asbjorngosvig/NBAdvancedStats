@@ -415,8 +415,9 @@ made in the browser. `Diagrams.tsx` draws both the page and the image, and `pict
 
 #### Logos of teams
 
-Teams have a logo in front of their abbreviation, except beside the names of players in lists, where there are only the letters. The logos are our own drawings of something that fits the name of the team, not the
-logos of the NBA, which are trademarks: `frontend/public/logos/<abbreviation>.svg`. Each has a white edge, so that it can be seen on dark
+Teams have a logo in front of their abbreviation, except beside the names of players in lists, where there are only the letters.
+The 30 custom badges use team colors and symbols from the team or city. Each is a square, path-only SVG in
+`frontend/public/logos/<abbreviation>.svg`. Each has a white edge, so that it can be seen on dark
 backgrounds too. Teams that no longer exist, in earlier seasons, only have their letters. `TeamMark` shows the logo and the letters, and `TeamLogo` only the logo.
 
 #### Photos of players
