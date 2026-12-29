@@ -23,7 +23,8 @@ function NotPlayed({ player, when, children }: { player: Player; when: string; c
   const last = player.seasons?.[0]
   return (
     <div className="panel mb-4 flex flex-col items-center gap-4 px-4 py-6 text-center">
-      <p>{when && `${player.name} ${when}. `}{last && <NameLink kind="players" id={player.id} season={last} className="text-accent underline">See {last}</NameLink>}</p>
+      <p>{when ? `${player.name} ${when}. ` : `No ${player.season} stats for ${player.name}. `}
+        {last && <NameLink kind="players" id={player.id} season={last} className="text-accent underline">See {last}</NameLink>}</p>
       {children}
     </div>
   )
