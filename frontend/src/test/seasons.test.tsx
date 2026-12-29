@@ -120,7 +120,8 @@ it("leads from a season without games to the last one with some", async () => {
 
 it("knows a player who has left the league", async () => {
   open("/players/14")
-  expect(await screen.findByText(/Old Timer has not played this season/)).toBeTruthy()
+  await screen.findByRole("heading", { level: 1, name: /Old Timer/ })
+  expect(screen.queryByText(/Old Timer has not played this season/)).toBeNull()
   expect(screen.getByRole("link", { name: "See 2025-26" }).getAttribute("href")).toBe("/players/14?season=2025-26")
 })
 

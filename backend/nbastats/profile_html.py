@@ -56,7 +56,7 @@ def document(kind: str, ident: int, name: str, season: str, stats: dict, history
         if year != season and entry.get("GP"):
             rows.append(row(f'<a href="{path}?season={year}">{year}</a>', entry))
     covered = "" if stats.get("GP") else summary(history)
-    about_history = (f'<p>{label} has not played this season.</p><p>{covered}</p>') if covered else ""
+    about_history = f'<p>{escape(covered)}</p>' if covered else ""
     detail = "points, assists, rebounds and shooting efficiency" if player else "record, scoring and team efficiency"
     description = f"{label} NBA regular season stats: {detail}."
     tags = (f"<title>{title}</title>"

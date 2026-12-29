@@ -23,7 +23,7 @@ function NotPlayed({ player, when, children }: { player: Player; when: string; c
   const last = player.seasons?.[0]
   return (
     <div className="panel mb-4 flex flex-col items-center gap-4 px-4 py-6 text-center">
-      <p>{player.name} {when}.{last && <> <NameLink kind="players" id={player.id} season={last} className="text-accent underline">See {last}</NameLink></>}</p>
+      <p>{when && `${player.name} ${when}. `}{last && <NameLink kind="players" id={player.id} season={last} className="text-accent underline">See {last}</NameLink>}</p>
       {children}
     </div>
   )
@@ -65,7 +65,9 @@ export default function PlayerPage() {
       : !player ? <Loading /> : <div aria-busy={loading} className={`keep-choice ${loading ? "opacity-60" : ""}`}>
         <ProfileSchema kind="players" name={player.name} />
         <PlayerCard player={player} />
-        {!has && <NotPlayed player={player} when={period.earlier ? `did not play in ${player.season}` : "has not played this season"}><PeriodButtons only={player.seasons} set={set} /></NotPlayed>}
+        {!has && <NotPlayed player={player} when={period.earlier ? `did not play in ${player.season}`
+          : thisSeason && !player.team_id && player.seasons?.length ? "" : "has not played this season"}>
+          <PeriodButtons only={player.seasons} set={set} /></NotPlayed>}
         {parts.length > 1 && <SectionBar key={player.id} names={parts} />}
         <RecentGames rows={games.data?.rows}><div><PlayerBars player={player} /><PlayerFacts player={player} /></div></RecentGames>
         {!period.earlier && player.team_id && <NextGame team={player.team_id} />}

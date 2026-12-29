@@ -128,7 +128,8 @@ def test_profiles_of_retired_players(con, monkeypatch, tmp_path):
 
     html = pages[977].text
     assert "Stats for 2 regular seasons from 2005-06 to 2015-16, 146 games" in html
-    assert "Kobe Bryant has not played this season." in html and "Name in the logs" not in html
+    assert "<h1>Kobe Bryant</h1>" in html and "Name in the logs" not in html
+    assert "has not played this season" not in html
     assert re.findall(r'<th scope="row"[^>]*>(.*?)</th>', html) == [
         f'<a href="/players/977?season={s}">{s}</a>' for s in ("2015-16", "2005-06")]  # no row for this season
     assert ">35.4<" in html and 'rel="canonical" href="https://thestatsmerchant.com/players/977"' in html
