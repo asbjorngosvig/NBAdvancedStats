@@ -7,6 +7,28 @@ ORIGIN = "https://thestatsmerchant.com"
 SHELL = Path(__file__).resolve().parents[1] / "index.html"
 
 
+# Someone who does not play this season needs at least this much history to be worth finding in a search.
+MIN_SEASONS, MIN_GAMES = 2, 82
+
+
+def enough_history(seasons: int, games: int) -> bool:
+    return seasons >= MIN_SEASONS and games >= MIN_GAMES
+
+
+def has_scoring(row: dict) -> bool:
+    return bool(row.get("GP")) and row.get("PTS_PG") is not None
+
+
+def summary(history: list[dict]) -> str:
+    """What the table covers, for someone without games this season. The same as in SeasonTable.tsx. It does not say
+    career, because the seasons before the first stored one are missing."""
+    years = sorted(r["SEASON"] for r in history if r.get("GP"))
+    if len(years) < 2:
+        return ""
+    games = sum(r["GP"] for r in history if r.get("GP"))
+    return f"Stats for {len(years)} regular seasons from {years[0]} to {years[-1]}, {games:,.0f} games"
+
+
 def document(kind: str, ident: int, name: str, season: str, stats: dict, history: list[dict]) -> str:
     player = kind == "players"
     path = f"/{kind}/{ident}"
@@ -33,6 +55,8 @@ def document(kind: str, ident: int, name: str, season: str, stats: dict, history
         year = escape(entry["SEASON"])
         if year != season and entry.get("GP"):
             rows.append(row(f'<a href="{path}?season={year}">{year}</a>', entry))
+    covered = "" if stats.get("GP") else summary(history)
+    about_history = (f'<p>{label} has not played this season.</p><p>{covered}</p>') if covered else ""
     detail = "points, assists, rebounds and shooting efficiency" if player else "record, scoring and team efficiency"
     description = f"{label} NBA regular season stats: {detail}."
     tags = (f"<title>{title}</title>"
@@ -51,7 +75,7 @@ def document(kind: str, ident: int, name: str, season: str, stats: dict, history
     leaders = (("true-shooting-percentage", "TS% leaders"), ("per", "PER leaders")) if player else (
         ("offensive-rating", "Offensive rating leaders"), ("defensive-rating", "Defensive rating leaders"))
     links = "".join(f'<a href="/leaders/{kind}/{slug}">{text}</a>' for slug, text in leaders)
-    content = (f'<main class="wrap py-5"><div id="profile-summary"><h1>{label}</h1>{table}'
+    content = (f'<main class="wrap py-5"><div id="profile-summary"><h1>{label}</h1>{about_history}{table}'
                f'<script type="application/ld+json" data-schema="profile">{schema}</script>'
                f'<nav class="flex flex-wrap gap-4"><a href="/{kind}">{kind.title()}</a>'
                f'<a href="/leaders/{kind}">Leaders</a>{links}'

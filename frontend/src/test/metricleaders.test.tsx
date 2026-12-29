@@ -37,6 +37,7 @@ it("shows the leaders of this season, with what the stat means and who counts", 
   expect(document.querySelector('link[rel="canonical"]')?.getAttribute("href")).toBe(`https://thestatsmerchant.com${TS}`)
   for (const text of ["Shooting efficiency, all shots combined.", "At least 100 shots.", "Source: NBA.com"]) expect(screen.getByText(text)).toBeTruthy()
   expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["#Rank", "Player", "Team", "TS%", "GP"])
+  expect(screen.queryByRole("link", { name: /^Seasons of/ })).toBeNull() // the names lead there already
   expect(cells(/Bo Berg/)).toEqual(["1", "T2", "65.1%", "17"])
   const table = screen.getByRole("table")
   expect(href("Bo Berg", table)).toBe("/players/12")
@@ -57,6 +58,7 @@ it("goes to an earlier season and back, and keeps it in the links", async () => 
   expect(within(nav("Seasons")).getByRole("link", { current: "page" }).textContent).toBe("2025-26")
   const table = screen.getByRole("table")
   expect(href("Old Timer", table)).toBe("/players/14?season=2025-26")
+  expect(href("Seasons of Old Timer", table)).toBe("/players/14") // all of them
   await waitFor(() => expect(href("T1", table)).toBe("/teams/1?season=2025-26"))
   expect(within(table).getByText("OLD").closest("a")).toBeNull() // a team that is not in the list
   expect(href("Player leaders", nav("Breadcrumb"))).toBe("/leaders/players?season=2025-26")

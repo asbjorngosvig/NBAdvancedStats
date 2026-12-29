@@ -39,6 +39,7 @@ see [Deployment](#deployment).
 - [x] Website: core page metadata, glossary and ratings HTML, robots.txt and sitemap
 - [x] Website: current player and team profiles with stats in HTML and a separate sitemap
 - [x] Website: individual stat leaders by season and structured data for rankings and profiles
+- [x] Website: profiles of retired players with their earlier seasons in HTML and the sitemap
 - [ ] Website: playoffs
 - [ ] Automatic updates after games
 - [x] Deployment with Docker Compose, and new versions online by themselves
@@ -287,8 +288,12 @@ serves the main pages from `_pages`, and returns 404 for unknown paths. Games, p
 views use `index.html`. For direct player and team links, FastAPI uses the same built `index.html` to
 send a first table before React loads the interactive profile. No data is copied into the website build.
 `backend/nbastats/profile_html.py` formats regular-season stats, including earlier seasons for players.
-Missing profiles return 404. `/profiles.xml` lists this season's profiles with games and scoring data,
-cached until the database changes. Earlier seasons and custom views stay outside the sitemap.
+Missing profiles return 404. `/profiles.xml` lists this season's profiles with games and scoring data, and players
+without games this season who have at least two earlier regular seasons and 82 games in them. It is cached until the
+database changes. Others without games this season get `X-Robots-Tag: noindex`. A retired player's page says which
+seasons it covers, because those before the first stored one are missing. Single seasons and custom views of a profile
+stay outside the sitemap and get `noindex`. Player leaderboards of earlier seasons link to that season of each player,
+and to the page with all seasons. If the interactive page fails to load, the first table stays with a button to try again.
 Profiles include Person or SportsTeam data. The player page loads the chart library separately when it has games.
 
 `backend/nbastats/leaderboards.py` uses the same `frontend/src/lib/leaderboards.json` catalog as the site.

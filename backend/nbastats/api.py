@@ -1129,6 +1129,23 @@ def profile_season(database: Database) -> Season:
     return Season(database, known["season"], career.SEASON_TYPE)
 
 
+def historical_players(season: Season) -> set[int]:
+    """Players with enough earlier regular seasons for a page of their own, and a name to put on it."""
+    seasons_played, games_played = defaultdict(int), defaultdict(int)
+    for r in season.con.execute("SELECT PLAYER_ID, GP FROM calc_player WHERE SEASON_TYPE=? AND SEASON<? "
+                                "AND GP>0 AND PTS_PG IS NOT NULL", (season.season_type, season.season)):
+        seasons_played[r["PLAYER_ID"]] += 1
+        games_played[r["PLAYER_ID"]] += r["GP"]
+    enough = {i for i, count in seasons_played.items() if profile_html.enough_history(count, games_played[i])}
+    # The same order as on the page: this season's list first, and then everyone who ever played.
+    names = {}
+    if periods.has_table(season.con, career.ALL_PLAYERS):
+        names = {r["PERSON_ID"]: full_name(r) for r in season.con.execute(
+            f"SELECT PERSON_ID, PLAYER_FIRST_NAME, PLAYER_LAST_NAME FROM {career.ALL_PLAYERS}")}
+    names |= {r["PERSON_ID"]: full_name(r) for r in season.rows("players")}
+    return {i for i in enough if names.get(i)}
+
+
 @app.get("/profiles.xml", include_in_schema=False)
 def profile_sitemap(database: OpenDatabase):
     season = profile_season(database)
@@ -1138,11 +1155,13 @@ def profile_sitemap(database: OpenDatabase):
         for kind, table, key in (("players", "calc_player", "PLAYER_ID"), ("teams", "calc_team", "TEAM_ID")):
             if not periods.has_table(season.con, table):
                 raise HTTPException(503, "Stats temporarily unavailable")
-            for r in season.con.execute(f"SELECT DISTINCT {key} FROM {table} WHERE SEASON=? AND SEASON_TYPE=? "
-                                        f"AND GP>0 AND PTS_PG IS NOT NULL ORDER BY {key}",
-                                        (season.season, season.season_type)):
-                if isinstance(r[0], int) and 0 < r[0] <= MAX_ID:
-                    urls.append(f"<url><loc>{profile_html.ORIGIN}/{kind}/{r[0]}</loc></url>")
+            ids = {r[0] for r in season.con.execute(
+                f"SELECT {key} FROM {table} WHERE SEASON=? AND SEASON_TYPE=? AND GP>0 AND PTS_PG IS NOT NULL",
+                (season.season, season.season_type))}
+            if kind == "players":
+                ids |= historical_players(season)
+            urls += [f"<url><loc>{profile_html.ORIGIN}/{kind}/{i}</loc></url>"
+                     for i in sorted(i for i in ids if isinstance(i, int) and 0 < i <= MAX_ID)]
         if not urls:
             raise HTTPException(503, "Stats temporarily unavailable")
         return '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + "".join(urls) + "</urlset>"
@@ -1176,7 +1195,8 @@ def profile_page(database: OpenDatabase, kind: KindName, id: int):
     if not name:
         return missing
     headers = {"Cache-Control": "no-cache"}
-    if not stats.get("GP") or stats.get("PTS_PG") is None:
+    past = [r for r in history if profile_html.has_scoring(r)]
+    if not (profile_html.has_scoring(stats) or profile_html.enough_history(len(past), sum(r["GP"] for r in past))):
         headers["X-Robots-Tag"] = "noindex"
     return HTMLResponse(profile_html.document(kind, id, name, season.season, stats, history), headers=headers)
 

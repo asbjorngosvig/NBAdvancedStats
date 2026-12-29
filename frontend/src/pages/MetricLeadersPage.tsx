@@ -2,7 +2,7 @@ import { Link, Navigate, useParams } from "react-router"
 import { schemaText } from "../lib/schema"
 import { LeaderLinks } from "../components/LeaderLinks"
 import { NameLink } from "../components/Names"
-import { Failed, isMissing, Loading, PageHead, usePageTitle } from "../components/Page"
+import { Failed, isMissing, Loading, PageHead, usePageTitle, useServerSummary } from "../components/Page"
 import { TeamLogo } from "../components/TeamMark"
 import { useApi, type Kind } from "../lib/api"
 import { leaderPages, leaderPath } from "../lib/leaderPages"
@@ -28,9 +28,10 @@ export default function MetricLeadersPage({ kind }: { kind: Kind }) {
   const name = (label: string) => `NBA ${kind === "teams" ? "Team " : ""}${label} Leaders`
   const title = data ? `${name(data.label)}, ${data.season}` : error && isMissing(error) ? "Page not found" : undefined
   usePageTitle(title)
+  const summary = useServerSummary() // has the title too
   if (error) return (
     <>
-      <PageHead title={title ?? name(page?.label ?? "Stat")} />
+      {(!summary || isMissing(error)) && <PageHead title={title ?? name(page?.label ?? "Stat")} />}
       <Failed error={error} retry={retry} missing="There are no leaders for this stat and season." />
       {isMissing(error) && <p className="text-center"><Link to={`/leaders/${kind}`} className="text-accent hover:underline">See all leaders</Link></p>}
     </>
@@ -63,6 +64,7 @@ export default function MetricLeadersPage({ kind }: { kind: Kind }) {
                     {kind === "players" && <th scope="col" className={`${HEAD} text-left`}>Team</th>}
                     <th scope="col" title={label} className={`${HEAD} text-right`}>{unit}</th>
                     <th scope="col" title="Games played" className={`${HEAD} text-right`}>GP</th>
+                    {past && kind === "players" && <th scope="col" className={`${HEAD} text-right max-sm:hidden`}>All seasons</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -77,6 +79,7 @@ export default function MetricLeadersPage({ kind }: { kind: Kind }) {
                         {kind === "players" && <td className={`${CELL} text-[12px] font-bold`}>{team ? <NameLink kind="teams" id={team} season={past}>{r.team}</NameLink> : r.team}</td>}
                         <td className={`${CELL} text-right font-bold whitespace-nowrap`}>{r.value}</td>
                         <td className={`${CELL} text-right text-soft`}>{r.games}</td>
+                        {past && kind === "players" && <td className={`${CELL} text-right max-sm:hidden`}><Link to={`/players/${r.id}`} aria-label={`Seasons of ${r.name}`} className="text-soft hover:text-ink hover:underline">Seasons</Link></td>}
                       </tr>
                     )
                   })}

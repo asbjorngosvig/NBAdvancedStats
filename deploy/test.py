@@ -71,6 +71,9 @@ def website():
     for path in ("/players/101?season=2025-26", "/teams/1?view=scoring", "/games/00123", "/privacy"):
         code, _, html = get(path)
         check(path, code == 200 and 'src="/assets/' in html and 'rel="canonical"' not in html)
+    check("views of a profile stay out of searches", all(get(path)[1].get("X-Robots-Tag") == "noindex" for path in (
+        "/players/197?season=2023-24", "/teams/1?view=scoring")))
+    check("a tracking link to a profile does not", "X-Robots-Tag" not in get("/players/101?utm_source=test")[1])
     code, headers, robots = get("/robots.txt")
     check("robots", code == 200 and "text/plain" in headers["Content-Type"]
           and f"Sitemap: {origin}/sitemap.xml" in robots and f"Sitemap: {origin}/profiles.xml" in robots)

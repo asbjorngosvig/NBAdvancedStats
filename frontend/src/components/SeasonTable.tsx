@@ -33,10 +33,14 @@ export function SeasonTable({ player }: { player: Player }) {
         <span className="flex justify-end gap-2">{teams.map((team) => <TeamMark key={team} team={team} />)}</span>, ...cells(stats)],
     }
   })
+  // For someone who does not play this season. The same as in profile_html.py. Seasons before the first stored one are missing, so it does not say career.
+  const seasons = data.rows.filter((r) => r.stats.GP), games = seasons.reduce((sum, r) => sum + r.stats.GP!, 0)
+  const covered = seasons.length > 1 && seasons[0].season !== data.season
+    && `Stats for ${seasons.length} regular seasons from ${seasons.at(-1)!.season} to ${seasons[0].season}, ${format(games, "whole")} games`
   // The career of an earlier season ends there, but the table has every season.
   const career = !earlier && player.career && { key: "career", last: true, values: [], cells: [<strong>Career</strong>, "", ...cells(player.career.stats)] }
   return (
-    <Panel title="Season by season" className="mt-4">
+    <Panel title="Season by season" note={covered} className="mt-4">
       <SmallTable label="Season by season" sorted="Season" head={[["Season", ""], ["Team", ""], ...COLUMNS.map(([name, , , title]): [string, string] => [name, title])]}
         rows={career ? [...rows, career] : rows} />
     </Panel>
