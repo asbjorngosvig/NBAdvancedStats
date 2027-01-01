@@ -6,7 +6,7 @@ RUN npm ci --no-audit --no-fund
 COPY frontend .
 RUN npm run build
 
-FROM python:3.14-slim AS api
+FROM python:3.15-slim AS api
 # Both are in the volume. New data replaces the first file, and the answers of visitors stay in the second.
 ENV PYTHONUNBUFFERED=1 NBA_DB=/data/nba.sqlite ANSWERS_DB=/data/answers.sqlite API_DOCS=off
 WORKDIR /app
