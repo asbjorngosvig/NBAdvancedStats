@@ -433,7 +433,7 @@ artwork because browsers cache the SVG files for a day.
 
 #### Photos of players
 
-Many player pages have a photo. All of them come from Wikimedia Commons and are public domain, CC0, CC BY or CC BY-SA. The page shows
+Most player pages have a photo. All of them come from Wikimedia Commons and are public domain, CC0, CC BY or CC BY-SA. The page shows
 the photographer and the license, with links to both, and says that the photo is cropped. Players without a good free photo get a panel with their number.
 
 The pictures are `frontend/public/photos/<player id>.webp`, 400 x 440 pixels and at most 60 KB, with the face a little left of the middle in the upper part.
