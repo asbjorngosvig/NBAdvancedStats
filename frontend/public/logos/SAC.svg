@@ -1,1 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0.5 -2.7 99 99"><path d="M20 70 L12 28 L33 46 L50 18 L67 46 L88 28 L80 70Z M50 18 L67 46 L74 40 L70 70 H50Z M20 74 H80 V84 H20Z M6.5 26a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0 -11 0Z M43.5 16a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0 -13 0Z M82.5 26a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0 -11 0Z M50 50 L56 58 L50 66 L44 58Z" fill="#ffffff" stroke="#ffffff" stroke-width="11" stroke-linejoin="round"/><path d="M20 70 L12 28 L33 46 L50 18 L67 46 L88 28 L80 70Z M50 18 L67 46 L74 40 L70 70 H50Z M20 74 H80 V84 H20Z M6.5 26a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0 -11 0Z M43.5 16a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0 -13 0Z M82.5 26a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0 -11 0Z M50 50 L56 58 L50 66 L44 58Z" fill="#2f1647" stroke="#2f1647" stroke-width="6.5" stroke-linejoin="round"/><path d="M20 70 L12 28 L33 46 L50 18 L67 46 L88 28 L80 70Z" fill="#5a2d81"/><path d="M50 18 L67 46 L74 40 L70 70 H50Z" fill="#7446a0"/><path d="M20 74 H80 V84 H20Z" fill="#a5aeb5"/><path d="M6.5 26a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0 -11 0Z" fill="#a5aeb5"/><path d="M43.5 16a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0 -13 0Z" fill="#a5aeb5"/><path d="M82.5 26a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0 -11 0Z" fill="#a5aeb5"/><path d="M50 50 L56 58 L50 66 L44 58Z" fill="#ffffff"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <path fill="#32204a" d="M10 16L32 30L50 9L68 30L90 16L84 67L50 91L16 67Z" stroke="#ffffff" stroke-width="9" stroke-linejoin="round"/><path fill="#5a2d81" d="M10 16L32 30L50 9L68 30L90 16L84 67L50 91L16 67Z" stroke="#32204a" stroke-width="4" stroke-linejoin="round"/>
+  <path fill="#b6c1ce" d="M17 27L34 38L50 17L66 38L83 27L80 44H20Z"/>
+  <path fill="#ffffff" d="M25 32L34 39L50 21L66 39L75 32L68 42H32Z"/>
+  <path fill="#32204a" d="M14 46H86L84 63H16Z"/>
+  <path fill="#ffffff" fill-rule="evenodd" d="M39 48V52H28L39 55V61H21V57H32L21 54V48ZM40 61L46 48H55L61 61H54L53 59H48L47 61ZM49 56H52L50 52ZM80 48V52H68V57H80V61H62V48Z"/>
+  <path fill="#b6c1ce" d="M21 65H79L50 85Z"/>
+  <path fill="none" d="M50 65V86M32 65L42 80M68 65L58 80" stroke="#5a2d81" stroke-width="3" stroke-linejoin="round"/>
+</svg>

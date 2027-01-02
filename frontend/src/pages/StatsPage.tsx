@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
+import { Link } from "react-router"
 import { AgeChoice } from "../components/AgeChoice"
 import { AwardsToggle } from "../components/AwardsToggle"
 import { Choices } from "../components/Choices"
@@ -14,6 +15,8 @@ import { usePeriod, withColumns } from "../lib/period"
 import { RATING } from "../lib/tiers"
 import { format, unit } from "../lib/format"
 import { columnFor } from "../lib/leaders"
+import { plain } from "../lib/plain"
+import { DIRECTORY } from "../lib/searchPages"
 import { CATEGORIES, columnsOf, formatOf, groupsNeeded, MODES, MODES_FOR, statName, type Mode } from "../lib/stats"
 
 export function StatsPage({ kind }: { kind: Kind }) {
@@ -105,6 +108,7 @@ export function StatsPage({ kind }: { kind: Kind }) {
   return (
     <>
       <PageHead title={isPlayers ? "Player stats" : "Team stats"}
+        text={isPlayers && <Link to={DIRECTORY} className="text-accent hover:underline">All current and former players</Link>}
         feature={first && (
           <div title={sorted.title} className="relative text-right max-sm:hidden">
             <span className="caps block">{sorted.plain ? (sorting[0].desc ? "Highest" : "Lowest") : sorting[0].desc === !sorted.low ? "Best in" : "Last in"} {sorted.label}</span>
@@ -166,4 +170,3 @@ export function StatsPage({ kind }: { kind: Kind }) {
 }
 
 const NO_FILTERS = Object.fromEntries(["team", "position", "conference", "youngest", "oldest", "awards", "all"].map((k) => [k, null]))
-const plain = (text: string) => text.toLowerCase().normalize("NFKD").replace(/đ/g, "d").replace(/[^a-z0-9 ]/g, "")

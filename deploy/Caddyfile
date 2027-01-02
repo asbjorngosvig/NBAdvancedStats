@@ -56,7 +56,8 @@
 		file_server
 	}
 
-	handle /profiles.xml {
+	@maps path /profiles.xml /leaderboards.xml
+	handle @maps {
 		reverse_proxy api:8000
 	}
 
@@ -82,11 +83,18 @@
 			file /_pages{path}.html
 		}
 		@profile path_regexp ^/(players|teams)/[1-9][0-9]{0,15}$
+		@board path_regexp ^/leaders/(players|teams)/[a-z0-9-]+(/[0-9]{4}-[0-9]{2})?$
 		@dynamic path_regexp ^/(privacy|games/[a-zA-Z0-9_-]+)$
 		@custom expression `!{query}.matches("(?i)^((utm_[^=&]*|gclid|fbclid)=[^&]*&?)*$")`
 		route {
 			redir @alias {destination}{suffix} 301
 			redir @slash {re.slash.1}{suffix} 301
+			handle /players/directory {
+				reverse_proxy api:8000
+			}
+			handle @board {
+				reverse_proxy api:8000
+			}
 			handle @built {
 				# A shared view may describe a different season or a particular comparison.
 				handle @custom {
@@ -100,7 +108,9 @@
 				}
 			}
 			handle @profile {
+				# A season or a category of a profile is a view of the same page, and only the page itself is for searches.
 				handle @custom {
+					header X-Robots-Tag noindex
 					rewrite * /index.html
 					file_server
 				}

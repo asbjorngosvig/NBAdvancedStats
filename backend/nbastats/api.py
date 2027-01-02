@@ -20,7 +20,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import HTMLResponse, JSONResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from . import (
@@ -32,6 +32,7 @@ from . import (
     db,
     game,
     injuries,
+    leaderboards,
     lineup,
     live,
     nicknames,
@@ -234,7 +235,10 @@ class Season:
             return []
         found = self.con.execute(f"SELECT * FROM {db.q(table)} WHERE SEASON = ? AND SEASON_TYPE = ? {where}",
                                  (self.season, self.season_type, *args))
-        rows = [{k: v for k, v in dict(r).items() if k not in ("SEASON", "SEASON_TYPE", "SEASON_ID")} for r in found]
+        # dict(sqlite3.Row) searches by name for every column. Read wide rows in order instead.
+        keys = [column[0] for column in found.description]
+        rows = [{k: v for k, v in zip(keys, r, strict=True) if k not in ("SEASON", "SEASON_TYPE", "SEASON_ID")}
+                for r in found]
         # NBA.com says 0% when no shot was taken. There is no percentage then. Averages are rounded, so
         # another percentage beside 0.0 attempts means that there were a few.
         for column in rows[0] if rows else ():
@@ -331,6 +335,11 @@ def plays_enough(player: dict, team_games: int) -> bool:
     return bool(player["MIN"]) and player["MIN"] >= QUALIFYING_MINUTES * team_games
 
 
+def enough_shots(player, column, games):
+    made, minimum = QUALIFYING_MADE.get(column, (None, 0))
+    return not made or (player.get(made) or 0) * 82 >= minimum * games
+
+
 class Qualified:
     """Who counts in rankings. All teams do; players need enough minutes and shots."""
 
@@ -355,8 +364,7 @@ class Qualified:
             # Some tables have no attempts at all. Then nobody is ranked, as a few lucky shots would win.
             attempts = row.get(f"{kind[1]}{kind[2]}A") or 0
             return attempts * (row.get("GP") or 1) >= games - 0.5  # averages are rounded
-        made, minimum = QUALIFYING_MADE.get(column, (None, 0))
-        return not made or player[made] * 82 >= minimum * games
+        return enough_shots(player, column, games)
 
 
 def qualifier(season: Season, kind: Kind) -> Qualified:
@@ -441,7 +449,7 @@ def groups(season: CurrentSeason):
 
 
 def full_name(info: dict) -> str:
-    return " ".join(n for n in (info["PLAYER_FIRST_NAME"], info["PLAYER_LAST_NAME"]) if n)
+    return " ".join(n.strip() for n in (info["PLAYER_FIRST_NAME"], info["PLAYER_LAST_NAME"]) if n and n.strip())
 
 
 def plain(text: str) -> str:
@@ -894,6 +902,99 @@ def pick(request: Request, answer: Annotated[Answer, Depends(sent_answer)], seas
                         headers={"Cache-Control": "no-store"})
 
 
+# Use a separate lock so that building the index after a data refresh never holds up the profile cache.
+leader_cache = Cache()
+
+
+def leader_index(database):
+    def build():
+        index = defaultdict(dict)
+        known = [r["season"] for r in seasons(database.con) if r["season_type"] == career.SEASON_TYPE
+                 and re.fullmatch(r"[0-9]{4}-[0-9]{2}", r["season"])]
+        for year in known:
+            season = Season(database, year, career.SEASON_TYPE)
+            teams = season.rows("calc_team")
+            games = {t["TEAM_ID"]: t["GP"] for t in teams if t.get("GP")}
+            for kind, rows in (("teams", teams), ("players", season.rows("calc_player"))):
+                for metric, top in leaderboards.rankings(kind, rows, eligibility(kind, games), lower_is_better):
+                    index[kind, metric][year] = top
+        if not index:
+            raise HTTPException(503, "Rankings temporarily unavailable")
+        return known[0], dict(index)
+
+    return leader_cache.get(database.version, ("leaderboards",), build)
+
+
+def eligibility(kind, games):
+    if kind == "teams":
+        return lambda r, stat: True
+
+    def eligible(row, stat):
+        count = games.get(row.get("TEAM_ID"))
+        return count and row.get("MIN") and plays_enough(row, count) and enough_shots(row, stat, count)
+
+    return eligible
+
+
+def board_data(database, kind, metric, year):
+    board = leaderboards.BOARDS.get((kind, metric))
+    if not board:
+        raise HTTPException(404, "Unknown leaderboard")
+    latest, index = leader_index(database)
+    if (year or latest) not in index.get((kind, metric), {}):
+        raise HTTPException(404, "No qualifying leaderboard for this season")
+    if kind == "teams":
+        qualification = "All teams with a recorded value in the regular season."
+    else:
+        qualification = f"Regular season. At least {QUALIFYING_MINUTES} minutes per team game"
+        if board["stat"] in QUALIFYING_MADE:
+            made, minimum = QUALIFYING_MADE[board["stat"]]
+            label = {"FGM": "field goals", "FG3M": "three-pointers", "FTM": "free throws"}[made]
+            qualification += f" and {minimum} made {label} per 82 team games"
+        qualification += "."
+    return leaderboards.result(index, kind, metric, year or latest, latest, qualification)
+
+
+@app.get("/leaderboards.xml", include_in_schema=False)
+def leader_sitemap(database: OpenDatabase):
+    latest, index = leader_index(database)
+    return Response(leaderboards.sitemap(index, latest), media_type="application/xml")
+
+
+@app.get("/api/leaderboards/{kind}/{metric}")
+@app.get("/api/leaderboards/{kind}/{metric}/{year}")
+def leaderboard(database: OpenDatabase, kind: KindName, metric: str, year: str | None = None):
+    """Top 50 in one regular-season stat. Omit the year for the latest season."""
+    return JSONResponse(board_data(database, kind, metric, year))
+
+
+@app.get("/leaders/{kind}/{metric}", include_in_schema=False)
+@app.get("/leaders/{kind}/{metric}/{year}", include_in_schema=False)
+def leaderboard_page(request: Request, database: OpenDatabase, kind: KindName, metric: str):
+    year = request.path_params.get("year")
+    try:
+        data = board_data(database, kind, metric, year)
+    except HTTPException as error:
+        if error.status_code != 404:
+            raise
+        return HTMLResponse(f'<a href="/leaders/{kind}">See all leaders</a>', status_code=404)
+    if year == data["latest"]:
+        return RedirectResponse(data["path"], status_code=302, headers={"Cache-Control": "no-store"})
+    return HTMLResponse(leaderboards.document(data), headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/api/player-directory")
+def player_directory(database: OpenDatabase):
+    """Current and historical profiles by surname with the first and last regular seasons on file."""
+    return JSONResponse({"players": directory_entries(profile_season(database))})
+
+
+@app.get("/players/directory", include_in_schema=False)
+def directory_page(database: OpenDatabase):
+    players = directory_entries(profile_season(database))
+    return HTMLResponse(profile_html.directory(players), headers={"Cache-Control": "no-cache"})
+
+
 @app.get("/api/{kind}")
 def table(season: CurrentSeason, kind: KindName, group: str = "calculated",
           columns: Annotated[str | None, Query(description="Comma separated stats. Default: all")] = None,
@@ -1040,22 +1141,60 @@ def profile_season(database: Database) -> Season:
     return Season(database, known["season"], career.SEASON_TYPE)
 
 
+def directory_entries(season: Season) -> list[dict]:
+    """The directory and sitemap share a single list, refreshed when the database changes."""
+    def build():
+        if not periods.has_table(season.con, "calc_player"):
+            raise HTTPException(503, "Stats temporarily unavailable")
+        people = {}
+        if periods.has_table(season.con, career.ALL_PLAYERS):
+            people = {r["PERSON_ID"]: r for r in season.con.execute(
+                f"SELECT PERSON_ID, PLAYER_FIRST_NAME, PLAYER_LAST_NAME FROM {career.ALL_PLAYERS}")}
+        people.update((r["PERSON_ID"], r) for r in season.rows("players"))
+        current = {r["PLAYER_ID"]: r["PLAYER_NAME"] for r in season.con.execute(
+            "SELECT PLAYER_ID, PLAYER_NAME FROM calc_player WHERE SEASON=? AND SEASON_TYPE=?",
+            (season.season, season.season_type))}
+        rows = season.con.execute("""
+            SELECT PLAYER_ID, MIN(SEASON), MAX(SEASON), COUNT(*), SUM(GP) FROM calc_player
+            WHERE SEASON_TYPE=? AND SEASON<=? AND GP>0 AND PTS_PG IS NOT NULL GROUP BY PLAYER_ID
+        """, (season.season_type, season.season))
+        entries = []
+        for ident, first, last, count, games in rows:
+            if not isinstance(ident, int) or not 0 < ident <= MAX_ID:
+                continue
+            if last != season.season and not profile_html.enough_history(count, games):
+                continue
+            person = people.get(ident)
+            name = current.get(ident) or (full_name(person) if person else "")
+            if not name or not name.strip():
+                continue
+            surname = (person["PLAYER_LAST_NAME"] or "").strip() if person else ""
+            key = plain(surname or name.split()[-1]).strip()
+            letter = key[0].upper() if key and "a" <= key[0] <= "z" else "#"
+            entry = dict(id=ident, name=name, letter=letter, first=first, last=last)
+            entries.append(((letter == "#", key, plain(name), ident), entry))
+        if not entries:
+            raise HTTPException(503, "Players temporarily unavailable")
+        return [entry for _, entry in sorted(entries)]
+
+    return season.cached("directory", "calc_player", build)
+
+
 @app.get("/profiles.xml", include_in_schema=False)
 def profile_sitemap(database: OpenDatabase):
     season = profile_season(database)
 
     def build():
-        urls = []
-        for kind, table, key in (("players", "calc_player", "PLAYER_ID"), ("teams", "calc_team", "TEAM_ID")):
-            if not periods.has_table(season.con, table):
-                raise HTTPException(503, "Stats temporarily unavailable")
-            for r in season.con.execute(f"SELECT DISTINCT {key} FROM {table} WHERE SEASON=? AND SEASON_TYPE=? "
-                                        f"AND GP>0 AND PTS_PG IS NOT NULL ORDER BY {key}",
-                                        (season.season, season.season_type)):
-                if isinstance(r[0], int) and 0 < r[0] <= MAX_ID:
-                    urls.append(f"<url><loc>{profile_html.ORIGIN}/{kind}/{r[0]}</loc></url>")
-        if not urls:
+        if not periods.has_table(season.con, "calc_team"):
             raise HTTPException(503, "Stats temporarily unavailable")
+        players = sorted(p["id"] for p in directory_entries(season))
+        teams = season.con.execute("SELECT DISTINCT TEAM_ID FROM calc_team WHERE SEASON=? AND SEASON_TYPE=? "
+                                   "AND GP>0 AND PTS_PG IS NOT NULL ORDER BY TEAM_ID",
+                                   (season.season, season.season_type))
+        urls = [f"<url><loc>{profile_html.ORIGIN}/players/directory</loc></url>"]
+        urls += [f"<url><loc>{profile_html.ORIGIN}/players/{i}</loc></url>" for i in players]
+        urls += [f"<url><loc>{profile_html.ORIGIN}/teams/{i}</loc></url>"
+                 for (i,) in teams if isinstance(i, int) and 0 < i <= MAX_ID]
         return '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + "".join(urls) + "</urlset>"
 
     return Response(season.cached("sitemap", "profiles", build), media_type="application/xml")
@@ -1087,7 +1226,8 @@ def profile_page(database: OpenDatabase, kind: KindName, id: int):
     if not name:
         return missing
     headers = {"Cache-Control": "no-cache"}
-    if not stats.get("GP") or stats.get("PTS_PG") is None:
+    past = [r for r in history if profile_html.has_scoring(r)]
+    if not (profile_html.has_scoring(stats) or profile_html.enough_history(len(past), sum(r["GP"] for r in past))):
         headers["X-Robots-Tag"] = "noindex"
     return HTMLResponse(profile_html.document(kind, id, name, season.season, stats, history), headers=headers)
 

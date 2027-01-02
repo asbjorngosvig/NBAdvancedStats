@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react"
-import { useLocation } from "react-router"
+import { Link, useLocation } from "react-router"
 import { Page } from "../components/Page"
 import type { Kind } from "../lib/api"
 import { entryOf, otherEntry } from "../lib/explain"
+import { leaderPageOf, leaderPath } from "../lib/leaderPages"
 import { FULL_NAMES, OTHER_STATS } from "../lib/names"
-import { CATEGORIES } from "../lib/stats"
+import { CATEGORIES, type Column } from "../lib/stats"
 
 const words = (text: string) => text.toLowerCase().split(/[\s,.()/-]+/).filter(Boolean)
 /** Every word has to start a word of the stat. "Steals" also finds "steal". */
@@ -54,7 +55,7 @@ export function GlossaryPage() {
                 <h3 className="caps pt-5 pb-1">{c.name}</h3>
                 <dl>
                   {c.stats.map((s) => (
-                    <Entry key={s.stat} id={entryOf(kind, s.stat)} asked={asked} label={s.label} name={FULL_NAMES[s.stat]} title={`${s.title}${s.low ? ". Lower is better" : ""}`} />
+                    <Entry key={s.stat} id={entryOf(kind, s.stat)} asked={asked} label={s.label} name={FULL_NAMES[s.stat]} title={`${s.title}${s.low ? ". Lower is better" : ""}`} leaders={leadersOf(kind, s)} />
                   ))}
                 </dl>
               </section>
@@ -72,9 +73,17 @@ export function GlossaryPage() {
   )
 }
 
-const Entry = ({ id, asked, label, name, title }: { id: string; asked: string; label: string; name?: string; title: string }) => (
+/** The page with the leaders in a stat, if it has one. */
+function leadersOf(kind: Kind, column: Column) {
+  const page = leaderPageOf(kind, column)
+  return page && { to: leaderPath(kind, page.metric), about: `${page.label}, ${kind}` }
+}
+
+const Entry = ({ id, asked, label, name, title, leaders }: { id: string; asked: string; label: string; name?: string; title: string; leaders?: { to: string; about: string } }) => (
   <div id={id} tabIndex={id === asked ? -1 : undefined} className={`grid grid-cols-[96px_1fr] gap-3 border-t border-line py-2 outline-none ${id === asked ? "-mx-2 rounded-md bg-raised px-2" : ""}`}>
     <dt className="font-semibold">{label}</dt>
-    <dd className="text-soft">{name && name !== title && <span className="block text-ink">{name}</span>}{title}</dd>
+    <dd className="text-soft">{name && name !== title && <span className="block text-ink">{name}</span>}{title}
+      {leaders && <Link to={leaders.to} className="block w-fit text-accent hover:underline">Leaders<span className="sr-only"> in {leaders.about}</span> ›</Link>}
+    </dd>
   </div>
 )

@@ -68,6 +68,25 @@ it("has no career row when the career is not known, and no table for one season"
   expect(screen.queryByRole("region", { name: "Season by season" })).toBeNull()
 })
 
+it("says what the table covers for someone who does not play this season, and leads to those seasons", async () => {
+  fake.replies = { "/api/players/14/seasons": { season: "2026-27", rows: [
+    { season: "2015-16", teams: ["T1"], stats: line(66, 17.6) }, { season: "2005-06", teams: ["T1"], stats: line(1000, 35.4) }] } }
+  open("/players/14")
+  const text = "Stats for 2 regular seasons from 2005-06 to 2015-16, 1,066 games"
+  expect(await screen.findByText(text)).toBeTruthy()
+  expect((await texts()).map((r) => r[0])).toEqual(["2015-16", "2005-06"]) // none for this season
+  expect(within(await table()).getAllByRole("link").map((l) => l.getAttribute("href"))).toEqual(["/players/14?season=2015-16", "/players/14?season=2005-06"])
+  expect(within(await table()).queryByRole("link", { current: "page" })).toBeNull()
+  expect(document.querySelector('link[rel="canonical"]')?.getAttribute("href")).toBe("https://thestatsmerchant.com/players/14")
+  expect(JSON.parse(document.querySelector('script[data-schema="profile"]')!.textContent!)).toMatchObject({ "@type": "Person", name: "Old Timer" })
+})
+
+it("does not say so for someone who plays", async () => {
+  open("/players/11")
+  await table()
+  expect(screen.queryByText(/^Stats for/)).toBeNull()
+})
+
 it("says when the seasons could not be loaded", async () => {
   fake.broken = /\/seasons$/
   open("/players/11")

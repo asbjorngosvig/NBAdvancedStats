@@ -3,7 +3,7 @@
 [![CI](https://github.com/asbjorngosvig/TheStatsMerchant/actions/workflows/ci.yml/badge.svg)](https://github.com/asbjorngosvig/TheStatsMerchant/actions/workflows/ci.yml)
 
 A free, non-commercial website for NBA team and player stats, from box scores to advanced
-metrics, updated after games.
+metrics, updated after games. Browse the player directory or regular-season leaders in 30 player stats and 20 team stats.
 
 **Status:** online at https://thestatsmerchant.com, and still in development. New data is sent there by hand,
 see [Deployment](#deployment).
@@ -38,6 +38,9 @@ see [Deployment](#deployment).
 - [x] Website: scores of games being played, up to about ten minutes old
 - [x] Website: core page metadata, glossary and ratings HTML, robots.txt and sitemap
 - [x] Website: current player and team profiles with stats in HTML and a separate sitemap
+- [x] Website: individual stat leaders by season and structured data for rankings and profiles
+- [x] Website: profiles of retired players with their earlier seasons in HTML and the sitemap
+- [x] Website: alphabetical player directory with links to current and historical profiles
 - [ ] Website: playoffs
 - [ ] Automatic updates after games
 - [x] Deployment with Docker Compose, and new versions online by themselves
@@ -185,6 +188,8 @@ http://localhost:8000/api/docs shows every option and lets you try it out. It is
 | `/api/live` | The scores of games being played, each with the time it is from, and final scores until the database has them |
 | `/api/standings` | Both conferences |
 | `/api/search?q=jokic` | Teams and players by name, accents optional, the highest rated first |
+| `/api/player-directory` | Players in the profile sitemap by surname, with first and last regular seasons on file |
+| `/api/leaderboards/{kind}/{metric}` | Up to 50 qualified players or teams, with the definition, qualification rules and available seasons. Append `/2024-25` for an earlier season. |
 | `/api/teams`, `/api/players` | Everyone with their stats. Can be sorted and filtered, for tables and leaderboards, with `percentiles=true` for the percentile of every stat, `award_eligible_only=true` for players on pace for season awards, and `conference`, `min_age` and `max_age` for this season |
 | `/api/pairs` | The pairs of Pick a player in their order, and the players with their stats |
 | `POST /api/pairs/answers` | Counts an answer, `{"pair": [1, 2], "choice": 1}`, and tells how many picked each of the two. Without `choice` it only tells. The only address that saves anything |
@@ -285,15 +290,26 @@ serves the main pages from `_pages`, and returns 404 for unknown paths. Games, p
 views use `index.html`. For direct player and team links, FastAPI uses the same built `index.html` to
 send a first table before React loads the interactive profile. No data is copied into the website build.
 `backend/nbastats/profile_html.py` formats regular-season stats, including earlier seasons for players.
-Missing profiles return 404. `/profiles.xml` lists this season's profiles with games and scoring data,
-cached until the database changes. Earlier seasons and custom views stay outside the sitemap.
+Missing profiles return 404. `/profiles.xml` lists the player directory, this season's profiles with games and scoring data, and players
+without games this season who have at least two earlier regular seasons and 82 games in them. It is cached until the
+database changes. Others without games this season get `X-Robots-Tag: noindex`. A retired player's page says which
+seasons it covers, because those before the first stored one are missing. Single seasons and custom views of a profile
+stay outside the sitemap and get `noindex`. Player leaderboards of earlier seasons link to that season of each player,
+and to the page with all seasons. If the interactive page fails to load, the first table stays with a button to try again.
+Profiles include Person or SportsTeam data. The player page loads the chart library separately when it has games.
+
+`backend/nbastats/leaderboards.py` uses the same `frontend/src/lib/leaderboards.json` catalog as the site.
+The API caches rankings until the database changes. `/leaderboards.xml` lists regular seasons with at least
+five qualified players or three teams for that stat. The initial HTML includes the results, breadcrumbs
+and matching JSON-LD. Exact ties share a rank; the table stops after 50 rows.
 
 `frontend/src/lib/searchPages.ts` lists the public destinations. `frontend/searchBuild.tsx` builds their
 HTML, `/robots.txt` and `/sitemap.xml` without a database. The glossary and rating definitions are readable
 without JavaScript. Custom views of these core routes stay shareable but get `X-Robots-Tag: noindex`.
 For a new destination, update the route list, React router and browser tests, then run `python check.py containers`
 from `backend/` to test the public addresses. Verify the domain in Google Search Console and submit
-`https://thestatsmerchant.com/sitemap.xml` and `https://thestatsmerchant.com/profiles.xml` after deployment.
+`https://thestatsmerchant.com/sitemap.xml`, `https://thestatsmerchant.com/profiles.xml` and
+`https://thestatsmerchant.com/leaderboards.xml` after deployment.
 No visitor tracking is required.
 
 | Address | Contents |
@@ -301,7 +317,9 @@ No visitor tracking is required.
 | `/` | Search, my team, the five best players in overall, offensive and defensive rating, points, assists and rebounds, the best teams, and the top of the standings |
 | `/players`, `/teams` | Tables divided into categories, with tiers from S+ to F. The address holds the category, sorting and filters, so a view can be shared. The back button goes to the category before, as with the tabs of leaders and diagrams. Players can be filtered by position, conference, team and age |
 | `/players/{id}`, `/teams/{id}` | This season, the career and the trophies of a player, with a table of all seasons where each leads to its page. Percentile bars, for a player of every stat in the tables in the same categories, games, shot zones, play types, on/off, for players season highs, and for teams lineups, players and injuries |
+| `/players/directory` | Current and former players by surname. Jump to a letter or filter by name. The initial HTML links to every player in the profile sitemap. |
 | `/leaders/players`, `/leaders/teams` | The five best in twelve stats, and in every stat of a category |
+| `/leaders/players/per`, `/leaders/teams/defensive-rating/2024-25` | Leaders in one stat. Omit the season for the latest rankings. |
 | `/compare/players?ids=1,2`, `/compare/teams?ids=1,2` | Up to four side by side, two of them with the stats between them, and with the best number in each row marked. The names stay at the top, and on phones the cards are small so that the numbers start on the first screen. Players with too few minutes also get bars. Two players have a link to a graphic of them |
 | `/diagrams` | Make a diagram of players or teams: scatter plot, bars, radar, the trend of a stat through the season, careers side by side, or two players against each other. The address holds everything that is chosen |
 | `/pick-a-player` | Two players without their names. Pick the better one, and see who they are, which one our rating prefers and what others picked. `/blind-test`, its old address, leads there |
@@ -405,9 +423,13 @@ made in the browser. `Diagrams.tsx` draws both the page and the image, and `pict
 
 #### Logos of teams
 
-Teams have a logo in front of their abbreviation, except beside the names of players in lists, where there are only the letters. The logos are our own drawings of something that fits the name of the team, not the
-logos of the NBA, which are trademarks: `frontend/public/logos/<abbreviation>.svg`. Each has a white edge, so that it can be seen on dark
+Teams have a logo in front of their abbreviation, except beside the names of players in lists, where there are only the letters.
+The 30 custom badges use team colors and symbols from the team or city. Each is a square, path-only SVG in
+`frontend/public/logos/<abbreviation>.svg`. Each has a white edge, so that it can be seen on dark
 backgrounds too. Teams that no longer exist, in earlier seasons, only have their letters. `TeamMark` shows the logo and the letters, and `TeamLogo` only the logo.
+
+`logoUrl` in `frontend/src/lib/teams.ts` sets the badge version for the website and charts. Bump it when replacing
+artwork because browsers cache the SVG files for a day.
 
 #### Photos of players
 

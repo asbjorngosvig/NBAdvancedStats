@@ -3,6 +3,7 @@
 Everything it makes has a name of its own and is removed again, so it can run beside the real website."""
 import json
 import os
+import re
 import sqlite3
 import subprocess
 import sys
@@ -11,6 +12,7 @@ import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 from contextlib import closing
+from html import unescape
 from pathlib import Path
 
 import publish
@@ -69,11 +71,23 @@ def website():
     for path in ("/players/101?season=2025-26", "/teams/1?view=scoring", "/games/00123", "/privacy"):
         code, _, html = get(path)
         check(path, code == 200 and 'src="/assets/' in html and 'rel="canonical"' not in html)
+    check("views of a profile stay out of searches", all(get(path)[1].get("X-Robots-Tag") == "noindex" for path in (
+        "/players/197?season=2023-24", "/teams/1?view=scoring")))
+    check("a tracking link to a profile does not", "X-Robots-Tag" not in get("/players/101?utm_source=test")[1])
     code, headers, robots = get("/robots.txt")
     check("robots", code == 200 and "text/plain" in headers["Content-Type"]
           and f"Sitemap: {origin}/sitemap.xml" in robots and f"Sitemap: {origin}/profiles.xml" in robots)
     code, headers, profiles = get("/profiles.xml")
     check("profile sitemap", code == 200 and "application/xml" in headers["Content-Type"])
+    directory = "/players/directory"
+    code, headers, html = get(directory)
+    listed = re.findall(r"/players/(\d+)</loc>", profiles)
+    check("player directory", code == 200 and "X-Robots-Tag" not in headers
+          and f'rel="canonical" href="{origin}{directory}"' in html and f"<loc>{origin}{directory}</loc>" in profiles
+          and f'href="{directory}"' in get("/players")[2]
+          and listed and sorted(re.findall(r'href="/players/(\d+)"', html)) == sorted(listed))
+    check("updated badge", get("/logos/WAS.svg?v=2")[2] == get("/logos/WAS.svg")[2] and
+          "<svg" in get("/logos/WAS.svg?v=2")[2])
     for profile in ("/players/101", "/teams/1"):
         code, headers, html = get(profile)
         check("initial stats for " + profile, code == 200 and "X-Robots-Tag" not in headers
@@ -104,6 +118,95 @@ def website():
     check("a missing script is not a page, and not kept", status == 404 and headers["Cache-Control"] == "no-store")
     check("a missing photo is not a page", get("/photos/0.webp")[0] == 404)
     check("a logo", "<svg" in get("/logos/BOS.svg")[2])
+    leaderboards(origin, robots, script)
+
+
+def schemas(html: str) -> dict[str, dict]:
+    """The structured data of a page by type, whether it is in one script or several."""
+    found = []
+    for text in re.findall(r'<script\b[^>]*type="application/ld\+json"[^>]*>(.*?)</script>', html, re.S):
+        data = json.loads(text)
+        for entry in data if isinstance(data, list) else [data]:
+            found += entry.get("@graph", [entry])
+    return {entry.get("@type"): entry for entry in found}
+
+
+def leaderboards(origin: str, robots: str, script: str):
+    """The pages with the leaders in one stat, as they are before scripts run."""
+    check("robots has the leaderboards", f"Sitemap: {origin}/leaderboards.xml" in robots)
+    code, headers, xml = get("/leaderboards.xml")
+    is_xml = code == 200 and "xml" in headers["Content-Type"]
+    check("leaderboard sitemap", is_xml)
+    found = ET.fromstring(xml).findall(".//{http://www.sitemaps.org/schemas/sitemap/0.9}loc") if is_xml else []
+    urls = [node.text for node in found]
+    paths = {url.removeprefix(origin) for url in urls}
+    check("every leaderboard is there once, with a clean address", urls and len(paths) == len(urls) and all(
+        re.fullmatch(re.escape(origin) + r"/leaders/(players|teams)/[a-z0-9-]+(/\d{4}-\d{2})?", url) for url in urls))
+
+    glossary = get("/glossary")[2]
+
+    def broken(path):
+        code, headers, html = get(path)
+        link = re.search(r'href="/glossary#([^"]+)"', html)
+        return (code != 200 or "X-Robots-Tag" in headers or f'rel="canonical" href="{origin}{path}"' not in html
+                or not link or f'id="{link[1]}"' not in glossary)
+    wrong = [path for path in sorted(paths) if broken(path)]
+    check(f"every leaderboard in the sitemap opens {wrong[:3] or ''}", paths and not wrong)
+
+    for path, kind, stat, label, season, scale in (
+            ("/leaders/players/per", "players", "PER", "PER", "2026-27", 1),
+            ("/leaders/players/true-shooting-percentage/2024-25", "players", "TS_PCT", "True Shooting Percentage",
+             "2024-25", 100),
+            ("/leaders/teams/defensive-rating", "teams", "DRTG", "Defensive Rating", "2026-27", 1)):
+        code, headers, html = get(path)
+        check(path, code == 200 and "text/html" in headers["Content-Type"] and "X-Robots-Tag" not in headers
+              and path in paths and html.count("<h1") == 1 and script in html)
+        head = html.split("</head>")[0]
+        title = unescape("".join(re.findall(r"<title>(.*?)</title>", head)))
+        check(f"title and description of {path}", head.count("<title>") == 1 and label in title and season in title
+              and all(head.count(f'{tag}" content="') == 1 for tag in (
+                  'name="description', 'property="og:title', 'property="og:description', 'property="og:type'))
+              and f'property="og:url" content="{origin}{path}"' in head
+              and html.count('rel="canonical"') == 1 and f'rel="canonical" href="{origin}{path}"' in head)
+
+        # The numbers must be those of the tables, in the same order. Equal numbers may change places.
+        answer = json.loads(get(f"/api/{kind}?columns={stat}&sort={stat}&qualified=true&season={season}")[2])
+        best = [(str(r["id"]), f"{r[stat] * scale:.1f}") for r in answer["rows"] if r[stat] is not None]
+        rows = []
+        for row in re.findall(r"<tr\b.*?</tr>", "".join(re.findall(r"<table\b.*?</table>", html, re.S)), re.S):
+            if link := re.search(rf'href="(/{kind}/(\d+)[^"]*)"', row):
+                cells = [unescape(re.sub(r"<[^>]+>", "", cell)).strip()
+                         for cell in re.findall(r"<t[dh]\b[^>]*>(.*?)</t[dh]>", row, re.S)]
+                rows.append((link[2], unescape(link[1]), cells))
+        shown = [(ident, value) for (ident, _, cells), (_, value) in zip(rows, best, strict=False)
+                 if value in [cell.removesuffix("%") for cell in cells]]
+        check(f"real numbers of {path}", len(rows) >= min(5, len(best)) > 0 and len(shown) == len(rows)
+              and set(shown) <= set(best) and len(dict(shown)) == len(rows))
+        # Without a season a profile shows the latest one.
+        query = {f"?season={season}"} | ({""} if season == "2026-27" else set())
+        check(f"profiles of the season on {path}",
+              rows and all(link.removeprefix(f"/{kind}/{ident}") in query for ident, link, _ in rows))
+        check(f"the first profile on {path}", rows and get(rows[0][1])[0] == 200)
+
+        data = schemas(html)
+        items = data.get("ItemList", {}).get("itemListElement", [])
+        named = [found and found[1] for found in (re.search(rf"/{kind}/(\d+)", json.dumps(item)) for item in items)]
+        check(f"the list for search engines on {path}", items and named == [row[0] for row in rows][:len(items)]
+              and [item["position"] for item in items] == list(range(1, len(items) + 1)))
+        crumbs = data.get("BreadcrumbList", {}).get("itemListElement", [])
+        check(f"the breadcrumbs of {path}", len(crumbs) > 1 and f'"{origin}/leaders/{kind}"' in json.dumps(crumbs)
+              and [crumb["position"] for crumb in crumbs] == list(range(1, len(crumbs) + 1)))
+
+    code, _, html = get("/leaders/players/per/2026-27")
+    check("this season has one address", code == 200 and f'rel="canonical" href="{origin}/leaders/players/per"' in html)
+    for path in ("/leaders/players/nonsense", "/leaders/teams/per", "/leaders/coaches/per",
+                 "/leaders/players/per/1950-51", "/leaders/players/per/nonsense"):
+        check(f"no leaders at {path}", get(path)[0] == 404)
+    for kind in ("players", "teams"):
+        links = set(re.findall(r'<a\b[^>]*href="([^"]+)"', get(f"/leaders/{kind}")[2]))
+        boards = {path for path in paths if re.fullmatch(rf"/leaders/{kind}/[^/]+", path)}
+        check(f"/leaders/{kind} links to its leaderboards {sorted(boards - links)[:3] or ''}",
+              boards and boards <= links)
 
 
 def answer(address: str, body: dict | None = None, **headers):

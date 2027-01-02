@@ -3,7 +3,7 @@ import { around, dayTicks, fitNames, inside, mean, nameOf, placeLabels, show, si
 import { localDay, showDay, visitorDay } from "../lib/dates"
 import { format, unit, type Format } from "../lib/format"
 import { formatOf, type Column, type Mode } from "../lib/stats"
-import { hasLogo } from "../lib/teams"
+import { hasLogo, logoUrl } from "../lib/teams"
 
 // Every diagram is drawn by a function of the width, so the page and the downloaded image are the same drawing in two sizes.
 // The image is made without the style sheets of the page. So everything is in attributes, and colours are the site's variables.
@@ -93,7 +93,7 @@ export function scatter({ points, marked, x, y, mode, teams }: { points: Point[]
         <Text x={(left + right) / 2} y={height - 7} size={13} anchor="middle" weight={650} fill={INK}>{xName}</Text>
         <g transform={`translate(12 ${(top + bottom) / 2}) rotate(-90)`}><Text x={0} y={0} size={13} anchor="middle" weight={650} fill={INK}>{yName}</Text></g>
         {all.map((p) => teams && hasLogo(p.team)
-          ? <image key={p.id} href={`/logos/${p.team}.svg`} x={p.px - size / 2} y={p.py - size / 2} width={size} height={size} opacity={marked.length && !chosen.has(p.id) ? 0.28 : 1} />
+          ? <image key={p.id} href={logoUrl(p.team)} x={p.px - size / 2} y={p.py - size / 2} width={size} height={size} opacity={marked.length && !chosen.has(p.id) ? 0.28 : 1} />
           : <circle key={p.id} cx={p.px} cy={p.py} r={teams ? r * 0.6 : chosen.has(p.id) ? r : plain} fill={chosen.has(p.id) ? ACCENT : "var(--bar)"} fillOpacity={chosen.has(p.id) ? 1 : 0.55}
             {...(chosen.has(p.id) && { stroke: SURFACE, strokeWidth: 2 })} />)}
         <Text x={over ? ax - 6 : ax + 6} y={top + 12} size={avg} anchor={over ? "end" : "start"} weight={550} halo>{averages.x}</Text>
@@ -139,7 +139,7 @@ export function bars({ rows, column, mode, average, averageName, teams, marked =
           const middle = center(i), end = at(r.value), long = Math.abs(end - zero), round = Math.min(4, long), way = r.value < 0 ? -1 : 1
           return (
             <g key={r.id}>
-              {teams && hasLogo(r.team) && <image href={`/logos/${r.team}.svg`} x={0} y={middle - 10} width={20} height={20} />}
+              {teams && hasLogo(r.team) && <image href={logoUrl(r.team)} x={0} y={middle - 10} width={20} height={20} />}
               <Text x={logo} y={middle + 5} size={size} weight={teams ? 600 : 700} fill={INK}>{names[i]}</Text>
               {letters > 0 && <Text x={left - 10} y={middle + 4.5} size={12} anchor="end" weight={600}>{r.team}</Text>}
               <path fill={!marked.length || marked.includes(r.id) ? ACCENT : "var(--bar)"} d={`M${zero} ${middle - thick / 2}H${end - way * round}Q${end} ${middle - thick / 2} ${end} ${middle - thick / 2 + round}V${middle + thick / 2 - round}Q${end} ${middle + thick / 2} ${end - way * round} ${middle + thick / 2}H${zero}Z`} />
@@ -311,7 +311,7 @@ export function duel({ sides, rows, mode }: { sides: DuelSide[]; rows: DuelRow[]
           return (
             <g key={n}>
               {head.lines[n].map((t, i) => <Text key={i} x={edge} y={head.size * 0.85 + i * line} size={head.size} weight={800} fill={INK} anchor={anchor}>{t}</Text>)}
-              {logo && <image href={`/logos/${s.team}.svg`} x={n ? width - 22 : 0} y={under} width={22} height={22} />}
+              {logo && <image href={logoUrl(s.team)} x={n ? width - 22 : 0} y={under} width={22} height={22} />}
               <Text x={edge + (logo ? (n ? -28 : 28) : 0)} y={under + 16} size={14} weight={650} anchor={anchor}>{s.team}</Text>
               {judged && <Text x={edge} y={under + 42} size={14} weight={650} fill={INK} anchor={anchor}>{`Ahead in ${rows.filter((r) => r.ahead === n).length} of ${rows.length}`}</Text>}
             </g>
