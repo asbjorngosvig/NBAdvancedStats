@@ -32,6 +32,8 @@ test("the directory leads from the players to a letter, a name and a profile", a
   await expect(page).toHaveURL(/\/players\/directory#letter-E$/)
   await rows.getByRole("link").click()
   await expect(page).toHaveURL(/\/players\/101$/)
+  // The address changes before the profile is there.
+  await expect(page.getByRole("heading", { level: 1, name: "NBA player directory" })).toHaveCount(0)
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
   await page.goBack()
   await expect(page.getByRole("heading", { level: 1, name: "NBA player directory" })).toBeVisible()
