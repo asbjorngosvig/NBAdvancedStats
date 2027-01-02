@@ -437,6 +437,7 @@ test("Pick a player can be played with the keyboard on a phone, keeps the count,
   await expect(first).toBeVisible()
   await page.reload()
   await expect(main.getByText(/^[01] of 1$/)).toBeVisible()
+  await expect(first).toBeVisible() // the pairs are loaded again, before the test ends
 })
 
 test("what others picked in Pick a player fits and is readable in both themes", async ({ page }) => {
